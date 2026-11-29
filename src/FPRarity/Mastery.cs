@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -191,6 +191,22 @@ namespace FPRarity
             int after = LevelOf(e.Kills);
             _dirty = true;
             Main.Log($"[mastery] kill {Tracker.NameOf(id)} kills={e.Kills} Lv{after}");
+            if (after > before) Announce(id, after);
+        }
+
+        // ボット戦のキル（ゲームの敵ではないので、持っている武器で数える）
+        public static void OnBotKilled()
+        {
+            if (!Features.Mastery) return;
+            var roll = Tracker.ActiveRoll(out var item);
+            int id = item?.Id ?? roll?.WeaponId ?? -1;
+            if (!Eligible(id)) { Main.Log($"[mastery] bot kill not counted (active weapon id={id})"); return; }
+            var e = GetOrCreate(id);
+            int before = LevelOf(e.Kills);
+            e.Kills++;
+            int after = LevelOf(e.Kills);
+            _dirty = true;
+            Main.Log($"[mastery] bot kill {Tracker.NameOf(id)} kills={e.Kills} Lv{after}");
             if (after > before) Announce(id, after);
         }
 

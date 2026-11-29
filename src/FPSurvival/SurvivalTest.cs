@@ -83,6 +83,8 @@ namespace FPSurvival
                 {
                     var t = Tablet.TabletForTest;
                     try { t?.Interact(); } catch (Exception e) { Core.Log("[survtest] focus failed " + e.Message); }
+                    Check($"tablet opens on the home page (page {Tablet.Page})", Tablet.Page == Tablet.Home);
+                    Tablet.SetPage(0);   // エンドレスのページで「調整」と右上の案内を試す
                 }),
                 ("click endless tuned", () =>
                 {
@@ -101,7 +103,10 @@ namespace FPSurvival
                 {
                     var at = Tablet.TabScreenPointForTest();
                     bool clicked = at != null && Tablet.Click(at.Value);
-                    Check($"tab click switches to page 2 (at {at}, page {Tablet.Page})", clicked && Tablet.Page == 1);
+                    Check($"tab click goes back to the home page (at {at}, page {Tablet.Page})", clicked && Tablet.Page == Tablet.Home);
+                    var sp = Tablet.ScreenPointForTest("FPSurvival home 0");
+                    bool picked = sp.HasValue && Tablet.Click(sp.Value);
+                    Check($"clicking survival on the home page opens it (page {Tablet.Page})", picked && Tablet.Page == 1);
                     if (Tablet.Page != 1) Tablet.SetPage(1);
                 }),
             };

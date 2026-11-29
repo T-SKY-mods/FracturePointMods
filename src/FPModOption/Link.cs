@@ -85,6 +85,7 @@ namespace FPModOption
         public static Func<Il2Cpp.LevelElevator, int, bool> FloorOverride;
         // 端末で開いているページ（0 = エンドレス、1 = サバイバル）
         public static Func<int> SurvivalTabletPage;
+        public static Action<int> SetSurvivalTabletPage;   // テスト用：端末のページを開く（0 = エンドレス）
         // サバイバルを始めているところ・サバイバル中（エンドレスの調整を効かせない）
         public static Func<bool> SurvivalBusy;
         public static bool SurvivalPageOpen() { try { return SurvivalTabletPage?.Invoke() == 1; } catch { return false; } }
@@ -101,5 +102,22 @@ namespace FPModOption
         public static Func<bool> EndlessBossFloor;
         public static bool IsEndlessBossFloor() { try { return EndlessBossFloor?.Invoke() == true; } catch { return false; } }
         public static float CountMult() { try { return EndlessCount?.Invoke() ?? 1f; } catch { return 1f; } }
+
+        // ---------- FPRarity が入れる（FPSurvival のボット戦：ボットの武器の性能） ----------
+        // その武器・レアリティの平均的な個体の倍率（ダメージ・連射・リロードの速さ）。レアリティがオフなら null
+        public static Func<Il2Cpp.WeaponItem, Tier, (float Damage, float FireRate, float Reload)?> TierStats;
+        // ---------- FPHitMarker が入れる（FPSurvival のボット戦：ボットに当てたときのヒットマーカー） ----------
+        // 0 ふつう / 2 頭 / 3 倒した / 4 頭で倒した（FPHitMarker の Kind と同じ番号）
+        public static Action<int> HitMarker;
+        // ボット戦でプレイヤーがボットを倒した：持っている武器の熟練度に 1 キル足す（FPRarity）
+        public static Action BotKill;
+        public static void AddBotKill() { try { BotKill?.Invoke(); } catch { } }
+        // ---------- FPCustom が入れる（FPSurvival のボット戦：ボットの武器の見た目にランダムなアタッチメント） ----------
+        // (見た目の武器, 武器の元のプレハブ, 武器 id, 乱数の種) → 付けた物の説明（失敗は null）
+        public static Func<UnityEngine.GameObject, UnityEngine.GameObject, int, int, string> DecorateWeapon;
+        public static string Decorate(UnityEngine.GameObject inst, UnityEngine.GameObject prefab, int id, int seed) { try { return DecorateWeapon?.Invoke(inst, prefab, id, seed); } catch (Exception e) { return "error " + e.Message; } }
+        public static void ShowHitMarker(int kind) { try { HitMarker?.Invoke(kind); } catch { } }
+
+        public static (float Damage, float FireRate, float Reload)? StatsOfTier(Il2Cpp.WeaponItem wi, Tier t) { try { return TierStats?.Invoke(wi, t); } catch { return null; } }
     }
 }

@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.5.0
+﻿Fracture Point fan MOD set 1.6.0
 =====================================
 
 Game : Steam build 26841316 (Update 22) / Mod loader: MelonLoader 0.7.3
@@ -39,13 +39,21 @@ Japanese: README_JA.txt
 
   [Survival mode mod] (FPSurvival)
     - Endgame content: fight endless enemy waves on the rooftop
-    - Start it from the endless-mode terminal in your room ("SURVIVAL ▶"). Escape through the emergency
+    - Start it from the endless-mode terminal in your room: pick "SURVIVAL MODE" on the home screen. Escape through the emergency
       exit during a break to keep the money, the crate weapons and the Broken Weapon Parts enemies dropped.
       You never lose what you brought in (if you go down, that run's pickups and money are lost)
     - With the rarity mod ON, crate weapons get a rarity based on the wave you reached
     - The lighter your loadout, the better the crate rewards tend to be
     - Hard mode: pick it on the terminal before you start. Enemies start at wave 40 strength and the crate
       rewards get better sooner. Hard mode keeps its own best record
+    - Bot match: pick "BOT MATCH" on the terminal home screen for a team deathmatch (CoD style) against bots
+      on the rooftop. Choose enemy and ally strength (easy / normal / hard / expert), 1-5 enemies, 0-4 allies,
+      50 / 75 / 100 points to win and a 5-20 minute time limit. 1 kill = 1 point; you respawn on your side at once
+      Bring one big and one small weapon of your own. In the match you get 5 magazines + 200 rounds,
+      legendary armor and 2 grenades (every respawn). Your items are put back afterwards
+      A win pays dollars: more for more and stronger enemies, fewer and weaker allies
+      (up to $5,000 / $7,500 / $10,000 for 50 / 75 / 100 points). With the rarity mod ON, kills count for weapon mastery
+      Bots use the player weapons, take cover and peek, aim down sights at range and hip fire up close
 
   [Weapon customization mod] (FPCustom)
     - Add and remove attachments on the "CUSTOMIZE" page of the stash

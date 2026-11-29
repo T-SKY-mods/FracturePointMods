@@ -227,7 +227,9 @@ namespace FPCustom
             go.transform.localRotation = rot;
             go.transform.localScale = Vector3.one * m.Scale;
             go.transform.localPosition = rear - new Vector3(c.x, c.y, c.z - b.extents.z * m.Scale);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             if (m.Part) Skin.ApplyPart(go, root, Skin.Role.Body); else Skin.Apply(go, root, Skin.Role.Barrel);
+            if (sw.Elapsed.TotalMilliseconds > 30) Main.Log($"[parts] slow skin {name} part {m.Part}: {sw.Elapsed.TotalMilliseconds:0}ms");
             return go;
         }
     }

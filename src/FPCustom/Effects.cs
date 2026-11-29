@@ -312,7 +312,9 @@ namespace FPCustom
             if (Has(id, "flash_cone")) dw.fireRate *= BoosterRate;
             // ダメージ（リニアコンペンセイター）：レアリティmod が当てた値に掛ける
             if (DamageAdd(id) != 0f && inst.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } bw) bw.MuzzleDamage += DamageAdd(id);
-            else if (!pdw.supportsAuto && dw._fireMode == FireMode.Auto) dw._fireMode = FireMode.Semi;
+            // フルオートできない銃（M93R ストックを外した）はセミに戻す。前は上の「ダメージ」の else になっていて、
+            //   リニアコンペンセイター以外の銃口だと M93R ストックのフルオートまでセミに戻していた（イーグルなどがフルオートにならない）
+            if (!dw.supportsAuto && dw._fireMode == FireMode.Auto) dw._fireMode = FireMode.Semi;
 
             // コントロール（熟練度・レアリティの値に足す。単位は同じ。レアリティmod が無ければ 0）
             var rd = Link.Recoil(dw);

@@ -1,4 +1,4 @@
-# Fracture Point Fan MOD Set
+﻿# Fracture Point Fan MOD Set
 
 Unofficial fan mods for **Fracture Point** (Steam). / **Fracture Point**（Steam）用の非公式ファン MOD セットです。
 
@@ -27,10 +27,15 @@ Six mods in one package. Install once, then turn each mod on or off in **Setting
 
 ### Survival mode mod (FPSurvival)
 - Endgame content: fight endless enemy waves on the rooftop
-- Start it from the endless-mode terminal in your room. Escape through the emergency exit during a break to keep the money, crate weapons and Broken Weapon Parts you earned
+- Start it from the endless-mode terminal in your room (home screen → "SURVIVAL MODE"). Escape through the emergency exit during a break to keep the money, crate weapons and Broken Weapon Parts you earned
 - You never lose what you brought in (if you go down, only that run's pickups and money are lost)
 - The lighter your loadout, the better the crate rewards tend to be
 - Hard mode: pick it on the terminal before you start. Enemies start at wave 40 strength and crate rewards get better sooner (separate best record)
+- **Bot match**: home screen → "BOT MATCH" for a CoD-style team deathmatch against bots on the rooftop
+  - Choose enemy/ally strength (4 levels), 1-5 enemies, 0-4 allies, 50/75/100 points to win, 5-20 minutes. 1 kill = 1 point, instant respawn
+  - Bring one big and one small weapon of your own; you get 5 magazines + 200 rounds, legendary armor and 2 grenades per life. Your items are put back afterwards
+  - A win pays dollars by enemy count/strength and ally count/strength (up to $5,000 / $7,500 / $10,000 for 50 / 75 / 100 points). Kills count for weapon mastery (rarity mod)
+  - Bots use the player weapons, take cover and peek, aim down sights at range and hip fire up close
 
 ### Weapon customization mod (FPCustom)
 - Add and remove attachments on the "CUSTOMIZE" page of the stash
@@ -83,10 +88,15 @@ Details: `README.txt` in the zip.
 
 ### サバイバルモードmod（FPSurvival）
 - 屋上で、終わりのない敵のウェーブと戦い続けるエンドコンテンツです
-- 拠点のエンドレスモードの端末から始めます。休憩中に非常口から脱出すると、稼いだお金・武器箱の武器・壊れた武器部品を持ち帰れます
+- 拠点のエンドレスモードの端末から始めます（ホーム画面で「サバイバルモード」）。休憩中に非常口から脱出すると、稼いだお金・武器箱の武器・壊れた武器部品を持ち帰れます
 - 倒れても持ち込んだ物は失いません（その回に拾った物と稼いだお金はなくなります）
 - 持ち込む装備を絞るほど、武器箱から良い報酬が出やすくなります
 - ハードモード: 始める前に端末で選べます。ウェーブ 40 の強さの敵から始まり、武器箱の報酬も早く良くなります（記録はノーマルとは別）
+- **ボット戦**: ホーム画面で「ボット戦」を選ぶと、屋上でボットとのチームデスマッチ（CoD 風）を遊べます
+  - 敵・味方の強さ（4 段階）、敵 1〜5 人、味方 0〜4 人、勝利点 50／75／100、時間 5〜20 分を選べます。1 キル 1 点、倒れてもすぐ復活
+  - 自分の大型・小型武器を 1 つずつ持ち込み、マガジン 5 本と弾 200 発・レジェンダリーの防具・グレネード 2 個（復活ごと）が支給されます。終わると持ち物は元に戻ります
+  - 勝つと、敵の数と強さ・味方の数と強さに応じてドルがもらえます（最高 $5,000／$7,500／$10,000：勝利点 50／75／100）。キルは武器熟練度に入ります（レアリティmod）
+  - ボットはプレイヤーと同じ武器を使い、遮蔽物に隠れて撃ち合い、遠くは構えて・近くは腰だめで撃ちます
 
 ### 武器カスタマイズmod（FPCustom）
 - 保管庫の「カスタマイズ」ページで、武器にアタッチメントを付け外しできます

@@ -57,6 +57,8 @@ namespace FPCustom
             };
             // レーザーの先の点の中身（色を替えたあと、何が赤のまま残るか）
             TestMode.ExternalScenarios["custstockfx"] = StockFx;
+            TestMode.ExternalScenarios["custrate"] = RateSteps;
+            TestMode.ExternalScenarios["custeagle"] = EagleSteps;   // M93R ストックでフルオートになるか（イーグルと他のハンドガン）   // フラッシュコーン：実際に撃てる速さ（弾の減りで測る）
             TestMode.ExternalScenarios["custdot"] = () =>
             {
                 // 点（LaserPoint）はランの中にしかないので、持っている武器すべてに緑のレーザーを付けてエンドレスに出る
@@ -110,6 +112,83 @@ namespace FPCustom
         // 追加のストックの効果（Model 92 を手に持って）：VP70＝M16 の 3 点バースト・ハンドガンの動きなし、ウッド＝しゃがみ中の反動減、ワイヤー＝ポイントエイムで強く・通常のエイムで弱く
         static int _ammo0;
         static bool _safe, _consume;
+        // ---------- custrate：フラッシュコーンの連射速度 +15% が、実際に撃つ速さに効いているか ----------
+        //   AK-74 をフルオートで 2 秒撃ち、弾が減った時刻から 1 分あたりの発数を出す。付けない時と付けた時で比べる
+        static float _rpmBase, _rpmCone, _rateBase, _rateCone;
+        static System.Collections.IEnumerator MeasureRpm(Action<float> done)
+        {
+            var dw = Active();
+            if (dw == null) { done(0f); yield break; }
+            var m = dw.SelectedMag; if (m != null) m.AmmoCount = m.MaxAmmoCount;
+            bool safe = Refs.Fps.inSafeZone, consume = Refs.Fps.consumeAmmo;
+            Refs.Fps.inSafeZone = false; Refs.Fps.consumeAmmo = true;
+            int last = m?.AmmoCount ?? 0; float first = -1f, lastAt = -1f; int shots = 0;
+            dw.OnFirePressed();
+            float until = Time.realtimeSinceStartup + 2f;
+            while (Time.realtimeSinceStartup < until && m != null && m.AmmoCount > 0)
+            {
+                yield return null;
+                int now = m.AmmoCount;
+                if (now < last) { float tn = Time.realtimeSinceStartup; if (first < 0f) first = tn; lastAt = tn; shots += last - now; last = now; }
+            }
+            dw.OnFireReleased();
+            Refs.Fps.inSafeZone = safe; Refs.Fps.consumeAmmo = consume;
+            if (m != null) m.AmmoCount = m.MaxAmmoCount;
+            float rpm = shots > 2 && lastAt > first ? (shots - 1) / (lastAt - first) * 60f : 0f;
+            Main.Log($"[test] measured {shots} shots in {lastAt - first:0.00}s -> {rpm:0} rpm (fireRate {dw.fireRate:0}, mode {dw._fireMode})");
+            done(rpm);
+        }
+        static readonly Dictionary<int, float> _stockShots = new();
+        static List<(string, Action)> EagleSteps()
+        {
+            var s = new List<(string, Action)>();
+            void W(int n) { for (int i = 0; i < n; i++) s.Add(("wait", () => { })); }
+            int other = Enumerable.Range(0, 40).FirstOrDefault(i => i != 5 && i != G18 && Catalog.IsPistol(i) && Tracker.ItemById(i)?.Weapon?.supportsAuto == false);
+            foreach (var id in new[] { 5, other })
+            {
+                int wid = id;
+                s.Add(($"stock {wid}", () => { ResetAll(wid); Store.SetForTest(wid, Cat.Stock, "p_stock"); Hold(wid); })); W(1);
+                s.Add(($"equip {wid}", () => Equip(wid))); W(3);
+                s.Add(($"state {wid}", () =>
+                {
+                    var dw = Active();
+                    string ra = "?"; try { ra = dw?._recoilAnimation?.fireMode.ToString(); } catch { }
+                    Main.Log($"[test] {Tracker.NameOf(wid)} held={Weapons.IdOf(dw)} supportsAuto={dw?.supportsAuto} mode={dw?._fireMode} recoilAnim mode={ra} rate={dw?.fireRate:0}");
+                }));
+                s.Add(($"fire {wid}", () => MelonLoader.MelonCoroutines.Start(MeasureRpm(r => _stockShots[wid] = r)))); W(4);
+                s.Add(($"check {wid}", () =>
+                {
+                    float r = _stockShots.TryGetValue(wid, out var v) ? v : 0f;
+                    Check($"M93R stock: {Tracker.NameOf(wid)} fires full auto when the trigger is held ({r:0} rpm measured)", r > 200f);
+                    ResetAll(wid); Tracker.ApplyAll();
+                }));
+            }
+            return s;
+        }
+        const int G18 = 13;
+
+        static List<(string, Action)> RateSteps()
+        {
+            const int E = 0;
+            var s = new List<(string, Action)>();
+            void W(int n) { for (int i = 0; i < n; i++) s.Add(("wait", () => { })); }
+            s.Add(("setup", () => { ResetAll(E); Hold(E); })); W(1);
+            s.Add(("equip", () => Equip(E))); W(2);
+            s.Add(("auto", () => { var dw = Active(); if (dw != null && dw.supportsAuto) { dw._fireMode = FireMode.Auto; try { dw._recoilAnimation?.Init(dw.recoilData, dw.fireRate, FireMode.Auto); } catch { } } _rateBase = dw?.fireRate ?? 0f; }));
+            s.Add(("fire base", () => MelonLoader.MelonCoroutines.Start(MeasureRpm(r => _rpmBase = r)))); W(4);
+            s.Add(("cone", () => { Store.SetForTest(E, Cat.Muzzle, "flash_cone"); Tracker.ApplyAll(); })); W(2);
+            s.Add(("auto 2", () => { var dw = Active(); if (dw != null && dw.supportsAuto) { dw._fireMode = FireMode.Auto; try { dw._recoilAnimation?.Init(dw.recoilData, dw.fireRate, FireMode.Auto); } catch { } } _rateCone = dw?.fireRate ?? 0f; }));
+            s.Add(("fire cone", () => MelonLoader.MelonCoroutines.Start(MeasureRpm(r => _rpmCone = r)))); W(4);
+            s.Add(("result", () =>
+            {
+                float ratio = _rpmBase > 0f ? _rpmCone / _rpmBase : 0f;
+                Check($"flash cone value: fireRate {_rateBase:0} -> {_rateCone:0} (x{(_rateBase > 0f ? _rateCone / _rateBase : 0f):0.00})", _rateBase > 0f && Mathf.Abs(_rateCone / _rateBase - Effects.BoosterRate) < 0.01f);
+                Check($"flash cone really fires faster: {_rpmBase:0} -> {_rpmCone:0} rpm measured (x{ratio:0.00}, expected x{Effects.BoosterRate:0.00})", _rpmBase > 0f && Mathf.Abs(ratio - Effects.BoosterRate) < 0.10f);   // 2 秒・20 発ほどなので、1 発の差で ±5% ぶれる
+                Store.SetForTest(E, Cat.Muzzle, null); Tracker.ApplyAll();
+            }));
+            return s;
+        }
+
         static List<(string, Action)> StockFx()
         {
             const int P = 7;

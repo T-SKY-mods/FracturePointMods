@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Collections.Generic;
 using FPModOption;
 using HarmonyLib;
@@ -77,9 +78,37 @@ namespace FPCustom
             catch (Exception e) { Main.Log("[mount] scope reset failed: " + e.Message); }
         }
 
+        // ボットの武器：カテゴリごとにランダムに選んで（3 割は無し、外せないサイトは必ず何か）付ける
+        static readonly Dictionary<(int, Cat), List<Att>> _randomOpts = new();
+        public static string ApplyRandom(GameObject inst, GameObject prefab, int id, int seed)
+        {
+            var rng = new System.Random(seed);
+            var pick = new Dictionary<Cat, Att>();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var c in Catalog.CatsFor(id))
+            {
+                if (c == Cat.SideRail) continue;   // レーザーは銃の向きと光線が合わない（体の構えがプレイヤーと違う）ので付けない
+                // 選べる部品の一覧は武器ごとに一度だけ調べる（毎回調べると重い）
+                if (!_randomOpts.TryGetValue((id, c), out var opts))
+                    _randomOpts[(id, c)] = opts = Catalog.For(id, c).Where(a => !a.OnlyFactory || Catalog.IsFactory(a, id)).ToList();
+                if (opts.Count == 0) continue;
+                bool must = !Catalog.CanRemove(id, c);
+                if (!must && rng.NextDouble() < 0.3) continue;
+                pick[c] = opts[rng.Next(opts.Count)];
+            }
+            double tPick = sw.Elapsed.TotalMilliseconds;
+            Store.Override = pick;
+            if (tPick > 30) Main.Log($"[mount] slow pick for {id}: {tPick:0}ms");
+            try { Apply(inst, prefab, id); }
+            finally { Store.Override = null; }
+            return string.Join(",", pick.Select(kv => kv.Value.Id));
+        }
+
         public static void Apply(GameObject inst, GameObject prefab, int id)
         {
             var root = inst.transform;
+            var sw = System.Diagnostics.Stopwatch.StartNew(); var marks = new System.Text.StringBuilder(); double last = 0;
+            void T(string k) { double n = sw.Elapsed.TotalMilliseconds; if (n - last > 5) marks.Append($"{k} {n - last:0} "); last = n; }
             ResetScopeOnSightChange(inst, id);
             // 前に付けたものを外す
             var old = new List<GameObject>();
@@ -87,6 +116,7 @@ namespace FPCustom
             foreach (var g in old) UnityEngine.Object.DestroyImmediate(g);
             StockCut.Undo(root, id);            // ストックを除いた形を戻す（ほかの形の差し替えが今の形を見分けられるよう、いちばん先に）
             MuzzleCut.Undo(inst, prefab, id);   // 銃口の部品を除いた形を戻す（サイト・ハンドガードの差し替えより前に）
+            T("undo");
 
             // 最初から付いている部品：装着中ならそのまま、外していれば消す
             foreach (var p in Factory.On(id))
@@ -95,17 +125,21 @@ namespace FPCustom
                 bool on = a != null && Catalog.LookOf(Store.Equipped(id, a.Cat))?.Id == p.Att;
                 Factory.Show(root, prefab.transform, p, on);
             }
+            T("factory");
 
             var added = new List<string>();
             // グリップ（ゲームのグリップ枠を切り替える。左手の持ち方もゲームのまま）
             Grips.Apply(inst.GetComponent<DemoWeapon>(), prefab.GetComponent<DemoWeapon>(), id);
+            T("grips");
             // サイト（外したときはアイアンサイトの高さで狙う）
             Sights.Apply(inst, prefab, id);
+            T("sights");
             // グリップ用のレール（サイトの形の差し替えの後に。M16 は両方を合わせた形）
             Guards.Restore(inst, prefab, id);
             GameObject vgrip = null;
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == Prefix + "vgrip" || t.name == Prefix + "agrip" || t.name == Prefix + "bipod") { vgrip = t.gameObject; break; }
             Guards.Apply(inst, prefab, id, vgrip);
+            T("guards");
 
             // 銃口
             var mz = Store.Equipped(id, Cat.Muzzle);
@@ -123,13 +157,16 @@ namespace FPCustom
             {
                 if (AssetParts.AttachRear(root, pm, f2.At(AssetParts.RearZ(id, pm, f2.Tip, f2.Back)), mz.Id) != null) added.Add(mz.Id);
             }
+            T("muzzle");
             // ストック（ハンドガン：グリップに付ける。メイン武器：元のストックと差し替える。外したら元のストックを戻す）
             var st = Store.Equipped(id, Cat.Stock);
             RifleStocks.ShowVanilla(root, prefab.transform, id, true);
             if (st != null && !st.Pistol && AssetParts.Supported(id, st) && RifleStocks.Attach(root, prefab.transform, id, st) != null) added.Add(st.Id);
             else if (st != null && st.Pistol && AssetParts.Supported(id, st) && AssetParts.AttachStock(root, id, st.Id) != null) added.Add(st.Id);
+            T("stock");
             // 射撃音（サプレッサー）
             Sound.Apply(inst.GetComponent<DemoWeapon>(), prefab.GetComponent<DemoWeapon>(), id);
+            T("sound");
             // サイドレール（レーザー。付けている間はずっと点いている）
             var sr = Store.Equipped(id, Cat.SideRail);
             if (sr != null && !Catalog.ShowsFactory(sr, id) && Fits.Lasers.TryGetValue(id, out var lp))
@@ -155,7 +192,9 @@ namespace FPCustom
             LaserLab.AimAtBullets(inst, prefab);
             LaserLab.Tint(inst, sr?.Beam);
             LiftWheelAim(inst, prefab, id, root.Find(Prefix + "laser") != null);
+            T("laser");
             Main.Log($"[mount] {inst.name} (id {id}): {Store.Describe(id)} added=[{string.Join(",", added)}]");
+            if (sw.Elapsed.TotalMilliseconds > 30) Main.Log($"[mount] slow {sw.Elapsed.TotalMilliseconds:0}ms: {marks}");
         }
 
         // テスト用：付けた部品の数（label = 複製元の名前。null ならすべて）

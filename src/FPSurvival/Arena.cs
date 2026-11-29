@@ -23,6 +23,7 @@ namespace FPSurvival
         public static int Wave { get; private set; }
         public static int Cleared { get; private set; }
         public static bool Hard => Stash.Pending?.Hard == true;
+        public static bool Bots => Stash.Pending?.Mode == "bots";   // ボット戦（舞台・開始・終了はサバイバルと同じ）
         // 敵の中身を決めるウェーブ（ハードは表示のウェーブ 1 がノーマルの 40）
         static int ContentWave(int wave) => Hard ? wave + Waves.HardOffset : wave;
 
@@ -85,10 +86,11 @@ namespace FPSurvival
             RestoreWind();   // 前のシーンで下げた風の音（プレイヤーが残っていれば）
             _enemies.Clear(); _waypointObjs.Clear(); _spawnPoints.Clear(); _recentSpawns.Clear(); _calibers.Clear(); _queue.Clear();
             _room = null; _elevator = null; _spawner = null; _bossTemplate = null; _crate = null; _gate = null; _exit = null; _exitDoor = null; _crateLoot = null;
-            _crateOpened = false; _doorsClosed = false; _entered = false; _door = null; _doorDir = 1; _drinksBought = 0; _quiet.Clear(); _loggedSounds = false; _nextSoundScan = 0f; _strayLogged.Clear(); _nextStray = 0f; _nextQuiet = 0f; _rode = false; _phm = null; _hud = null; _hudTop = null; _hudSub = null;
+            _dungeonBuilt = false; BotMaps.SeedAppliedAt = -1f; _crateOpened = false; _doorsClosed = false; _entered = false; _door = null; _doorDir = 1; _drinksBought = 0; _quiet.Clear(); _loggedSounds = false; _nextSoundScan = 0f; _strayLogged.Clear(); _nextStray = 0f; _nextQuiet = 0f; _rode = false; _phm = null; _hud = null; _hudTop = null; _hudSub = null;
             _foundAt = -1f; _deathAt = -1f; _drinkFixUntil = 0f; Wave = 0; Cleared = 0;
             _sceneAt = Time.realtimeSinceStartup;
             Now = InSurvival ? Phase.WaitArena : Phase.Off;
+            if (Now == Phase.WaitArena && Bots) BotVeil.Show(); else BotVeil.Hide();
             if (Now == Phase.WaitArena)
             {
                 Main.Log("[arena] survival run scene: going up to the rooftop");
@@ -116,6 +118,7 @@ namespace FPSurvival
 
         public static void Tick()
         {
+            BotVeil.Tick();
             if (Now == Phase.Off) return;
             float now = Time.realtimeSinceStartup;
             switch (Now)
@@ -123,6 +126,7 @@ namespace FPSurvival
                 case Phase.WaitArena: WaitForArena(now); return;
                 case Phase.Leaving: TickLeaving(now); return;
             }
+            if (Bots) { TickBots(now); return; }
             if (now >= _nextPoll)
             {
                 _nextPoll = now + 0.25f;
@@ -165,6 +169,26 @@ namespace FPSurvival
             if (now < _nextPoll) return;
             _nextPoll = now + 0.5f;
             var gl = GameObject.Find("GeneratedLevel");
+            if (BotMaps.Dungeon)
+            {
+                // ボット戦をエンドレスの階で：エレベーターで降りて階ができたら準備する
+                if (!_rode && now - _sceneAt > 2f) RideUp();
+                if (!_rode || (!_dungeonBuilt && !BotDungeon.FloorReady(BotLayouts.For(BotMaps.Current.Id)))) return;
+                if (_foundAt < 0f) { _foundAt = now; return; }
+                if (now - _foundAt < 2.5f) return;
+                // 1 段目：階を作り直す（ナビメッシュの作り直しは次のフレームから効くので、少し待ってから 2 段目）
+                if (!_dungeonBuilt)
+                {
+                    _dungeonBuilt = true; _dungeonBuiltAt = now;
+                    try { BuildDungeonFloor(gl != null ? gl.transform : null); }
+                    catch (Exception e) { Main.Log("[arena] dungeon floor setup failed: " + e); }
+                    return;
+                }
+                if (now - _dungeonBuiltAt < 0.6f) return;
+                try { SetupDungeonBots(); }
+                catch (Exception e) { Main.Log("[arena] dungeon bot setup failed: " + e); BotVeil.Open(); }
+                return;
+            }
             var room = gl != null ? gl.transform.Find(MapRoom) : null;
             if (room == null)
             {
@@ -175,7 +199,7 @@ namespace FPSurvival
             if (now - _foundAt < 2f) return;
             _room = room;
             try { Setup(); }
-            catch (Exception e) { Main.Log("[arena] setup failed: " + e); }
+            catch (Exception e) { Main.Log("[arena] setup failed: " + e); BotVeil.Open(); }
         }
 
         // ランの最初の階からエレベーターに乗せて屋上へ向かわせる（ボタンを押したのと同じ）
@@ -243,7 +267,50 @@ namespace FPSurvival
             SetGate(true);
             Now = Phase.Prep;
             _phaseUntil = Time.realtimeSinceStartup + PrepSeconds;
+            if (Bots)
+            {
+                _phaseUntil = Time.realtimeSinceStartup + BotMatch.PrepSeconds;
+                SetExit(true);
+                BotArena.Build(_room, _doorPos);
+                BotMatch.Setup(_spawnPoints, _roofStart, Stash.Pending?.BotSkill ?? 1);
+                BotVeil.Open();
+            }
             Main.Log($"[arena] ready: spawner={_spawner != null} spawnPoints={_spawnPoints.Count} bossTemplate={_bossTemplate != null} crate={_crateLoot != null} calibers=[{string.Join(",", _calibers)}]");
+        }
+
+        static bool _dungeonBuilt; static float _dungeonBuiltAt;
+        static void BuildDungeonFloor(Transform level)
+        {
+            _room = level;
+            _elevator = GameObject.Find("LevelElevator_0")?.GetComponent<LevelElevator>();
+            _doorPos = Vector3.zero;
+            if (_room != null) ClearLoot();
+            _phm = Object.FindObjectOfType<PlayerHealthManager>();
+            var id = BotMaps.Current.Id;
+            if (BotKit.Has(id))
+            {
+                BotDungeon.SetupKit(id, BotLayouts.For(id));
+                if (BotKit.Built) { BuildExit(BotKit.ExitPos, BotKit.ExitDir); SetExit(true); }
+            }
+            else BotDungeon.Setup(BotLayouts.For(id));
+        }
+
+        static void SetupDungeonBots()
+        {
+            BuildHud();
+            var map = BotMaps.Current;
+            var lay = BotLayouts.For(map.Id);
+            BotDungeon.CheckPath();
+            var pts = BotDungeon.FloorPoints(BotDungeon.AllySpawn);
+            if (lay != null && !BotKit.Built) { var inArea = pts.Where(lay.InArea).ToList(); if (inArea.Count >= 30) pts = inArea; }
+            BotArena.BuildDungeon(BotKit.Built ? null : lay, pts, BotDungeon.FloorY, BotKit.Built);
+            Now = Phase.Prep;
+            _phaseUntil = Time.realtimeSinceStartup + BotMatch.PrepSeconds;
+            BotMatch.Setup(pts, BotDungeon.AllySpawn, Stash.Pending?.BotSkill ?? 1, BotDungeon.EnemySpawn);
+            var at = BotMatch.SpawnPoint(0);
+            Teleport(at, BotDungeon.EnemySpawn - at);
+            BotVeil.Open();
+            Main.Log($"[arena] bot match on {map.Id} ready: points {pts.Count}, ally side {BotDungeon.AllySpawn:F1}, enemy side {BotDungeon.EnemySpawn:F1}, player at {at:F1}");
         }
 
         static Vector3? OnNav(Vector3 p, float r) => NavMesh.SamplePosition(p, out var hit, r, NavMesh.AllAreas) ? hit.position : null;
@@ -612,12 +679,12 @@ namespace FPSurvival
 
         // 非常口の扉を調べるとサバイバル終了（休憩中だけ）。扉の前に調べられる所を置く
         //   通り抜けられるよう当たり判定はトリガーにする
-        static void BuildExit()
+        static void BuildExit(Vector3? at = null, Vector3? dir = null)
         {
             _exit = new GameObject("FPSurvival exit");
-            _exit.transform.SetParent(_room, true);
-            _exit.transform.position = _doorPos + Vector3.up * 1.2f;
-            _exit.transform.rotation = Quaternion.LookRotation(_inward);
+            if (at == null) _exit.transform.SetParent(_room, true);
+            _exit.transform.position = (at ?? _doorPos) + Vector3.up * 1.2f;
+            _exit.transform.rotation = Quaternion.LookRotation(dir ?? _inward);
             var box = _exit.AddComponent<BoxCollider>();
             box.size = new Vector3(1.4f, 2.4f, 0.6f);
             box.isTrigger = true;
@@ -631,10 +698,11 @@ namespace FPSurvival
         }
 
         public static bool IsExit(Il2CppSystem.Object o) => o != null && _exitDoor != null && o.Pointer == _exitDoor.Pointer;
-        public static string ExitText() => Main.T("サバイバルを終了する", "End survival");   // エレベーター前の扉
+        public static string ExitText() => Bots ? Main.T("ボット戦を終了する", "End bot match") : Main.T("サバイバルを終了する", "End survival");   // エレベーター前の扉
 
         public static void OnExit()
         {
+            if (Bots) { BotMatch.Quit(); return; }
             if (Now == Phase.Break && Cleared >= 1) End();
         }
 
@@ -895,8 +963,10 @@ namespace FPSurvival
         // サバイバルが出した敵以外（屋上の仕掛けやゲームの出現口が出した敵）は消す。ウェーブの数より多く出ないように
         static float _nextStray;
         static readonly HashSet<string> _strayLogged = new();
+        public static bool KeepStraysForTest;
         static void RemoveStrays()
         {
+            if (KeepStraysForTest) return;
             var roots = new HashSet<IntPtr>();
             foreach (var e in _enemies) if (e.Root != null) roots.Add(e.Root.Pointer);
             foreach (var h in Object.FindObjectsOfType<EnemyHealth>())
@@ -1235,6 +1305,7 @@ namespace FPSurvival
             // Now はシーンが変わると Off に戻るので、次の通常のランには影響しない
             if (Now == Phase.Leaving) { Main.Log("[arena] elevator pressed again while leaving: ignored"); return true; }
             if (!InSurvival || Now == Phase.WaitArena || Now == Phase.Off) return false;
+            if (BotMaps.Dungeon) { BotMatch.Quit(); return true; }   // エンドレスの階のボット戦：エレベーターのボタンで終了
             if (Now == Phase.Ending) Escape();
             return true;
         }
@@ -1260,6 +1331,7 @@ namespace FPSurvival
             _phm = phm ?? _phm;
             KeepAlive();
             if (Now == Phase.Leaving) return true;
+            if (Bots) { BotMatch.PlayerDown(); return true; }   // ボット戦：倒れても復活
             Now = Phase.Leaving;
             var run = Stash.Pending;
             run.State = "died"; run.Earned = 0f; run.Waves = Cleared;
@@ -1301,16 +1373,77 @@ namespace FPSurvival
 
         // ---------- 補助 ----------
 
+        public static float LastTeleportAt = -99f;
         public static void Teleport(Vector3 p, Vector3 face)
         {
             var fps = Refs.Fps;
             if (fps == null) return;
+            LastTeleportAt = Time.time;
             var cc = fps.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
             fps.transform.position = p + Vector3.up * 0.1f;
             face.y = 0f;
             if (face.sqrMagnitude > 0.01f) fps.transform.rotation = Quaternion.LookRotation(face);
             if (cc != null) cc.enabled = true;
+        }
+
+        // ---------- ボット戦 ----------
+        static void TickBots(float now)
+        {
+            if (now >= _nextPoll)
+            {
+                _nextPoll = now + 0.25f;
+                if (now >= _nextQuiet) { _nextQuiet = now + 0.5f; QuietHeli(); }
+                // ボット戦ではエレベーターの部屋に入っても屋上へ戻さない（調べ方が扉からの片側全部なので、屋上の一部でも戻されていた）
+            }
+            if (Now == Phase.Prep && (BotMatch.PrepOver || now >= _phaseUntil + 30f)) { Now = Phase.Wave; BotMatch.Begin(); }
+            BotMatch.Tick(now);
+        }
+
+        // 試合が終わった：預けた物を返して拠点へ（ドル・記録は無し）
+        internal static void LeaveBots()
+        {
+            if (Now == Phase.Leaving) return;
+            Now = Phase.Leaving;
+            var run = Stash.Pending;
+            if (run != null) { run.State = "escaped"; run.Earned = 0f; run.Waves = 0; run.PartsFound = 0; Stash.SavePending(); }   // 勝ったときのドルは run.BotReward（Stash が返す）
+            Main.Log($"[arena] bot match over: {BotMatch.Score[0]} - {BotMatch.Score[1]}");
+            LeaveToHub();
+        }
+
+        internal static Transform HudRoot => _hud != null ? _hud.transform : null;
+
+        internal static void SetHud(string top, string sub)
+        {
+            if (_hudTop != null) _hudTop.text = top;
+            if (_hudSub != null) _hudSub.text = sub;
+        }
+
+        // 画面いっぱいの板（ボット戦の倒された画面）
+        internal static UnityEngine.UI.Image AddHudImage(string name, Color color)
+        {
+            if (_hud == null) return null;
+            var go = new GameObject("FPSurvival " + name);
+            go.transform.SetParent(_hud.transform, false);
+            var img = go.AddComponent<UnityEngine.UI.Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            var rt = img.rectTransform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+            go.transform.SetAsFirstSibling();
+            return img;
+        }
+
+        internal static TMP_Text AddHudText(string name, float size, Vector2 anchor, Vector2 pos, TextAlignmentOptions align, Vector2 box)
+        {
+            if (_hud == null) return null;
+            var t = HudText(name, Refs.Interactions?.Description, size, 0f);
+            var rt = t.rectTransform;
+            rt.anchorMin = rt.anchorMax = anchor; rt.pivot = new Vector2(anchor.x, anchor.y);
+            if (anchor == Vector2.zero) rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = pos; rt.sizeDelta = box;
+            t.alignment = align;
+            return t;
         }
 
         static void BuildHud()
@@ -1338,6 +1471,7 @@ namespace FPSurvival
             rt.sizeDelta = new Vector2(1400f, 60f);
             var t = go.AddComponent<TextMeshProUGUI>();
             if (like != null) { t.font = like.font; t.fontSharedMaterial = like.fontSharedMaterial; }
+            UiFont.Apply(t);
             t.fontSize = size;
             t.alignment = TextAlignmentOptions.Center;
             t.color = Color.white;
@@ -1417,6 +1551,13 @@ namespace FPSurvival
         public static bool PlayerInRoomForTest => PlayerInRoom();
         public static IEnumerable<GameObject> CorpsesForTest => _enemies.Where(e => e.Dead && e.Root != null).Select(e => e.Root);
         public static WaveSpec? SpecForTest;
+        // ボット戦の試作（BotProbe）：敵を 1 体だけ出す（ウェーブとは別。見張りの対象にもしない）
+        public static GameObject SpawnGruntForTest(Kind k, Vector3 pos)
+        {
+            if (_spec.MaxAlive == 0) _spec = new WaveSpec { MaxAlive = Waves.MaxAlive, Damage = 1f };
+            var at = OnNav(pos, 3f) ?? pos;
+            return SpawnGrunt(k, at, Refs.Fps?.transform);
+        }
         public static WaveSpec SpecNowForTest => _spec;
         public static void SetNextWaveForTest(int n) { Wave = n - 1; Cleared = Math.Max(Cleared, n - 1); }
         public static void SkipTimerForTest() => _phaseUntil = 0f;

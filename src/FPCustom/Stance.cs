@@ -96,6 +96,33 @@ namespace FPCustom
             catch (Exception e) { Main.Log("[stance] apply failed: " + e.Message); }
         }
 
+        static IntPtr _playerIk;
+        // テスト用：FP_NO_BOTGUARD=1 で前の動き（ほかの体の IK・構えにも触る）に戻して、違いを確かめる
+        public static bool GuardOthers = Environment.GetEnvironmentVariable("FP_NO_BOTGUARD") != "1";
+        // プレイヤーの構えの状態か（持ち主・狙う骨がプレイヤーの体の中）
+        static bool PlayersAds(AdsState ads)
+        {
+            var fps = Refs.Fps;
+            if (fps == null || ads == null) return false;
+            try
+            {
+                var owner = ads._owner?.transform;
+                if (owner != null) return owner.IsChildOf(fps.transform) || fps.transform.IsChildOf(owner);
+                var wb = ads._weaponIkBone;
+                return wb != null && wb.IsChildOf(fps.transform);
+            }
+            catch { return false; }
+        }
+        static bool IsPlayers(IkState ik, Il2CppDemo.Scripts.Runtime.Character.FPSController fps)
+        {
+            if (ik == null) return false;
+            if (ik.Pointer == _playerIk) return true;
+            var hint = ik._rightHandHint ?? ik._leftHandIk;
+            bool mine = hint != null && hint.IsChildOf(fps.transform);
+            if (mine) _playerIk = ik.Pointer;
+            return mine;
+        }
+
         static void Ik_Pre(IkState __instance)
         {
             try
@@ -103,6 +130,9 @@ namespace FPCustom
                 if (Mode != 3) return;
                 var fps = Refs.Fps;
                 if (fps == null) return;
+                // プレイヤーの体の IK だけ（ボット戦のボット・co-op の相手の体も同じ IK を使う。先に呼ばれたそちらで動かすと、
+                //   プレイヤーの分がそのフレームに飛ばされ、別の体の手を書き換えてしまう：構えられない・カメラが飛ぶ）
+                if (GuardOthers && !IsPlayers(__instance, fps)) return;
                 if (Time.frameCount == _frame) return;   // 1 フレームに 1 回だけ
                 _frame = Time.frameCount;
                 var dw = Weapons.Active();
@@ -211,6 +241,7 @@ namespace FPCustom
             {
                 var sock = __instance._aimTargetBone; var root = __instance._owner?.transform; var wb = __instance._weaponIkBone;
                 if (sock == null || root == null || wb == null || sock.name == "Camera") return;
+                if (GuardOthers && !PlayersAds(__instance)) return;
                 if (!_sockRest.TryGetValue(sock.Pointer, out var rest)) { _sockRest[sock.Pointer] = sock.localPosition; return; }
                 if ((sock.localPosition - rest).sqrMagnitude < 1e-8f) return;
                 var was = sock.localPosition;
@@ -254,6 +285,7 @@ namespace FPCustom
             try
             {
                 if (Mode != 3) return;
+                if (GuardOthers && !PlayersAds(__instance)) return;   // ボット・co-op の相手の体の構えには触れない（カメラの骨をそちらから拾うと、プレイヤーのカメラが飛ぶ）
                 var dw = Weapons.Active();
                 bool stocked = dw != null && StockedId(Weapons.IdOf(dw));
                 var key = __instance.Pointer;

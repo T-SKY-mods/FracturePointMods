@@ -15,6 +15,12 @@ namespace FPCustom
 
         // 部品の見た目の 1 辺（m）を窓の 1 辺に合わせる。これより大きい部品は窓の中で縮める
         const float WindowMeters = 0.12f;
+        // テクスチャの画素を普通の配列に一度だけ写す（IL2CPP の配列を 1 画素ずつ読むと非常に遅く、ボット戦で数秒固まっていた）
+        static Color[] Px(Texture2D t) { var a = t.GetPixels(); var r = new Color[a.Length]; a.AsSpan().CopyTo(r); return r; }
+        static Color32[] Px32(Texture2D t) { var a = t.GetPixels32(); var r = new Color32[a.Length]; a.AsSpan().CopyTo(r); return r; }
+        public static readonly Dictionary<string, double> ProfMs = new();
+        static void P(string k, System.Diagnostics.Stopwatch s) { ProfMs[k] = (ProfMs.TryGetValue(k, out var a) ? a : 0) + s.Elapsed.TotalMilliseconds; }
+        public static string ProfDump() { var s = string.Join(" ", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(ProfMs, kv => kv.Value >= 5), kv => $"{kv.Key} {kv.Value:0}")); ProfMs.Clear(); return s; }
         const int Probe = 128, Win = 14;   // 縮小したテクスチャの大きさ・窓の大きさ（画素）
 
         static readonly Dictionary<(IntPtr, int), Vector4> _window = new();   // （テクスチャ, 窓の大きさ）→ 窓 (x0, y0, w, h)（UV）
@@ -188,6 +194,11 @@ namespace FPCustom
 
         static Texture2D Patch(Texture src, Vector4 w, bool linear)
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { return PatchInner(src, w, linear); } finally { P("Patch", sw); }
+        }
+        static Texture2D PatchInner(Texture src, Vector4 w, bool linear)
+        {
             if (_patches.TryGetValue((src.Pointer, PatchWin), out var t) && t != null) return t;
             var rt = RenderTexture.GetTemporary(PatchPx, PatchPx, 0, RenderTextureFormat.ARGB32, linear ? RenderTextureReadWrite.Linear : RenderTextureReadWrite.sRGB);
             Graphics.Blit(src, rt, new Vector2(w.z, w.w), new Vector2(w.x, w.y));
@@ -199,7 +210,7 @@ namespace FPCustom
             if (!linear)
             {
                 // 色の平均（sRGB）。色合いを合わせる部品（ワイヤーストック）用
-                var px = t.GetPixels32(); double r = 0, g = 0, b = 0;
+                var px = Px32(t); double r = 0, g = 0, b = 0;
                 foreach (var c in px) { r += c.r; g += c.g; b += c.b; }
                 _patchMean[t.Pointer] = new Color((float)(r / px.Length / 255.0), (float)(g / px.Length / 255.0), (float)(b / px.Length / 255.0));
             }
@@ -214,13 +225,13 @@ namespace FPCustom
         static readonly Dictionary<IntPtr, float> _stripe = new();
         static float Anisotropy(Texture2D t)
         {
-            int W = t.width, H = t.height; var px = t.GetPixels();
-            static float Y(Color c) => 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
+            int W = t.width, H = t.height; var px = Px(t);
+            var lum = new float[px.Length]; for (int i = 0; i < px.Length; i++) { var c = px[i]; lum[i] = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b; }
             double dx = 0, dy = 0;
             for (int y = 0; y < H - 1; y++) for (int x = 0; x < W - 1; x++)
             {
-                float v = Y(px[y * W + x]);
-                dx += Mathf.Abs(Y(px[y * W + x + 1]) - v); dy += Mathf.Abs(Y(px[(y + 1) * W + x]) - v);
+                float v = lum[y * W + x];
+                dx += Math.Abs(lum[y * W + x + 1] - v); dy += Math.Abs(lum[(y + 1) * W + x] - v);
             }
             return (float)(Math.Max(dx, dy) / Math.Max(1e-6, Math.Min(dx, dy)));
         }
@@ -237,34 +248,48 @@ namespace FPCustom
         public static int DespeckledForTest;
         static void Despeckle(Texture2D t)
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { DespeckleInner(t); } finally { P("Despeckle", sw); }
+        }
+        // ※ Unity の Color の演算・Mathf は IL2CPP の関数呼び出しになり非常に遅いので、ここでは float と System.Math だけで計算する
+        static void DespeckleInner(Texture2D t)
+        {
             const int R = 12;
-            int W = t.width, H = t.height;
-            var px = t.GetPixels();
-            var tmp = new Color[px.Length]; var mean = new Color[px.Length];
+            int W = t.width, H = t.height, N = W * H;
+            var px = Px(t);
+            var c = new float[4][]; for (int ch = 0; ch < 4; ch++) c[ch] = new float[N];
+            for (int i = 0; i < N; i++) { var p = px[i]; c[0][i] = p.r; c[1][i] = p.g; c[2][i] = p.b; c[3][i] = p.a; }
+            var mean = new float[4][];
             float inv = 1f / (2 * R + 1);
-            for (int y = 0; y < H; y++)
+            for (int ch = 0; ch < 4; ch++)
             {
-                Color s = default;
-                for (int k = -R; k <= R; k++) s += px[y * W + ((k % W) + W) % W];
-                for (int x = 0; x < W; x++) { tmp[y * W + x] = s * inv; s += px[y * W + (x + R + 1) % W] - px[y * W + ((x - R) % W + W) % W]; }
+                var a = c[ch]; var tmp = new float[N]; var m = mean[ch] = new float[N];
+                for (int y = 0; y < H; y++)
+                {
+                    float s = 0f;
+                    for (int k = -R; k <= R; k++) s += a[y * W + ((k % W) + W) % W];
+                    for (int x = 0; x < W; x++) { tmp[y * W + x] = s * inv; s += a[y * W + (x + R + 1) % W] - a[y * W + ((x - R) % W + W) % W]; }
+                }
+                for (int x = 0; x < W; x++)
+                {
+                    float s = 0f;
+                    for (int k = -R; k <= R; k++) s += tmp[(((k % H) + H) % H) * W + x];
+                    for (int y = 0; y < H; y++) { m[y * W + x] = s * inv; s += tmp[((y + R + 1) % H) * W + x] - tmp[(((y - R) % H + H) % H) * W + x]; }
+                }
             }
-            for (int x = 0; x < W; x++)
+            float D(int i) { double s = 0; for (int ch = 0; ch < 4; ch++) { double d = c[ch][i] - mean[ch][i]; s += d * d; } return (float)Math.Sqrt(s); }
+            double v = 0; for (int i = 0; i < N; i++) { float d = D(i); v += d * d; }
+            float lim = 1.5f * (float)Math.Sqrt(v / N), n = 0;
+            for (int i = 0; i < N; i++)
             {
-                Color s = default;
-                for (int k = -R; k <= R; k++) s += tmp[(((k % H) + H) % H) * W + x];
-                for (int y = 0; y < H; y++) { mean[y * W + x] = s * inv; s += tmp[((y + R + 1) % H) * W + x] - tmp[(((y - R) % H + H) % H) * W + x]; }
-            }
-            static float D(Color a, Color b) { var d = a - b; return Mathf.Sqrt(d.r * d.r + d.g * d.g + d.b * d.b + d.a * d.a); }
-            double v = 0; for (int i = 0; i < px.Length; i++) { float d = D(px[i], mean[i]); v += d * d; }
-            float lim = 1.5f * Mathf.Sqrt((float)(v / px.Length)), n = 0;
-            for (int i = 0; i < px.Length; i++)
-            {
-                float d = D(px[i], mean[i]);
-                if (d > lim && d > 0.0001f) { px[i] = mean[i] + (px[i] - mean[i]) * (lim / d); n++; }
+                float d = D(i);
+                if (d > lim && d > 0.0001f) { float k = lim / d; for (int ch = 0; ch < 4; ch++) c[ch][i] = mean[ch][i] + (c[ch][i] - mean[ch][i]) * k; n++; }
             }
             // 大きなむら（帯・明暗の差）も消す：周りの平均を全体の平均に置き換える（細かな粒・凹凸だけ残す）→ 繰り返しの継ぎ目・帯が見えない
-            Color g = default; foreach (var c in mean) g += c; g /= mean.Length;
-            for (int i = 0; i < px.Length; i++) { var c = px[i] - mean[i] + g; px[i] = new Color(Mathf.Clamp01(c.r), Mathf.Clamp01(c.g), Mathf.Clamp01(c.b), Mathf.Clamp01(c.a)); }
+            var g = new float[4];
+            for (int ch = 0; ch < 4; ch++) { double s = 0; foreach (var x in mean[ch]) s += x; g[ch] = (float)(s / N); }
+            static float C01(float x) => x < 0f ? 0f : x > 1f ? 1f : x;
+            for (int i = 0; i < N; i++) { Color o = px[i]; o.r = C01(c[0][i] - mean[0][i] + g[0]); o.g = C01(c[1][i] - mean[1][i] + g[1]); o.b = C01(c[2][i] - mean[2][i] + g[2]); o.a = C01(c[3][i] - mean[3][i] + g[3]); px[i] = o; }
             t.SetPixels(px);
             DespeckledForTest = (int)n;
         }
@@ -328,7 +353,7 @@ namespace FPCustom
             {
                 t = SkinLab.Readable(tex, Probe);
                 int W = t.width, H = t.height;
-                var px = t.GetPixels();
+                var px = Px(t);
                 var lum = new float[W * H]; var wood = new float[W * H];
                 for (int i = 0; i < px.Length; i++)
                 {
@@ -440,7 +465,7 @@ namespace FPCustom
             var t = new Texture2D(32, 32, TextureFormat.RGBA32, false, true);
             t.ReadPixels(new Rect(0, 0, 32, 32), 0, 0); t.Apply();
             RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
-            float s = 0f; var px = t.GetPixels();
+            float s = 0f; var px = Px(t);
             foreach (var p in px) s += p.a;
             UnityEngine.Object.Destroy(t);
             return px.Length > 0 ? s / px.Length : 1f;
@@ -482,6 +507,11 @@ namespace FPCustom
         public static Vector4 Window(Texture tex) => Window(tex, Win);
         public static Vector4 Window(Texture tex, int win)
         {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { return WindowInner(tex, win); } finally { P("Window", sw); }
+        }
+        public static Vector4 WindowInner(Texture tex, int win)
+        {
             if (_window.TryGetValue((tex.Pointer, win), out var v)) return v;
             v = new Vector4(0.4f, 0.4f, win / (float)Probe, win / (float)Probe);
             Texture2D t = null;
@@ -489,42 +519,50 @@ namespace FPCustom
             {
                 t = SkinLab.Readable(tex, Probe);
                 int W = t.width, H = t.height;
-                var px = t.GetPixels();
-                var lum = new float[W * H]; var sat = new float[W * H];
+                var px = Px(t);
+                int N = W * H;
+                var lum = new float[N]; var sat = new float[N]; var pr = new float[N]; var pg = new float[N]; var pb = new float[N];
                 var grey = new List<float>();
-                var cols = new List<Color>();
-                for (int i = 0; i < px.Length; i++)
+                var cols = new List<int>();
+                for (int i = 0; i < N; i++)
                 {
-                    var c = px[i];
-                    float mx = Mathf.Max(c.r, Mathf.Max(c.g, c.b)), mn = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
-                    lum[i] = 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
+                    var c = px[i]; float r = c.r, g = c.g, bl = c.b; pr[i] = r; pg[i] = g; pb[i] = bl;
+                    float mx = Math.Max(r, Math.Max(g, bl)), mn = Math.Min(r, Math.Min(g, bl));
+                    lum[i] = 0.3f * r + 0.59f * g + 0.11f * bl;
                     sat[i] = mx > 0.02f ? (mx - mn) / mx : 0f;
-                    if (sat[i] < 0.35f && lum[i] > 0.03f) { grey.Add(lum[i]); cols.Add(c); }
+                    if (sat[i] < 0.35f && lum[i] > 0.03f) { grey.Add(lum[i]); cols.Add(i); }
                 }
-                _greyFrac[tex.Pointer] = grey.Count / (float)px.Length;
+                _greyFrac[tex.Pointer] = grey.Count / (float)N;
                 var sorted = new List<float>(grey); sorted.Sort();
                 float dom = sorted.Count > 0 ? sorted[sorted.Count / 2] : 0.3f;
                 // 主な色：明るさが中央値の近くの画素の平均（色味も合わせる）
                 Color domC = new(dom, dom, dom); int dn = 0; float sr = 0, sg = 0, sb = 0;
-                for (int i = 0; i < cols.Count; i++) if (Mathf.Abs(grey[i] - dom) < 0.06f) { sr += cols[i].r; sg += cols[i].g; sb += cols[i].b; dn++; }
+                for (int i = 0; i < cols.Count; i++) if (Math.Abs(grey[i] - dom) < 0.06f) { int k = cols[i]; sr += pr[k]; sg += pg[k]; sb += pb[k]; dn++; }
                 if (dn > 0) domC = new Color(sr / dn, sg / dn, sb / dn);
                 _domColor[tex.Pointer] = domC;
-                int wh = win, ww = Mathf.Max(4, win * W / Probe);
+                int wh = win, ww = Math.Max(4, win * W / Probe);
+                // 窓の中の合計を、累積の表（summed-area table）で一度に求める
+                double[] Table(Func<int, int, float> f)
+                {
+                    var s = new double[(W + 1) * (H + 1)];
+                    for (int y = 0; y < H; y++) { double row = 0; for (int x = 0; x < W; x++) { row += f(x, y); s[(y + 1) * (W + 1) + x + 1] = s[y * (W + 1) + x + 1] + row; } }
+                    return s;
+                }
+                double Sum(double[] s, int x0, int y0, int x1, int y1) => x1 < x0 || y1 < y0 ? 0 : s[(y1 + 1) * (W + 1) + x1 + 1] - s[y0 * (W + 1) + x1 + 1] - s[(y1 + 1) * (W + 1) + x0] + s[y0 * (W + 1) + x0];
+                var sL = Table((x, y) => lum[y * W + x]); var sS = Table((x, y) => sat[y * W + x]);
+                var sR = Table((x, y) => pr[y * W + x]); var sG = Table((x, y) => pg[y * W + x]); var sB = Table((x, y) => pb[y * W + x]);
+                var sEh = Table((x, y) => x + 1 < W ? Math.Abs(lum[y * W + x] - lum[y * W + x + 1]) : 0f);
+                var sEv = Table((x, y) => y + 1 < H ? Math.Abs(lum[y * W + x] - lum[(y + 1) * W + x]) : 0f);
+                double dR = domC.r, dG = domC.g, dB = domC.b;
                 float best = float.MaxValue;
                 for (int y = 0; y + wh <= H; y += 2)
                     for (int x = 0; x + ww <= W; x += 2)
                     {
-                        float sl = 0f, ss = 0f, edge = 0f, cr = 0f, cg = 0f, cb = 0f; int n = 0;
-                        for (int j = y; j < y + wh; j++)
-                            for (int i = x; i < x + ww; i++)
-                            {
-                                int k = j * W + i; sl += lum[k]; ss += sat[k]; n++; cr += px[k].r; cg += px[k].g; cb += px[k].b;
-                                if (i + 1 < x + ww) edge += Mathf.Abs(lum[k] - lum[k + 1]);
-                                if (j + 1 < y + wh) edge += Mathf.Abs(lum[k] - lum[k + W]);
-                            }
-                        float ml = sl / n, ms = ss / n;
-                        float dc = Mathf.Abs(cr / n - domC.r) + Mathf.Abs(cg / n - domC.g) + Mathf.Abs(cb / n - domC.b);
-                        float score = Mathf.Abs(ml - dom) * 3f + dc * 2f + edge / n * 6f + Mathf.Max(0f, ms - 0.25f) * 4f;
+                        int x1 = x + ww - 1, y1 = y + wh - 1; double n = ww * wh;
+                        double ml = Sum(sL, x, y, x1, y1) / n, ms = Sum(sS, x, y, x1, y1) / n;
+                        double edge = Sum(sEh, x, y, x1 - 1, y1) + Sum(sEv, x, y, x1, y1 - 1);
+                        double dc = Math.Abs(Sum(sR, x, y, x1, y1) / n - dR) + Math.Abs(Sum(sG, x, y, x1, y1) / n - dG) + Math.Abs(Sum(sB, x, y, x1, y1) / n - dB);
+                        float score = (float)(Math.Abs(ml - dom) * 3.0 + dc * 2.0 + edge / n * 6.0 + Math.Max(0.0, ms - 0.25) * 4.0);
                         if (score < best) { best = score; v = new Vector4(x / (float)W, y / (float)H, ww / (float)W, wh / (float)H); }
                     }
                 Main.Log($"[skin] window {tex.name}: dom={dom:F2} color=({domC.r:F2},{domC.g:F2},{domC.b:F2}) best={best:F3} at ({v.x:F3},{v.y:F3})");
@@ -608,6 +646,11 @@ namespace FPCustom
 
         // 箱の投影の UV：面の向きで一番近い軸を捨て、残りの 2 軸の位置（最小の角を 0）を UV に
         static Mesh BoxMesh(Mesh src)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try { return BoxMeshInner(src); } finally { P("BoxMesh", sw); }
+        }
+        static Mesh BoxMeshInner(Mesh src)
         {
             if (_boxMeshes.TryGetValue(src.Pointer, out var m) && m != null) return m;
             m = UnityEngine.Object.Instantiate(src);

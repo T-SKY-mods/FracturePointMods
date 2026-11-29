@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FPModOption;
 using HarmonyLib;
 using MelonLoader;
@@ -14,12 +14,14 @@ namespace FPHitMarker
     public class Main : MelonMod
     {
         public static bool Active;
+        static bool _linkUsed;   // ボット戦から出した（MOD タブでオフでも、ボット戦ではヒットマーカーを出す）
 
         public override void OnInitializeMelon()
         {
             try
             {
                 if (GameVersion.Disabled) { Core.Log("[hit] all mods are disabled: hit marker OFF"); return; }
+                Link.HitMarker = k => { if (CoopGuard.Off) return; _linkUsed = true; Marker.Show((Kind)k); };
                 if (!Settings.Enabled("FPHitMarker")) { Core.Log("[hit] turned off in the MOD tab"); return; }
                 Active = Hits.Install(HarmonyInstance);
                 CoopGuard.Entered += Marker.Hide;   // co-op に入ったら出ている印を消す
@@ -31,7 +33,7 @@ namespace FPHitMarker
 
         public override void OnUpdate()
         {
-            if (!Active || CoopGuard.Off) return;
+            if (!(Active || _linkUsed) || CoopGuard.Off) return;
             try { Marker.Tick(); } catch (Exception e) { Core.LogOnce("hitmarker", "[hit] draw failed: " + e.Message); }
         }
     }

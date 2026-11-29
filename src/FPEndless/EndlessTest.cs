@@ -296,6 +296,8 @@ namespace FPEndless
                 Check($"luck: 4 when all at max x4/x2/x2 ({Tuning.LuckOf(4, 2, 2)})", Mathf.Abs(Tuning.LuckOf(4, 2, 2) - 4f) < 0.001f);
             }));
             s.Add(("focus tablet", () => { Tuning.SetForTest(false, 1, 1, 1); Tablet.TabletForTest?.Interact(); }));
+            // 端末はホーム画面で開く（サバイバル mod）：エンドレスのページへ
+            s.Add(("endless page", () => Link.SetSurvivalTabletPage?.Invoke(0)));
             Wait(s, 3);
             s.Add(("tablet: normal", () =>
             {

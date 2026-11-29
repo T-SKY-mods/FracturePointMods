@@ -32,11 +32,20 @@ namespace FPSurvival
                 if (!Patches.Install(HarmonyInstance)) { Log("[init] patches failed: survival mode OFF"); HarmonyInstance.UnpatchSelf(); return; }
                 Stash.Load();
                 // エンドレス調整mod：サバイバルのページ・サバイバル中は調整を出さない・効かせない
-                Link.SurvivalTabletPage = () => Tablet.Page;
+                Link.SurvivalTabletPage = () => Tablet.Page == 0 ? 0 : 1;
+                Link.SetSurvivalTabletPage = p => Tablet.SetPage(p);   // 2 ページ目（サバイバル）・3 ページ目（ボット戦）はエンドレス調節を出さない
                 Link.SurvivalBusy = () => Survival.Bypass || Stash.InRun;
                 SurvivalTest.Register();
                 LegStat.Register();
                 SurvivalProbe.Register();
+                BotProbe.Register();
+                BotMatchTest.Register();
+                BotAnimTest.Register();
+                BotMapProbe.Register();
+                BotSwitchTest.Register();
+                MapSurvey.Register();
+                BotMapTest.Register();
+                BotRunTest.Register();
                 Enabled = true;
                 Log("[init] OK");
             }
@@ -48,6 +57,7 @@ namespace FPSurvival
             Scene = sceneName;
             if (!Enabled || CoopGuard.Off) return;
             Tablet.OnSceneLoaded();
+            BotMatch.OnSceneLoaded();
             Arena.OnSceneLoaded();
             Stash.OnSceneLoaded();
         }
@@ -58,6 +68,7 @@ namespace FPSurvival
             try { Stash.Tick(); } catch (Exception e) { Log("[stash] tick failed: " + e); }
             try { Tablet.Tick(); } catch (Exception e) { Log("[tablet] tick failed: " + e); }
             try { Arena.Tick(); } catch (Exception e) { Log("[arena] tick failed: " + e); }
+            if (TestMode.Active) { BotProbe.Tick(); BotMatchTest.Tick(); BotAnimTest.Tick(); BotSwitchTest.Tick(); BotRunTest.Tick(); }
         }
 
         public static void Log(string msg) => Core.Log("[surv] " + msg);

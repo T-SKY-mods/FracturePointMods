@@ -32,6 +32,15 @@ namespace FPSurvival
             }
         }
 
+        public static int DeadLocks, DeadBlocked;
+        static bool Dead_Pre()
+        {
+            // ボット戦の試合中だけ（他のモード・拠点・他の mod の操作には触れない）
+            if (!Arena.Bots || BotMatch.Now == BotMatch.State.Off || !BotMatch.PlayerDead) return true;
+            DeadBlocked++;
+            return false;
+        }
+
         public static bool Install(HarmonyLib.Harmony h)
         {
             var c = typeof(Patches);
@@ -64,10 +73,23 @@ namespace FPSurvival
             foreach (var t in new[] { typeof(Store), typeof(ATM), typeof(Exchanger), typeof(DeliveryBox) })
                 SafePatcher.Patch(h, t, "Interact", null, nameof(Blocked_Pre), null, c);
 
+            // ボット戦で倒された画面の間は、動く・撃つ・リロードなどの操作を受け付けない
+            var fc = typeof(Il2CppDemo.Scripts.Runtime.Character.FPSController);
+            foreach (var m in new[] { "OnFirePressed", "OnReload", "OnThrowGrenade", "OnKnifeAttack", "OnChangeWeapon", "OnNextWeapon", "OnPreviousWeapon",
+                                      "OnPickFirstWeapon", "OnPickSecondWeapon", "OnPickThirdWeapon", "OnPickFourthWeapon", "OnAmmoQuickLoad", "OnChangeFireMode",
+                                      "OnCheckAmmo", "OnCycleScope", "OnPlayEmote", "OnSlideStarted", "OnSprintStarted", "OnCrouch" })
+                if (SafePatcher.Patch(h, fc, m, null, nameof(Dead_Pre), null, c)) DeadLocks++;
+            if (SafePatcher.Patch(h, fc, "OnAim", new[] { typeof(bool) }, nameof(Dead_Pre), null, c)) DeadLocks++;
+            if (SafePatcher.Patch(h, fc, "OnAim", new[] { typeof(UnityEngine.InputSystem.InputValue) }, nameof(Dead_Pre), null, c)) DeadLocks++;
+            if (SafePatcher.Patch(h, fc, "OnHeal", null, nameof(Dead_Pre), null, c)) DeadLocks++;
+            Main.Log($"[patch] death screen input locks: {DeadLocks}");
+
+            BotMaps.Patch(h);
             // 屋上（通常ランの最終ボスの階）を作る
             Link.FloorOverride = (el, floor) =>
             {
                 if (!Stash.InRun) return false;
+                if (BotMaps.Dungeon) { Main.Log($"[floor] bot match on {BotMaps.Current.Id}: the game builds the endless floor"); return false; }
                 Main.Log($"[floor] survival: building the rooftop (normal floor {Arena.MapFloor}) instead of endless floor {floor}");
                 el.SetupNormalFloor(Arena.MapFloor);
                 return true;
@@ -87,8 +109,15 @@ namespace FPSurvival
 
         static bool StartRun_Pre(ButtonStartEndlessMode __instance)
         {
-            if (Survival.Bypass || Tablet.Page != 1 || Main.Scene != Core.HubScene) return true;
-            try { Survival.Start(__instance, Tablet.HardPicked); }
+            if (Survival.Bypass || Tablet.Page == 0 || Main.Scene != Core.HubScene) return true;
+            // ホーム画面：端末を見ているプレイヤーには「選んで」と出す。端末を使わない開始（他の mod・テストなど）はこれまで通りエンドレス
+            if (Tablet.Page == Tablet.Home)
+            {
+                bool looking = false; try { looking = Tablet.TabletForTest != null && Tablet.TabletForTest.focused; } catch { }
+                if (!looking) return true;
+                Main.Notify(Main.T("モードを選んでください", "Choose a mode first"), false); return false;
+            }
+            try { Survival.Start(__instance, Tablet.HardPicked, Tablet.Page == 2 ? Tablet.SkillPicked : -1, BotMaps.All[Tablet.MapPicked].Id); }
             catch (Exception e) { Main.Log("[start] failed: " + e); Main.Notify(Main.T("サバイバルを開始できませんでした", "Could not start survival"), true); }
             return false;
         }
@@ -115,6 +144,7 @@ namespace FPSurvival
         // サバイバル終了後のエレベーターのボタンは拠点へ戻るボタン（ゲームの「Return to Hub」の訳を使う）
         static void ElevatorText_Post(ref string __result)
         {
+            if (BotMaps.Dungeon && Arena.InSurvival && Arena.Now != Arena.Phase.WaitArena) { __result = Arena.ExitText(); return; }
             if (!Arena.Escaping) return;
             try { __result = Il2CppGameLocalization.LocManager.Translate("Return to Hub") ?? "Return to Hub"; } catch { __result = "Return to Hub"; }
         }
@@ -128,13 +158,13 @@ namespace FPSurvival
         // カードは出さない（選んだことにしておく。エレベーターがカードの選択を待つ場合に止まらないように）
         static bool CardsShow_Pre(CardsManager __instance)
         {
-            if (!Arena.InSurvival) return true;
+            if (!Arena.InSurvival && BotMaps.ForceLocation < 0) return true;
             __instance.IsPicked = true;
             Main.Log("[cards] skipped (survival)");
             return false;
         }
 
-        static bool CardsGen_Pre() => !Arena.InSurvival;
+        static bool CardsGen_Pre() => !Arena.InSurvival && BotMaps.ForceLocation < 0;
 
         // 武器箱・倒した敵の死体をあさったとき（長押しはゲームのまま）。死体からは弾だけ（ゲームの戦利品は出さない）
         static bool Chance_Pre(LootableChanceItems __instance)

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -59,8 +59,12 @@ namespace FPCustom
         static readonly Dictionary<(int, Cat), Att> _equipped = new();
         static int _equippedVersion = -1;
 
+        // ボットの武器の見た目用：この間だけ、決めた装着で答える（プレイヤーの装着・セーブには触れない）
+        internal static Dictionary<Cat, Att> Override;
+
         public static Att Equipped(int id, Cat cat)
         {
+            if (Override != null) return Override.TryGetValue(cat, out var o) ? o : null;
             if (_equippedVersion != Version) { _equipped.Clear(); _equippedVersion = Version; }
             if (_equipped.TryGetValue((id, cat), out var known)) return known;
             var e = Get(id, false);

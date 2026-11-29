@@ -84,6 +84,14 @@ namespace FPRarity
                         return false;
                     }
                 }
+                // サバイバル・ボット戦（FPSurvival）が階をそのまま使うとき（エンドレスの階のボット戦）は、ボス部屋にしない
+                if (Link.InSurvival())
+                {
+                    IsBossFloor = false; _spawned = false; ExtraBosses.Clear(); MainBoss = null; _checker = null; _bars = null;
+                    ShowHealthBars();
+                    Main.Log($"[endless] floor {currentFloor}: survival/bot match uses the game's floor (no boss room)");
+                    return true;
+                }
                 if (ForceNormalSetupForTest >= 0)
                 {
                     IsBossFloor = false;

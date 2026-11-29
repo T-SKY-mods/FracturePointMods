@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using FPModOption;
 using UnityEngine;
@@ -19,6 +19,7 @@ namespace FPRarity
             // レアリティがオフの間は、ほかの Mod（FPSurvival の武器箱・縛りの点数）からはレアリティの無い武器に見える
             Link.RarityActive = Features.Rarity;
             Link.MasteryActive = Features.Mastery;
+            Link.BotKill = Mastery.OnBotKilled;
             Link.BossFloorsActive = Features.Boss;
             Link.KeyOf = w => Tracker.RollFor(w)?.Uid;
             // 反動の補正：Mod 導入前の武器で熟練度の反動補正もないものは、ゲームの反動のまま
@@ -44,6 +45,12 @@ namespace FPRarity
                 return true;
             };
             Link.HideBossBars = EndlessBoss.HideBossBars;
+            Link.TierStats = (wi, tier) =>
+            {
+                if (wi == null || !Features.Rarity) return null;
+                var r = RarityTable.Average(wi, tier);
+                return r == null ? null : (r.DamageMult, r.FireRateMult, r.ReloadMult);
+            };
         }
     }
 }

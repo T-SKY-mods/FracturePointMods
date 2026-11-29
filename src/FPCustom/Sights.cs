@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using FPModOption;
 using UnityEngine;
 using DemoWeapon = Il2CppDemo.Scripts.Runtime.Item.Weapon;
@@ -52,6 +52,18 @@ namespace FPCustom
         {
             var dw = inst.GetComponent<DemoWeapon>(); var pdw = prefab.GetComponent<DemoWeapon>();
             var ap = AimPoint(dw); var pap = AimPoint(pdw);
+            if (dw == null && pdw != null)
+            {
+                // 見た目だけの複製（ボット戦のボットの武器）：照準点は無いので、サイトの形だけ載せる
+                try
+                {
+                    Optics.Restore(inst, prefab, id);
+                    var e2 = Store.Equipped(id, Cat.Sight);
+                    if (e2 != null && !Catalog.IsFactory(e2, id)) Optics.Apply(inst, prefab, id, e2);
+                }
+                catch (System.Exception e) { Main.Log("[sights] visual-only sight failed: " + e.Message); }
+                return;
+            }
             if (ap == null || pap == null) return;
             // まずゲームのまま（照準点の親に対する位置・向き）に戻す
             ap.localPosition = pap.localPosition; ap.localRotation = pap.localRotation;

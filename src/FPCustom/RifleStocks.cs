@@ -87,11 +87,18 @@ namespace FPCustom
                 if (AssetParts.Has(model + "_hw")) hw = ModelLoader.Spawn(Path.Combine(Guards.ModelDir, model + "_hw"), go.transform, go.layer);
             }
             catch (Exception e) { Main.Log($"[rstock] model {model} failed: {e.Message}"); UnityEngine.Object.Destroy(go); return null; }
+            Skin.ProfMs.Clear();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             ShowVanilla(root, prefab, id, false);
+            double t1 = sw.Elapsed.TotalMilliseconds;
             StockCut.Apply(root, id);
+            double t2 = sw.Elapsed.TotalMilliseconds;
             StockCut.Cap(root, id);   // 切り口を塞ぐ（構えたとき機関部の中が透けないように）
+            double t3 = sw.Elapsed.TotalMilliseconds;
             // 色・つやを銃に合わせる（金属の部品は銃の本体の材質そのもの、樹脂は銃の主な色・つやに）
             Finish(go, root, id, hw);
+            double t4 = sw.Elapsed.TotalMilliseconds;
+            if (t4 > 30) Main.Log($"[rstock] slow id {id} {a.Id}: vanilla {t1:0} cut {t2 - t1:0} cap {t3 - t2:0} finish {t4 - t3:0} | {Skin.ProfDump()}");
             return go;
         }
 

@@ -36,6 +36,7 @@
     <Reference Include="$(GameDir)\MelonLoader\Il2CppAssemblies\Il2CppDungeonArchitect.Core.dll" />
     <Reference Include="$(GameDir)\MelonLoader\Il2CppAssemblies\UnityEngine.PhysicsModule.dll" />
     <Reference Include="$(GameDir)\MelonLoader\Il2CppAssemblies\UnityEngine.AIModule.dll" />
+    <Reference Include="$(GameDir)\MelonLoader\Il2CppAssemblies\Unity.AI.Navigation.dll" />
     <Reference Include="$(GameDir)\MelonLoader\Il2CppAssemblies\Il2CppFPSAnimationFramework.Runtime.dll" />
     <Reference Include="$(GameDir)\MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll" />
     <Reference Include="$(GameDir)\MelonLoader\Il2CppAssemblies\Unity.InputSystem.dll" />

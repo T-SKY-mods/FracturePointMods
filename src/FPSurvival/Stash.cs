@@ -42,11 +42,26 @@ namespace FPSurvival
             public string Sub { get; set; }
             public int Waves { get; set; }
             public float Earned { get; set; }
+            public int BotReward { get; set; }   // ボット戦で勝ったときのドル
             public List<int> CrateWeapons { get; set; } = new();     // 武器箱で受け取った武器（拠点でもマガジンを 1 本残す）
             public int PartsFound { get; set; }                       // 脱出したときに持っていた壊れた武器部品（サバイバル中に拾った分）
             public bool Hard { get; set; }                           // ハードモード
+            public string Mode { get; set; }                         // "bots" = ボット戦（無ければサバイバル）
+            public int BotSkill { get; set; }
+            public int BotAllySkill { get; set; } = -1;               // 味方のボットの強さ（-1 は敵と同じ）
+            public int BotAllies { get; set; } = -1;                  // 味方のボットの数（0〜4）・敵のボットの数（1〜5）。-1 は古い保存（BotTeam を使う）
+            public int BotEnemies { get; set; } = -1;
+            public int BotTeam { get; set; }                         // ボット戦の人数（1 チームの人数 1〜4。0 は古い保存）
+            public int BotScore { get; set; }                        // 勝ちになるポイント（0 は古い保存）
+            public int BotMinutes { get; set; }                      // 制限時間（分）
+            public string BotMap { get; set; }                       // ボット戦の地図（BotMaps の Id。無ければ屋上）                        // ボット戦の強さ（0〜3）
             public int Handicap { get; set; } = -1;                  // 縛りのポイント（ラン中のいちばん低い値。-1 はまだ数えていない）
             public List<PrefE> Prefs { get; set; } = new();          // サバイバル中だけ変えたゲームの設定（元の値）
+            public bool ArmorLent { get; set; }                      // ボット戦でレジェンダリーの防具を着せた
+            public int OwnHelmet { get; set; } = -1;                 // そのときに着ていたヘルメット・ボディアーマーの番号（-1 は無し）
+            public int OwnVest { get; set; } = -1;
+            public int OwnMaxHp { get; set; } = -1;
+            public List<int> OwnGrenades { get; set; }                // ボット戦の前のグレネード（番号, 数, 番号, 数…）。試合中は 2 個ずつ配る。拠点で戻す                  // ボット戦の前の最大体力（試合中は BotMatch.PlayerHp にする。拠点で戻す）
         }
 
         public class PrefE { public string Key { get; set; } public bool Had { get; set; } public string S { get; set; } public float F { get; set; } public int I { get; set; } public string Kind { get; set; } }
@@ -315,11 +330,30 @@ namespace FPSurvival
                 if (run.Waves > 0) Offer(run.Waves, 0f, "died");
             }
             float earned = escaped ? Math.Max(0f, run.Earned) : 0f;
+            if (run.Mode == "bots") earned = Math.Clamp(run.BotReward, 0, BotMatch.MaxReward);
             Main.Log($"[stash] returning items (state={run.State}, earned=${earned:0}, parts={(escaped ? run.PartsFound : 0)}); before: " + Describe(Take(inv)));
             // 武器箱の武器は、入手のときに一緒に入った空のマガジンを残す（通常のランで拾ったときと同じ）
             var crateMags = escaped ? (run.CrateWeapons ?? new List<int>()).Select(id => Weapons.ItemById(id)?.GetName()).Where(n => n != null).ToList() : null;
             Strip(inv, spareArmor: false, crateMags);   // サバイバル中の弾・マガジン・ドルを消してから
             Put(inv, run.Snap, earned);
+            if (run.ArmorLent) ReturnArmor(inv, run);
+            if (run.Mode == "bots" && run.OwnGrenades != null)
+            {
+                var want = new Dictionary<int, int>();
+                for (int i = 0; i + 1 < run.OwnGrenades.Count; i += 2) want[run.OwnGrenades[i]] = run.OwnGrenades[i + 1];
+                Survival.SetGrenades(inv, want);
+                Main.Log("[stash] own grenades returned: " + Survival.GrenadeText(inv));
+            }
+            if (run.OwnMaxHp > 0)
+            {
+                try
+                {
+                    var phm = UnityEngine.Object.FindObjectOfType<PlayerHealthManager>();
+                    if (phm != null) { Main.Log($"[stash] max health {phm.MaxHealth} -> {run.OwnMaxHp}"); phm.MaxHealth = run.OwnMaxHp; phm.Health = run.OwnMaxHp; }
+                }
+                catch (Exception e) { Main.Log("[stash] max health restore failed: " + e.Message); }
+            }
+            if (run.Mode == "bots") Tablet.ReopenBots = true;   // ボット戦の後は端末のボット戦の画面を開く（すぐ再戦できる）
             int parts = escaped ? Math.Max(0, run.PartsFound) : 0;
             if (parts > 0) inv.AddLootItem(PartsId, parts, false);
             Main.Log("[stash] after: " + Describe(Take(inv)));
@@ -330,11 +364,32 @@ namespace FPSurvival
             Pending = null;
             SaveGame();
             SavePending();   // ゲームのセーブの後でファイルを消す
-            Main.Notify(escaped
+            Main.Notify(run.Mode == "bots" ? (earned > 0f ? Main.T($"ボット戦の勝利報酬 ${earned:N0} を受け取りました", $"Bot match win reward: ${earned:N0}") : Main.T("ボット戦：預けた物を返却しました", "Bot match: your items were returned"))
+                : escaped
                 ? (parts > 0
                     ? Main.T($"サバイバル：預けた物を返却し、${earned:N0} と壊れた武器部品 {parts} 個を受け取りました", $"Survival: items returned, received ${earned:N0} and {parts} Broken Weapon Parts")
                     : Main.T($"サバイバル：預けた物を返却し、${earned:N0} を受け取りました", $"Survival: items returned, received ${earned:N0}"))
                 : Main.T("サバイバル：預けた物を返却しました", "Survival: your items were returned"));
+        }
+
+        // ボット戦で着せた防具を外し、元の装備に戻す（元の防具は持ち物に残っている。無ければ同じ物を作る）
+        static void ReturnArmor(Inventory inv, PendingRun run)
+        {
+            try
+            {
+                Armor Find(int id, Armor.ArmorType type)
+                {
+                    if (id < 0) return null;
+                    if (inv.ArmorItems != null) foreach (var a in inv.ArmorItems) if (a != null && a.Id == id && a.Type == type) return a;
+                    foreach (var a in inv.ArmorData.Armor)
+                        if (a != null && a.Id == id) { var c = a.Clone(); inv.AddArmor(c); Main.Log($"[stash] armor {id} was missing, made again"); return c; }
+                    return null;
+                }
+                inv.HelmetEquipped = Find(run.OwnHelmet, Armor.ArmorType.Helmet);
+                inv.VestEquipped = Find(run.OwnVest, Armor.ArmorType.Vest);
+                Main.Log($"[stash] lent armor returned: helmet {run.OwnHelmet} vest {run.OwnVest}");
+            }
+            catch (Exception e) { Main.Log("[stash] armor return failed: " + e.Message); }
         }
 
         static void SaveGame()

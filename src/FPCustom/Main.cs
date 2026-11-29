@@ -37,6 +37,7 @@ namespace FPCustom
                 CustomUi.Install(HarmonyInstance);
                 CustomUi.HookTooltip();
                 Mount.Install(HarmonyInstance);
+                FPModOption.Link.DecorateWeapon = Mount.ApplyRandom;
                 Effects.Install(HarmonyInstance);
                 Stance.Install(HarmonyInstance);
                 Slide.UseRoles(HarmonyInstance);    // スライディング中の回避とメイン武器のエイム制限
