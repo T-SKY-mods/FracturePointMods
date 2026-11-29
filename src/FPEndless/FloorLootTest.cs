@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using FPModOption;
@@ -123,6 +123,7 @@ namespace FPEndless
                 {
                     Reset();
                     GameProf.ForceLocation = l;
+                    Link.SetSurvivalTabletPage?.Invoke(0);   // 端末はエンドレスのページ（ホームのままだとサバイバルの画面と見なされ、調節が効かない）
                     Tuning.SetForTest(true, 4, 2, 2);
                     Refs.Inv.DollarsCount = Tuning.FeeSet + 1000f;
                     var b = Core.FindAll<ButtonStartEndlessMode>().FirstOrDefault();

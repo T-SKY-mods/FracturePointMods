@@ -306,6 +306,12 @@ namespace FPSurvival
                 int moved = bots.Count(b => _start.TryGetValue(b.Index, out var p) && Vector3.Distance(p, b.Pos) > 3f);
                 Check($"bots move around ({moved}/{bots.Count} moved > 3 m)", moved >= bots.Count / 2);
                 Check($"bots shoot ({BotMatch.Shots} shots)", BotMatch.Shots > 20);
+                int offAll = Bot.OffFaceWalk + Bot.OffFaceRun + Bot.OffFaceFight + Bot.OffFaceSlide;
+                Log($"moving frames {Bot.MoveFrames}: facing more than 60 deg off the movement {offAll} (walking {Bot.OffFaceWalk}, running {Bot.OffFaceRun}, fighting {Bot.OffFaceFight}, sliding {Bot.OffFaceSlide}), fast backwards {Bot.OffFaceBackFast}, looks limited {Bot.LookClamped}; walking off by look: path {Bot.OffBySrc[0]} hold {Bot.OffBySrc[1]} cover-wary {Bot.OffBySrc[2]} wary {Bot.OffBySrc[3]} glance {Bot.OffBySrc[4]}");
+                // 横歩き・警戒しながらの歩き（ゆっくり）は人も CoD もする。速く動く時に向きと違う方へ行かないこと
+                Check($"bots do not move fast away from where they face ({Bot.OffFaceFast} of {Bot.MoveFrames} moving frames, sliding {Bot.OffFaceSlide})",
+                      Bot.MoveFrames > 500 && Bot.OffFaceFast < Bot.MoveFrames * 0.02f && Bot.OffFaceSlide <= 5);
+                Check($"no fast backpedal ({Bot.OffFaceBackFast} frames)", Bot.OffFaceBackFast < Bot.MoveFrames * 0.01f);
                 int fs = bots.Sum(b => b.FastSideways), ff = bots.Sum(b => b.FastFrames);
                 Check($"bots do not run backwards or sideways ({fs} of {ff} fast frames)", ff > 0 && fs <= ff / 50);
                 Log($"bot shots {bots.Sum(b => b.Shots)}, hits {bots.Sum(b => b.ShotHits)} ({100f * bots.Sum(b => b.ShotHits) / Mathf.Max(1, bots.Sum(b => b.Shots)):0}%), bursts {bots.Sum(b => b.Bursts)}, speeds {string.Join(",", bots.Select(b => b.SpeedMult.ToString("0.00")))}, hits on player {BotMatch.HitsOnPlayer}");

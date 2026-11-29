@@ -370,7 +370,7 @@ namespace FPRarity
         public static float[] WeightsWithLuck(int floor, float luck)
         {
             var w = WeightsForFloor(floor);
-            if (luck > 1.001f) for (int t = 0; t < w.Length; t++) w[t] *= MathF.Pow(luck, t * 0.5f);   // エンドレス調整mod の Tuning.TiltPower と同じ
+            if (luck > 1.001f) for (int t = 0; t < w.Length; t++) w[t] *= MathF.Pow(luck, t * 0.75f);   // エンドレス調節mod の Tuning.TiltPower と同じ
             return w;
         }
 

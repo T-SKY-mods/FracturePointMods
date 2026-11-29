@@ -213,7 +213,7 @@ namespace FPSurvival
             int made = 0;
             // 当たりは骨の下ではなく、いつも有効な入れ物の下に作り、毎フレーム骨の位置へ動かす（co-op は骨の一部を止めることがあり、その下の当たりが消えていた）
             var holder = new GameObject("FPSurvival hitboxes"); holder.layer = enemy; holder.transform.SetParent(Go.transform, false);
-            void Box(string name, Transform from, Transform to, float radius, float mult, bool sphere = false)
+            void Box(string name, Transform from, Transform to, float radius, float mult, bool sphere = false, float up = HeadUp)
             {
                 if (from == null || (!sphere && to == null)) return;
                 var hb = new GameObject("FPSurvival hit " + name);
@@ -231,7 +231,7 @@ namespace FPSurvival
                 // 胴の筒は首の骨までにする（両端に半径ぶん伸びるので、上側は伸ばさない。伸びると顎・顔の下が胴になっていた）
                 float trim = name == "torso" ? radius : 0f;
                 if (trim > 0f) ((CapsuleCollider)hb.GetComponent<Collider>()).height -= trim;
-                _follow.Add((hb.transform, from, sphere ? null : to, from.InverseTransformVector(Vector3.up * HeadUp), trim));
+                _follow.Add((hb.transform, from, sphere ? null : to, from.InverseTransformVector(Vector3.up * up), trim));
                 // 弾の処理は当たった Rigidbody の持ち主から部位を探すので、部位ごとに動かない Rigidbody を付ける（無いと体の根元の当たりとして扱われる）
                 var rb = hb.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
                 var lec = hb.AddComponent<Il2CppBallistics.LivingEntityCollider>();
@@ -245,13 +245,26 @@ namespace FPSurvival
             _pokeBones = new[] { B("lowerarm_l"), B("lowerarm_r") };
             _pokeHands = new[] { B("hand_l"), B("hand_r") };
             Box("head", B("head"), null, HeadRadius, BotMatch.HeadMultiplier, sphere: true);
-            Box("torso", B("hips"), B("neck") ?? B("head"), 0.2f, BotMatch.TorsoMultiplier);
+            // 当たりは見た目の体（服・防具の厚み）に合わせる。骨に沿った細い筒だけだと、走って手足が開いた時に
+            //   腰の下・肩・手足の外側を撃っても抜けていた（2026-11-29）。FP_BOT_OLDBOX=1 で前の大きさ
+            bool old = OldBox;
+            Box("torso", B("hips"), B("neck") ?? B("head"), old ? 0.2f : 0.22f, BotMatch.TorsoMultiplier);
+            if (!old)
+            {
+                Box("pelvis", B("thigh_l"), B("thigh_r"), 0.15f, BotMatch.TorsoMultiplier);          // 腰（股の上まで）
+                Box("shoulders", B("upperarm_l"), B("upperarm_r"), 0.12f, BotMatch.TorsoMultiplier);  // 肩幅・防具
+            }
             foreach (var s in new[] { "l", "r" })
             {
-                Box("upperarm_" + s, B("upperarm_" + s), B("lowerarm_" + s), 0.07f, BotMatch.LimbMultiplier);
-                Box("lowerarm_" + s, B("lowerarm_" + s), B("hand_" + s), 0.06f, BotMatch.LimbMultiplier);
-                Box("thigh_" + s, B("thigh_" + s), B("calf_" + s), 0.1f, BotMatch.LimbMultiplier);
-                Box("calf_" + s, B("calf_" + s), B("foot_" + s), 0.08f, BotMatch.LimbMultiplier);
+                Box("upperarm_" + s, B("upperarm_" + s), B("lowerarm_" + s), old ? 0.07f : 0.09f, BotMatch.LimbMultiplier);
+                Box("lowerarm_" + s, B("lowerarm_" + s), B("hand_" + s), old ? 0.06f : 0.075f, BotMatch.LimbMultiplier);
+                Box("thigh_" + s, B("thigh_" + s), B("calf_" + s), old ? 0.1f : 0.125f, BotMatch.LimbMultiplier);
+                Box("calf_" + s, B("calf_" + s), B("foot_" + s), old ? 0.08f : 0.095f, BotMatch.LimbMultiplier);
+                if (!old)
+                {
+                    Box("hand_" + s, B("hand_" + s), null, 0.075f, BotMatch.LimbMultiplier, sphere: true, up: 0f);
+                    Box("foot_" + s, B("foot_" + s), null, 0.08f, BotMatch.LimbMultiplier, sphere: true, up: 0f);
+                }
             }
             if (made >= 6)
             {
@@ -267,6 +280,14 @@ namespace FPSurvival
                 block.layer = LayerMask.NameToLayer("Player");
                 block.transform.SetParent(Go.transform, false);
                 var bc = block.AddComponent<CapsuleCollider>(); bc.height = 1.75f; bc.radius = 0.3f; bc.center = new Vector3(0f, 0.88f, 0f);
+                // 弾はどの層にも当たるので、この筒は近くにプレイヤーがいる時だけ有効にする（いつも有効だと、走るボットの手足の間を撃った弾がこの筒で止まり、ダメージにならなかった）。
+                //   近くで当たった時は体の当たりとして扱う（部位は BulletHit_Pre で当たった点から探す）
+                if (!OldHitLayer)
+                {
+                    _block = bc; bc.enabled = false;
+                    var brb = block.AddComponent<Rigidbody>(); brb.isKinematic = true; brb.useGravity = false;
+                    var blec = block.AddComponent<Il2CppBallistics.LivingEntityCollider>(); blec.DamageMultiplier = 1f; blec.ParentLivingEntity = parent;
+                }
             }
             else foreach (var cap in Go.GetComponents<CapsuleCollider>()) if (cap != null && !cap.isTrigger) { cap.height = 1.45f; cap.center = new Vector3(0f, 0.75f, 0f); }
             SyncHitboxes();
@@ -445,6 +466,91 @@ namespace FPSurvival
             if (vw?.Go != null) foreach (var r in GunRenderers(vw.Go)) if (r != null) r.forceRenderingOff = hide;
         }
 
+        public static int CoverLogs, BoneLogs;
+        CapsuleCollider _block;
+        public static int BlockOn;
+        // ぶつかる筒：プレイヤーが 1.6 m 以内にいる時だけ
+        void UpdateBlock()
+        {
+            if (_block == null || Go == null) return;
+            bool near = false;
+            if (Refs.Fps != null && Alive) { var d = Refs.Fps.transform.position - Go.transform.position; d.y = 0f; near = d.sqrMagnitude < 1.6f * 1.6f; }
+            if (_block.enabled != near) { _block.enabled = near; if (near) BlockOn++; }
+        }
+        public static bool OldHitLayer => Environment.GetEnvironmentVariable("FP_BOT_OLDBLOCK") == "1";
+        public static bool OldBox => Environment.GetEnvironmentVariable("FP_BOT_OLDBOX") == "1";
+
+        // テスト用：見た目の体の表（カメラ側）の点をねらうと、当たりに当たるか（体の高さで 3 つに分ける）
+        public (int[] n, int[] hit) CoverageForTest(Camera cam, int samples)
+        {
+            var n = new int[3]; var hit = new int[3];
+            if (cam == null || Go == null) return (n, hit);
+            var vis = Visual()?.Go;
+            var eye = cam.transform.position;
+            int enemy = LayerMask.GetMask("Enemy");
+            var rnd = new System.Random(Index * 7919 + (int)(Time.time * 10f));
+            foreach (var smr in Go.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+            {
+                if (smr == null || !smr.enabled || smr.sharedMesh == null) continue;
+                if (vis != null && smr.transform.IsChildOf(vis.transform)) continue;
+                if (smr.forceRenderingOff || smr.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
+                int n0 = n.Sum(), h0 = hit.Sum();
+                var m = new Mesh();
+                try { smr.BakeMesh(m, true); } catch { smr.BakeMesh(m); }
+                var vs = m.vertices; var ns = m.normals;
+                // 焼いた頂点の基準：レンダラーか根元の骨か。見た目の範囲（bounds）の中心にいちばん合う方を使う
+                var vmean = Vector3.zero; foreach (var v0 in vs) vmean += v0; vmean /= Math.Max(1, vs.Length);
+                var cands = new List<Matrix4x4> { Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one), smr.transform.localToWorldMatrix };
+                if (smr.rootBone != null) { cands.Add(Matrix4x4.TRS(smr.rootBone.position, smr.rootBone.rotation, Vector3.one)); cands.Add(smr.rootBone.localToWorldMatrix); }
+                var mtx = cands.OrderBy(c => (c.MultiplyPoint3x4(vmean) - smr.bounds.center).sqrMagnitude).First();
+                if (CoverLogs < 8) BotMatch.Log($"coverage base for '{smr.name}': {cands.IndexOf(mtx)} off {(mtx.MultiplyPoint3x4(vmean) - smr.bounds.center).magnitude:0.00}m");
+                int want = Math.Max(20, samples * vs.Length / 200000);
+                for (int k = 0, tries = 0; k < want && tries < want * 20 && vs.Length > 0; tries++)
+                {
+                    int i = rnd.Next(vs.Length);
+                    var p = mtx.MultiplyPoint3x4(vs[i]);
+                    var nn = ns.Length > i ? mtx.MultiplyVector(ns[i]) : Vector3.zero;
+                    var to = p - eye;
+                    if (Vector3.Dot(nn, -to) <= 0.1f * to.magnitude) continue;   // 裏側
+                    float h = p.y - Pos.y; int band = h > 1.45f ? 0 : h > 0.85f ? 1 : 2;
+                    // 見えている点か（まわりの物にふさがれていない）
+                    bool blocked = false, onBot = false; float dist = to.magnitude;
+                    foreach (var rh in Physics.RaycastAll(eye, to / dist, dist + 0.12f, BotMatch.Mask | enemy, QueryTriggerInteraction.Ignore).OrderBy(x => x.distance))
+                    {
+                        if (rh.collider == null) continue;
+                        if (rh.collider.transform.IsChildOf(Go.transform)) { if (rh.collider.name.StartsWith("FPSurvival hit")) { onBot = true; break; } continue; }
+                        if (Refs.Fps != null && rh.collider.transform.IsChildOf(Refs.Fps.transform)) continue;
+                        if (rh.distance < dist - 0.15f) { blocked = true; break; }
+                    }
+                    if (blocked) continue;
+                    k++; n[band]++; if (onBot) hit[band]++;
+                }
+                Object.Destroy(m);
+                if (smr.name.StartsWith("Pants") && BoneLogs++ < 2)
+                {
+                    var bs = Bones();
+                    var sb = new System.Text.StringBuilder($"pants bones (root bone {smr.rootBone?.name}):");
+                    foreach (var bt in smr.bones)
+                    {
+                        if (bt == null) continue;
+                        string nm = bt.name.ToLowerInvariant();
+                        if (!(nm.Contains("thigh") || nm.Contains("calf") || nm.Contains("pelvis") || nm.Contains("upleg") || nm.Contains("leg") || nm.Contains("foot"))) continue;
+                        sb.Append($" {bt.name}@{bt.position - Pos:F2}");
+                    }
+                    sb.Append(" | Left_/Right_ bones:");
+                    foreach (var tr in Go.GetComponentsInChildren<Transform>(true)) if (tr.name.StartsWith("Left_") || tr.name.StartsWith("Right_")) sb.Append($" {tr.name}@{tr.position - Pos:F2}");
+                    sb.Append(" | animator bones:");
+                    foreach (var k in new[] { "hips", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "neck", "head" }) if (bs.TryGetValue(k, out var bt2)) sb.Append($" {k}={bt2.name}@{bt2.position - Pos:F2}");
+                    sb.Append(" | hitboxes:");
+                    foreach (var (col, mm, nm2) in _parts) if (col != null && (nm2.StartsWith("thigh") || nm2.StartsWith("calf") || nm2 == "pelvis")) sb.Append($" {nm2}@{col.bounds.center - Pos:F2}");
+                    var vsum = Vector3.zero; foreach (var v0 in vs) vsum += mtx.MultiplyPoint3x4(v0); sb.Append($" | pants mesh center {vsum / Math.Max(1, vs.Length) - Pos:F2} bounds center {smr.bounds.center - Pos:F2}");
+                    BotMatch.Log(sb.ToString());
+                }
+                if (CoverLogs++ < 40) BotMatch.Log($"coverage mesh '{smr.name}' verts {vs.Length} scale {smr.transform.lossyScale.x:0.###} bounds {smr.bounds.size:F2}: {hit.Sum() - h0}/{n.Sum() - n0}");
+            }
+            return (n, hit);
+        }
+
         public readonly List<(BotWeapon Main, BotWeapon Sub)> Kits = new();
         // 全部の組の武器を一度ずつ見せて、アタッチメントを付けておく（試合中に付けると固まる）。最後に今の武器に戻す
         public void Prewarm()
@@ -498,6 +604,10 @@ namespace FPSurvival
 
         // 足を本当の床に合わせる（ナビメッシュの高さは床より少し低い所があり、床にめり込んで歩いていた）
         public static int FloorDeepLogs, InsideLogs, GunCollidersOff;
+        public static bool OldFace => Environment.GetEnvironmentVariable("FP_BOT_OLDFACE") == "1";
+        int _lookSrc; public static readonly int[] OffBySrc = new int[5];   // 0 進む方 1 待つ 2 遮蔽物で警戒 3 警戒 4 よそ見
+        public static int OffFaceFast;
+        public static int LookClamped, MoveFrames, OffFaceSlide, OffFaceFight, OffFaceRun, OffFaceWalk, OffFaceBackFast;
         public static int FloorSnaps, BlockedSteps, InsideFrames, AliveFrames; public static float FloorSnapMax;
         static readonly float[] TurnTries = { 45f, -45f, 90f, -90f };
         public static bool BodyBlocked(Vector3 p) => Physics.CheckCapsule(p + Vector3.up * 0.4f, p + Vector3.up * 1.1f, 0.18f, BotMatch.Mask, QueryTriggerInteraction.Ignore);
@@ -697,6 +807,7 @@ namespace FPSurvival
 
         public void Tick(float dt, BotSkill sk)
         {
+            UpdateBlock();
             long q0 = BotMatch.Ticks;
             RemoveGunCollisionLayer();
             BotMatch.Prof("b.collayer", q0); q0 = BotMatch.Ticks;
@@ -917,6 +1028,15 @@ namespace FPSurvival
                 // 走るのは前へだけ：向いている方から外れて動くときは歩く速さまで（後ろ向き・横向きに走らない）
                 var face = _view * Vector3.forward; face.y = 0f;
                 if (desired.magnitude > Walk * 1.05f && face.sqrMagnitude > 0.01f && Vector3.Angle(face, desired) > 35f) desired = desired.normalized * Walk;
+                // 向いている方と違う方へは遅く動く（人と同じ）：前はそのまま、真横は 7 割、後ろは 5.5 割。
+                //   同じ速さで横・後ろへ動くと、向きと違う方へ走っているように見えていた
+                if (!OldFace && !_rush && face.sqrMagnitude > 0.01f && desired.sqrMagnitude > 0.01f)
+                {
+                    float ang = Vector3.Angle(face, desired);
+                    float f = ang <= 45f ? 1f : ang <= 90f ? Mathf.Lerp(1f, 0.7f, (ang - 45f) / 45f) : Mathf.Lerp(0.7f, 0.55f, (ang - 90f) / 90f);
+                    float cap = Walk * f;
+                    if (ang > 45f && desired.magnitude > cap) desired = desired.normalized * cap;
+                }
                 // 加速・減速：急に動き出したり止まったりしない
                 float acc = desired.sqrMagnitude > _moveVel.sqrMagnitude ? 12f : 16f;
                 _moveVel = Vector3.MoveTowards(_moveVel, desired, acc * dt);
@@ -966,7 +1086,7 @@ namespace FPSurvival
             _lastPos = next;
 
             // 向き：敵がいれば敵（少しぶれる）。いなければ、進む方向を中心に、敵の来そうな方や角をときどき見る
-            Vector3 look = Vector3.zero;
+            Vector3 look = Vector3.zero; _lookSrc = 0;
             var flat = step; flat.y = 0f;
             bool running = flat.sqrMagnitude > 1e-6f && (_rush || (_sprint && !engaged && !(Time.time - _lastKnownAt < sk.Memory && Vector3.Distance(_lastKnown, pos) < 12f)));
             if (running) look = flat;   // 遮蔽物へ走る・遠くへ走る：進む方を向く（着いてから敵へ向き直る）
@@ -996,11 +1116,12 @@ namespace FPSurvival
                         look = Quaternion.LookRotation(look) * Quaternion.Euler(((Mathf.PerlinNoise(now * 0.9f, Index * 3.1f) - 0.5f) * wob + _aimErr.y + _driftNow.y) * 0.5f, (Mathf.PerlinNoise(Index * 1.7f, now * 0.8f) - 0.5f) * wob * 1.6f + _aimErr.x + _driftNow.x, 0f) * Vector3.forward * look.magnitude;
                 }
             }
-            else if (now < _holdUntil) look = _holdDir;
-            else if (_cover != null && Time.time - _lastKnownAt < sk.Memory) look = _lastKnown + Vector3.up * sk.AimHeight - Eye;
-            else if (Time.time - _lastKnownAt < sk.Memory) look = _lastKnown + Vector3.up * sk.AimHeight - Eye;
+            else if (now < _holdUntil) { look = _holdDir; _lookSrc = 1; }
+            else if (_cover != null && Time.time - _lastKnownAt < sk.Memory) { look = _lastKnown + Vector3.up * sk.AimHeight - Eye; _lookSrc = 2; }
+            else if (Time.time - _lastKnownAt < sk.Memory) { look = _lastKnown + Vector3.up * sk.AimHeight - Eye; _lookSrc = 3; }
             else
             {
+                _lookSrc = 4;
                 if (now >= _glanceUntil)
                 {
                     _glanceUntil = now + UnityEngine.Random.Range(1.0f, 2.8f);
@@ -1017,13 +1138,47 @@ namespace FPSurvival
                 // 走っている間は進む方向から大きく外さない
                 if (_sprint && step != Vector3.zero && Vector3.Angle(look, step) > 30f) look = step;
             }
+            // 歩いている間のよそ見は、進む方向から一定の角度まで（人は進む方を大きく外して歩き続けない）。
+            //   撃ち合っていない時は 60 度まで。見失った敵の方を警戒しながらゆっくり歩く時は 100 度まで
+            var moveDir = flat; float moveSpeed = dt > 0f ? moveDir.magnitude / dt : 0f;
+            if (Sliding && !OldFace) look = _slideDir;
+            else if (!OldFace && !engaged && !running && moveSpeed > 0.8f && look.sqrMagnitude > 0.0001f)
+            {
+                bool wary = now - _lastKnownAt < sk.Memory && moveSpeed < Walk * 0.8f;
+                float limit = wary ? 75f : 55f;
+                var lf = look; lf.y = 0f;
+                float yawOff = Vector3.SignedAngle(moveDir, lf, Vector3.up);
+                if (Mathf.Abs(yawOff) > limit)
+                {
+                    var clamped = Quaternion.Euler(0f, Mathf.Sign(yawOff) * limit, 0f) * moveDir.normalized;
+                    look = clamped * lf.magnitude + Vector3.up * look.y;
+                    LookClamped++;
+                }
+            }
             if (look.sqrMagnitude > 0.0001f)
             {
                 var want = Quaternion.LookRotation(look.normalized);
-                // 速く回すほど、終わりは緩やかに（機械的に一定の速さで回さない）
+                // 速く回すほど、終わりは緩やかに（機械的に一定の速さで回さない）。走っている間は道の曲がりに体が遅れないよう速く回る
                 float ang = Quaternion.Angle(_view, want);
-                float rate = (engaged ? sk.TurnSpeed : 220f) * Mathf.Clamp(ang / 25f, 0.25f, 1.4f);
+                float baseRate = engaged ? sk.TurnSpeed : OldFace ? 220f : running ? 420f : 320f;
+                float rate = baseRate * Mathf.Clamp(ang / 25f, 0.25f, 1.4f);
                 _view = Quaternion.RotateTowards(_view, want, rate * dt);
+            }
+            // 計測：動いている方向と体の向きのずれ（60 度より大きいフレーム）を、理由ごとに数える
+            if (moveSpeed > 1f)
+            {
+                MoveFrames++;
+                var fwd0 = _view * Vector3.forward; fwd0.y = 0f;
+                float off = Vector3.Angle(fwd0, moveDir);
+                if (off > 60f)
+                {
+                    if (Sliding) OffFaceSlide++;
+                    else if (engaged) OffFaceFight++;
+                    else if (running) OffFaceRun++;
+                    else { OffFaceWalk++; OffBySrc[_lookSrc]++; }
+                    if (off > 120f && moveSpeed > Walk * 0.8f) OffFaceBackFast++;
+                    if (!Sliding && moveSpeed > Walk * 0.85f) OffFaceFast++;
+                }
             }
             var yaw = _view.eulerAngles.y;
             Go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -1163,6 +1318,9 @@ namespace FPSurvival
             var d = dir ?? _vel; d.y = 0f;
             if (d.sqrMagnitude < 0.5f) d = Quaternion.Euler(0f, _view.eulerAngles.y, 0f) * Vector3.forward;
             _slideDir = d.normalized; _slideAt = Time.time; Slides++;
+            // 滑る方向を向く（体の向きと違う方へ滑らない）
+            if (!OldFace) { var e0 = _view.eulerAngles; _view = Quaternion.Euler(e0.x, Quaternion.LookRotation(_slideDir).eulerAngles.y, 0f);
+            if (Go != null) Go.transform.rotation = Quaternion.Euler(0f, _view.eulerAngles.y, 0f); }
             try { var a = Peer?.Animator; if (a != null && !_slideExit) _preSlideState = a.GetCurrentAnimatorStateInfo(0).fullPathHash; } catch { }
             _slideExit = true;
             PlayAction("slide");

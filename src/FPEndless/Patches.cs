@@ -90,7 +90,7 @@ namespace FPEndless
         // ---------- 戦利品の運 ----------
         //   ゲームの選び方（GetSingleLoot）で同じ種類の候補を何個か引き、レアリティが高いほど選ばれやすくする（運が 1 なら元のまま）。
         //   武器はレアリティmod があればそちらの抽選（Link.Luck）に任せる。弾薬・回復・防具・マガジン・お金は変えない
-        const int Candidates = 6;
+        const int Candidates = 10;   // 候補が少ないと、運が高くても良い物が候補に入らない（2026-11-29 6 → 10）
         static bool _inLoot;
         static void Loot_Post(SpawnableLoot __instance, Il2CppSystem.Collections.Generic.List<LootDrop> __result)
         {

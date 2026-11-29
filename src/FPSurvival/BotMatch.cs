@@ -627,6 +627,8 @@ namespace FPSurvival
                 BotGrenades.Clear();
                 Arena.LeaveBots();
             }
+            // 動いたボットの当たりを、すぐ物理に反映する（しないと、次の物理の更新まで弾が古い位置の当たりを見て、走っているボットに届かないことがあった）
+            if (!OldHit) { long s0 = _sw.ElapsedTicks; Physics.SyncTransforms(); HitSyncs++; Prof("sync physics", s0); }
             { long h0 = _sw.ElapsedTicks; UpdateHud(now); Prof("hud", h0); }
             _ourMs = (_sw.ElapsedTicks - tickStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         }
@@ -824,9 +826,33 @@ namespace FPSurvival
         }
 
         public static int PlayerFires;
+        // テスト用：撃った瞬間に、画面の中心の線と銃口からの線がいちばん近い敵の当たりに当たっているか。狙いが敵の進む方向の前・後ろどちらにずれているか
+        public static int ProbeShots, ProbeRayOn, ProbeMuzzleOn; public static double ProbeLeadSum, ProbeLeadAbsSum; static int _probeLogs;
+        static void ShotProbe()
+        {
+            var cam = Camera.main; if (cam == null) return;
+            var ray = new Ray(cam.transform.position, cam.transform.forward);
+            Bot b = _bots.Where(x => x.Team == 1 && x.Alive && x.Go != null).OrderBy(x => Vector3.Distance(x.Pos, ray.origin)).FirstOrDefault();
+            if (b == null) return;
+            ProbeShots++;
+            int enemy = LayerMask.GetMask("Enemy");
+            bool OnBot(Ray r) => Physics.RaycastAll(r, 80f, enemy, QueryTriggerInteraction.Collide).Any(h => h.collider != null && h.collider.transform.IsChildOf(b.Go.transform));
+            bool rayOn = OnBot(ray); if (rayOn) ProbeRayOn++;
+            bool muzOn = false; string muz = "?";
+            var w = Weapons.Active(); var bw = w != null ? w.GetComponentInChildren<Il2CppBallistics.Weapon>(true) : null;
+            var sp = bw?.PhysicalBulletSpawnPoint;
+            if (sp != null) { muzOn = OnBot(new Ray(sp.position, sp.forward)); if (muzOn) ProbeMuzzleOn++; muz = $"{Vector3.Angle(sp.forward, ray.direction):0.00} deg from the view"; }
+            // 胸の高さで、狙いの線が胸からどれだけ前（進む方向）にずれているか
+            var c = b.Chest; float tt = Vector3.Dot(c - ray.origin, ray.direction); var q = ray.origin + ray.direction * tt;
+            var v = b.Vel; v.y = 0f; float lead = v.sqrMagnitude > 0.25f ? Vector3.Dot(q - c, v.normalized) : 0f;
+            ProbeLeadSum += lead; ProbeLeadAbsSum += Math.Abs(lead);
+            if (_probeLogs++ < 30) Log($"shot probe at {b.Name} {tt:0.0}m speed {b.Vel.magnitude:0.0}: view line on bot {rayOn}, muzzle line on bot {muzOn} ({muz}), aim ahead of chest {lead:+0.00;-0.00}m, off chest {(q - c).magnitude:0.00}m");
+        }
         // 敵を狙って撃ったのに当たらなかった弾を調べる（無敵のように見えるボットの原因を探す）
         //   カメラの光線が敵の体の近く（25cm 以内）を通ったとき、最初に当たった物を記録し、0.3 秒後にその敵に当たりが届いたか見る
         public static int AimedShots, AimedBlocked, AimedLost;
+        public static bool OldHit => Environment.GetEnvironmentVariable("FP_BOT_OLDHIT") == "1";
+        public static int HitSyncs;
         static readonly List<(Bot b, int hits, int bullets, float at, string first, string part, float muzzle)> _aimChecks = new();
         static int _aimDiagLogs, _maskLogs;
         public static int GamePathBlocked;
@@ -849,7 +875,20 @@ namespace FPSurvival
             if (aimed == null) return;
             AimedShots++;
             string first = "nothing", part = null; bool pathBlocked = false; float muzzle = 0f;
-            if (Physics.Raycast(ray, out var h, bestT + 1.5f, Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Player"), QueryTriggerInteraction.Ignore))
+            RaycastHit h = default; bool any = false;
+            if (OldHit) any = Physics.Raycast(ray, out h, bestT + 1.5f, Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Player"), QueryTriggerInteraction.Ignore);
+            else
+            {
+                // 自分の体・銃・アタッチメント（ドットサイトのレンズなど）は飛ばす。レンズで止まると、届かなかった弾の代わりの当たりが働かなかった
+                var me = Refs.Fps != null ? Refs.Fps.transform : null;
+                foreach (var x in Physics.RaycastAll(ray, bestT + 1.5f, Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Player"), QueryTriggerInteraction.Ignore).OrderBy(x => x.distance))
+                {
+                    if (x.collider == null || (me != null && x.collider.transform.IsChildOf(me))) continue;
+                    if (Camera.main != null && x.collider.transform.IsChildOf(Camera.main.transform)) continue;
+                    h = x; any = true; break;
+                }
+            }
+            if (any)
             {
                 bool own = h.collider.transform.IsChildOf(aimed.Go.transform);
                 if (own && h.collider.name.StartsWith("FPSurvival hit ")) part = h.collider.name.Substring("FPSurvival hit ".Length);
@@ -924,6 +963,7 @@ namespace FPSurvival
             PlayerFires++;
             if (Now != State.Live || Refs.Fps == null) return;
             try { CheckAimedShot(); } catch (Exception e) { Core.LogOnce("aimcheck", "[bots] aim check failed: " + e.Message); }
+            if (TestMode.Active) try { ShotProbe(); } catch (Exception e) { Core.LogOnce("shotprobe", "[bots] shot probe failed: " + e.Message); }
             var p = Refs.Fps.transform.position;
             foreach (var b in _bots) if (b.Team == 1) b.Hear(p);
         }

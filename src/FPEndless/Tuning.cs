@@ -184,7 +184,7 @@ namespace FPEndless
         public static void SetLuckForTest(float luck) => _luck = luck;
 
         // 運のレアリティの重み：レアリティ t（0 Common 〜 4 Legendary）の重みに 運^(0.5t) を掛ける
-        public const float TiltPower = 0.5f;    // 2026-11-23 一度 0.75 に強めたが、ユーザー指定で 0.5 に戻した
+        public const float TiltPower = 0.75f;   // 2026-11-29 ユーザー指定で強めた（運 4 でコモンは約 6%、エピック以上が約 6 割。11-23 は 0.5）
         public static float Tilt(int tier, float luck) => Mathf.Pow(luck, tier * TiltPower);
     }
 }
