@@ -35,7 +35,8 @@ Six mods in one package. Install once, then turn each mod on or off in **Setting
   - Choose enemy/ally strength (4 levels), 1-5 enemies, 0-4 allies, 50/75/100 points to win, 5-20 minutes. 1 kill = 1 point, instant respawn
   - Bring one big and one small weapon of your own; you get 5 magazines + 200 rounds, legendary armor and 2 grenades per life. Your items are put back afterwards
   - A win pays dollars by enemy count/strength and ally count/strength (up to $5,000 / $7,500 / $10,000 for 50 / 75 / 100 points). Kills count for weapon mastery (rarity mod)
-  - Bots use the player weapons, take cover and peek, aim down sights at range and hip fire up close
+  - Bots use the player weapons, take cover and peek, aim down sights at range, hip fire up close and slide
+  - Has its own switch in the MOD tab ("Bot match mod"), separate from survival
 
 ### Weapon customization mod (FPCustom)
 - Add and remove attachments on the "CUSTOMIZE" page of the stash
@@ -96,7 +97,8 @@ Details: `README.txt` in the zip.
   - 敵・味方の強さ（4 段階）、敵 1〜5 人、味方 0〜4 人、勝利点 50／75／100、時間 5〜20 分を選べます。1 キル 1 点、倒れてもすぐ復活
   - 自分の大型・小型武器を 1 つずつ持ち込み、マガジン 5 本と弾 200 発・レジェンダリーの防具・グレネード 2 個（復活ごと）が支給されます。終わると持ち物は元に戻ります
   - 勝つと、敵の数と強さ・味方の数と強さに応じてドルがもらえます（最高 $5,000／$7,500／$10,000：勝利点 50／75／100）。キルは武器熟練度に入ります（レアリティmod）
-  - ボットはプレイヤーと同じ武器を使い、遮蔽物に隠れて撃ち合い、遠くは構えて・近くは腰だめで撃ちます
+  - ボットはプレイヤーと同じ武器を使い、遮蔽物に隠れて撃ち合い、遠くは構えて・近くは腰だめで撃ち、スライディングもします
+  - MOD タブの「ボット戦mod」で、サバイバルとは別にオン/オフできます
 
 ### 武器カスタマイズmod（FPCustom）
 - 保管庫の「カスタマイズ」ページで、武器にアタッチメントを付け外しできます

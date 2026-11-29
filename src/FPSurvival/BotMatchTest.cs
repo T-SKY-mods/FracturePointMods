@@ -325,6 +325,13 @@ namespace FPSurvival
                 Check($"bodies stay {BotMatch.CorpseSeconds:0} s (up to {Bot.Corpses} at once, {Bot.CorpsesAged} removed after the time, skipped far {Bot.RagdollsSkipped})", Bot.Corpses + Bot.RagdollsSkipped > 0 && (Bot.Corpses == 0 || Bot.CorpsesAged >= 1 || BotMatch.Now != BotMatch.State.Over));   // 体は見える所だけ作る
                 Check($"bots hip fire close and aim down sights far ({Bot.HipShots} hip, {Bot.AdsShots} aimed)", Bot.HipShots > 0 && Bot.AdsShots > 0);
                 Log($"bots: flinches {Bot.Flinches}, waits after sprint {Bot.SprintOutWaits}, footsteps heard {Bot.FootstepsHeard}");
+                Check($"terminal home shows only modes turned on (survival {(Main.SurvivalOn ? "on" : "off")}, bots {(Main.BotsOn ? "on" : "off")}: pages {string.Join(",", Tablet.HomePagesForTest)})",
+                      Tablet.HomePagesForTest.Contains(1) == Main.SurvivalOn && Tablet.HomePagesForTest.Contains(2) == Main.BotsOn);
+                int slides = BotMatch.BotsForTest.Sum(b => b.Slides);
+                Log($"slide uses: into cover {Bot.SlideCover}, into a fight {Bot.SlidePush}, dodge when shot {Bot.SlideDodge}");
+                Check($"bots slide only in CoD situations (cover {Bot.SlideCover} + fight {Bot.SlidePush} + dodge {Bot.SlideDodge} = {slides})", Bot.SlideCover + Bot.SlidePush + Bot.SlideDodge == slides);
+                Log($"slides {slides}: body lifted up to {Bot.SlideLiftMax:0.00} m (legs went {Bot.SlideSinkMax:0.00} m under), left under {Bot.SlideLeftSink:0.00} m, lifted frames {Bot.SlideLiftFrames}");
+                Check($"bots slide, legs kept above the floor ({slides} slides, left under {Bot.SlideLeftSink:0.00} m)", slides == 0 || Bot.SlideLeftSink < 0.06f);
                 Log($"aim on {Bot.AimOnPhases} times: {Bot.OnHits}/{Bot.OnShots} hit; off {Bot.AimOffPhases} times: {Bot.OffHits}/{Bot.OffShots} hit; tactical reloads {Bot.TacticalReloads}, cancelled {Bot.ReloadsCancelled}");
                 Check($"aim locks on sometimes and hits more then (on {100f * Bot.OnHits / Mathf.Max(1, Bot.OnShots):0}%, off {100f * Bot.OffHits / Mathf.Max(1, Bot.OffShots):0}%)", Bot.OnShots < 20 || Bot.OffShots < 10 || (float)Bot.OnHits / Bot.OnShots > (float)Bot.OffHits / Bot.OffShots);
                 Check($"player has {BotMatch.PlayerGrenades} grenades in the match ({_grenadesSeen})", _grenadesSeen == BotMatch.PlayerGrenades);

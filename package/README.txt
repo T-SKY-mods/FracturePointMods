@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.6.0
+﻿Fracture Point fan MOD set 1.6.1
 =====================================
 
 Game : Steam build 26841316 (Update 22) / Mod loader: MelonLoader 0.7.3
@@ -53,7 +53,8 @@ Japanese: README_JA.txt
       legendary armor and 2 grenades (every respawn). Your items are put back afterwards
       A win pays dollars: more for more and stronger enemies, fewer and weaker allies
       (up to $5,000 / $7,500 / $10,000 for 50 / 75 / 100 points). With the rarity mod ON, kills count for weapon mastery
-      Bots use the player weapons, take cover and peek, aim down sights at range and hip fire up close
+      Bots use the player weapons, take cover and peek, aim down sights at range, hip fire up close and slide
+      The bot match has its own switch in the MOD tab ("Bot match mod"), separate from survival
 
   [Weapon customization mod] (FPCustom)
     - Add and remove attachments on the "CUSTOMIZE" page of the stash

@@ -53,7 +53,9 @@ namespace FPSurvival
                     break;
                 case "slide":
                     {
-                        if (!_acted && t > 0.6f) { _acted = true; _bot.StartSlide(); Log("slide started"); }
+                        BotCountdown.Clear();
+                        if (!_acted && t > 0.6f) { _acted = true; Bot.SlideSinkMax = Bot.SlideLiftMax = Bot.SlideLeftSink = 0f; _bot.StartSlide(); Log("slide started"); }
+                        if (_acted && t > 0.6f && t < 2.2f && (int)(t * 10f) != (int)((t - dt) * 10f)) Log($"slide t{t:0.0}: lift {_bot.SlideLiftForTest:0.00} sink max {Bot.SlideSinkMax:0.00} left {Bot.SlideLeftSink:0.00} | {_bot.SlidePoseForTest()}");
                         var v = t < 0.6f ? _across * BotMatch.SprintSpeed : _across * BotMatch.SprintSpeed * 1.1f * Mathf.Clamp01(1f - (t - 0.6f) / 0.9f);
                         _bot.AimForTest = false; _bot.DriveForTest(v, _across, false, dt);
                     }
@@ -69,7 +71,7 @@ namespace FPSurvival
                     break;
             }
             // 拡大して横から：別のカメラ（画面の上に重ねる）をボットの胸へ向け、画角を狭める
-            if (_phase.StartsWith("aim") && Camera.main != null)
+            if ((_phase.StartsWith("aim") || _phase == "slide") && Camera.main != null)
             {
                 if (_zoom == null)
                 {
@@ -78,7 +80,8 @@ namespace FPSurvival
                 }
                 var mp = Camera.main.transform.position;
                 _zoom.transform.position = mp;
-                _zoom.transform.rotation = Quaternion.LookRotation(_bot.Chest + Vector3.up * 0.05f - mp);
+                _zoom.transform.rotation = Quaternion.LookRotation((_phase == "slide" ? _bot.Pos + Vector3.up * 0.5f : _bot.Chest + Vector3.up * 0.05f) - mp);
+                if (_phase == "slide") _zoom.fieldOfView = 50f;
             }
             else if (_zoom != null) { Object.Destroy(_zoom.gameObject); _zoom = null; }
             if (_nextShotIdx < ShotTimes.Length && t >= ShotTimes[_nextShotIdx])
@@ -91,7 +94,14 @@ namespace FPSurvival
             }
         }
 
-        static void Phase(string p) { _phase = p; _phaseAt = Time.time; _nextShotIdx = 0; _shotN++; _acted = false; _bot.LeanForTest = null; _bot.Place(p == "slide" ? _center - _across * 5f : _center, Quaternion.LookRotation(_across)); }
+        static void Phase(string p) { _phase = p; _phaseAt = Time.time; _nextShotIdx = 0; _shotN++; _acted = false; _bot.LeanForTest = null; _bot.Place(p == "slide" ? SlideStart() : _center, Quaternion.LookRotation(_across)); }
+        // 滑る道：カメラに近い所（物に隠れないように）
+        static Vector3 SlideStart()
+        {
+            var s = _cam + (_center - _cam) * 0.9f - _across * 5f;
+            if (UnityEngine.AI.NavMesh.SamplePosition(s, out var h, 2f, UnityEngine.AI.NavMesh.AllAreas)) s = h.position;
+            return s;
+        }
 
         static List<(string, System.Action)> Steps()
         {

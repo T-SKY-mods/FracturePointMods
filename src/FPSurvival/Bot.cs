@@ -62,7 +62,56 @@ namespace FPSurvival
         float _slideAt = -99f; Vector3 _slideDir; int _preSlideState; bool _slideExit;
         public bool Sliding => Time.time - _slideAt < SlideTime;
         const float SlideTime = 0.85f;
-        const bool SlidesOn = false;   // co-op の体のスライディングの形は、脚が床に埋まって見えるので使わない
+        static bool SlidesOn => Environment.GetEnvironmentVariable("FP_BOT_NOSLIDE") != "1";
+        // スライディングの形は腰が床より下に来る（脚が床に埋まる）ので、滑っている間は体を持ち上げて、脚・腰を床の上に出す
+        Transform[] _slideBones; float[] _slideMargin;
+        float _slideLift, _lastRootY;
+        public static float SlideSinkMax, SlideLiftMax, SlideLeftSink; public static int SlideLiftFrames;
+        public float SlideLiftForTest => _slideLift;
+        public static bool SlideDry => Environment.GetEnvironmentVariable("FP_SLIDE_DRY") == "1";
+        public string SlidePoseForTest()
+        {
+            if (_slideBones == null || Go == null) return "";
+            float r = Go.transform.position.y;
+            var sb = new System.Text.StringBuilder($"root {r:0.00}");
+            foreach (var b in _slideBones) if (b != null) sb.Append($" {b.name} {b.position.y - r:0.00}");
+            return sb.ToString();
+        }
+        void SlideLift(float dt)
+        {
+            if (Go == null) return;
+            bool near = Time.time - _slideAt < SlideTime + 0.6f;
+            if (!near && _slideLift <= 0.0005f) { _slideLift = 0f; _lastRootY = Go.transform.position.y; return; }
+            if (_slideBones == null)
+            {
+                var bs = Bones();
+                // 足・すねは足を床に付ける処理（IK）が床に留めるので測らない（測ると、上げても下がって見え、上げ続けてしまう）
+                string[] keys = { "thigh_l", "thigh_r", "hips" };
+                float[] m = { 0.11f, 0.11f, 0.14f };   // 骨から体の表面まで
+                var l = new List<Transform>(); var lm = new List<float>();
+                for (int i = 0; i < keys.Length; i++) if (bs.TryGetValue(keys[i], out var t) && t != null) { l.Add(t); lm.Add(m[i]); }
+                _slideBones = l.ToArray(); _slideMargin = lm.ToArray();
+            }
+            // 骨は前のフレームの形（体の根元 _lastRootY からの高さ）。床より下に出る分だけ持ち上げる
+            float want = 0f;
+            if (near)
+                for (int i = 0; i < _slideBones.Length; i++)
+                {
+                    var b = _slideBones[i]; if (b == null) continue;
+                    want = Mathf.Max(want, _slideMargin[i] - (b.position.y - _lastRootY));
+                }
+            want = Mathf.Clamp(want, 0f, 0.2f);
+            if (SlideDry) { SlideSinkMax = Mathf.Max(SlideSinkMax, want); _lastRootY = Go.transform.position.y; return; }
+            if (near) SlideSinkMax = Mathf.Max(SlideSinkMax, want);
+            // 下がる時は速く追い、戻す時はなめらかに
+            _slideLift = want > _slideLift ? Mathf.Lerp(_slideLift, want, 0.7f) : Mathf.MoveTowards(_slideLift, want, 1.2f * dt);
+            if (near) SlideLeftSink = Mathf.Max(SlideLeftSink, want - _slideLift - 0.03f);
+            SlideLiftMax = Mathf.Max(SlideLiftMax, _slideLift);
+            if (_slideLift > 0.001f) SlideLiftFrames++;
+            var p = Go.transform.position; p.y += _slideLift;
+            Go.transform.position = p;
+            _lastRootY = p.y;
+        }
         float _throwAt = -99f, _releaseAt = -1f, _nextGrenade, _nextGrenadeRoll; Vector3 _throwTo;
         public bool Throwing => Time.time - _throwAt < 1.0f;
         public int Slides, Throws, Reloads;
@@ -407,6 +456,8 @@ namespace FPSurvival
                     if (w != null) { Weapon = w; ShowWeapon(); }
             Weapon = keep;
             ShowWeapon();
+            try { EnsureAudio(true); } catch { }
+            foreach (var (m, s) in Kits) foreach (var w in new[] { m, s }) if (w != null) { LoadClips(w.FireClips); LoadClips(w.ReloadClips); }
             BotMatch.Prof("prewarm", t0);
         }
 
@@ -414,6 +465,7 @@ namespace FPSurvival
         {
             if (Go == null || Weapon == null) return;
             Unpoke();
+            _colDone.Clear(); _collisionCheckAt = 0f;   // 持ち替えで銃の衝突の設定が戻ることがあるので、もう一度確かめる
             long t0 = BotMatch.Ticks;
             try { Il2CppCoop.CoopWeapons.Show(Go, Weapon.Prefab); }
             catch (Exception e) { BotMatch.Log($"bot {Index} weapon '{Weapon.Prefab}' failed: {e.Message}"); }
@@ -436,13 +488,16 @@ namespace FPSurvival
             if (prefab == null) return;
             long t0 = BotMatch.Ticks;
             Attachments = FPModOption.Link.Decorate(v.Go, prefab, Weapon.Item.Id, Weapon.Seed);
-            BotMatch.Prof("d.link", t0);
+            BotMatch.Prof("d.link", t0); t0 = BotMatch.Ticks;
+            // 見た目の銃・アタッチメントの当たりは止める（照準器の箱の当たりがボットの体の当たりに引っかかり、物の中にいると判定されていた）
+            foreach (var col in v.Go.GetComponentsInChildren<Collider>(true)) if (col != null && col.enabled) { col.enabled = false; GunCollidersOff++; }
+            BotMatch.Prof("d.colliders", t0);
             if (Attachments != null) Decorations++;
             if (Decorations <= 2 && Index < 2) BotMatch.Log($"{Name} {Weapon.Label} attachments [{Attachments ?? "no FPCustom"}]");
         }
 
         // 足を本当の床に合わせる（ナビメッシュの高さは床より少し低い所があり、床にめり込んで歩いていた）
-        public static int FloorDeepLogs, InsideLogs;
+        public static int FloorDeepLogs, InsideLogs, GunCollidersOff;
         public static int FloorSnaps, BlockedSteps, InsideFrames, AliveFrames; public static float FloorSnapMax;
         static readonly float[] TurnTries = { 45f, -45f, 90f, -90f };
         public static bool BodyBlocked(Vector3 p) => Physics.CheckCapsule(p + Vector3.up * 0.4f, p + Vector3.up * 1.1f, 0.18f, BotMatch.Mask, QueryTriggerInteraction.Ignore);
@@ -465,6 +520,7 @@ namespace FPSurvival
         {
             at = OnFloor(at);
             Go.transform.SetPositionAndRotation(at, rot);
+            _slideLift = 0f; _lastRootY = at.y;
             _view = rot; _lastPos = at; _vel = Vector3.zero;
             _path.Clear(); _corner = 0; _goal = at;
             _stuckFrom = at; _stuckCheckAt = Time.time + 2f;
@@ -525,7 +581,7 @@ namespace FPSurvival
             BotMatch.Prof("r.loadout", t0);
             _reloadUntil = 0f; _switchUntil = 0f; _subSince = -1f; _pendingLoad = 0;
             _lastKnownAt = -99f;
-            _slideAt = -99f; _throwAt = -99f; _releaseAt = -1f;
+            _slideAt = -99f; _throwAt = -99f; _releaseAt = -1f; _slideLift = 0f;
             _nextGrenade = Time.time + UnityEngine.Random.Range(12f, 25f);
             ShowWeapon();
         }
@@ -582,6 +638,8 @@ namespace FPSurvival
         //   ボットの銃先は自分の当たりや近くの物にすぐ触れるため、狙いの角度によって銃が真上近くまで上がっていた。
         //   層の一覧はボットごとの物なので、プレイヤーの銃には影響しない。武器を持ち替えると一覧が作り直されるので、ときどき見直す
         float _collisionCheckAt;
+        Component _boneCtl; static Il2CppSystem.Reflection.FieldInfo _layerStatesField;
+        readonly HashSet<IntPtr> _colDone = new();
         public int CollisionLayersRemoved;
         void RemoveGunCollisionLayer()
         {
@@ -589,12 +647,16 @@ namespace FPSurvival
             _collisionCheckAt = Time.time + 0.5f;
             try
             {
-                foreach (var c in Go.GetComponents<Component>())
+                // 部品と欄は一度だけ探す（毎回のリフレクションは重く、ごみも出る）。済んだ項目は二度と調べない
+                if (_boneCtl == null)
+                    foreach (var c0 in Go.GetComponents<Component>())
+                        if (c0 != null && c0.GetIl2CppType().Name == "FPSBoneController") { _boneCtl = c0; break; }
+                if (_boneCtl == null) return;
+                foreach (var c in new[] { _boneCtl })
                 {
-                    if (c == null) continue;
                     var ty = c.GetIl2CppType();
-                    if (ty.Name != "FPSBoneController") continue;
-                    var f = ty.GetField("_layerStates", Il2CppSystem.Reflection.BindingFlags.Instance | Il2CppSystem.Reflection.BindingFlags.NonPublic | Il2CppSystem.Reflection.BindingFlags.Public);
+                    _layerStatesField ??= ty.GetField("_layerStates", Il2CppSystem.Reflection.BindingFlags.Instance | Il2CppSystem.Reflection.BindingFlags.NonPublic | Il2CppSystem.Reflection.BindingFlags.Public);
+                    var f = _layerStatesField;
                     var raw = f?.GetValue(c);
                     var list = raw?.TryCast<Il2CppSystem.Collections.IList>();
                     int count = raw?.TryCast<Il2CppSystem.Collections.ICollection>()?.Count ?? 0;
@@ -604,7 +666,9 @@ namespace FPSurvival
                     for (int i = 0; i < count; i++)
                     {
                         var e = list[i];
-                        if (e == null || !e.GetIl2CppType().Name.StartsWith("CollisionLayer")) continue;
+                        if (e == null || _colDone.Contains(e.Pointer)) continue;
+                        _colDone.Add(e.Pointer);
+                        if (!e.GetIl2CppType().Name.StartsWith("CollisionLayer")) continue;
                         // 状態の側に写してある層の値も空に
                         for (var st0 = e.GetIl2CppType(); st0 != null; st0 = st0.BaseType)
                             foreach (var lf in st0.GetFields(BF))
@@ -633,8 +697,11 @@ namespace FPSurvival
 
         public void Tick(float dt, BotSkill sk)
         {
+            long q0 = BotMatch.Ticks;
             RemoveGunCollisionLayer();
+            BotMatch.Prof("b.collayer", q0); q0 = BotMatch.Ticks;
             SyncHitboxes();
+            BotMatch.Prof("b.sync", q0);
             if (!Alive || Go == null) return;
             _sk = sk;
             if (FrozenForTest) { Animate(); return; }
@@ -655,6 +722,7 @@ namespace FPSurvival
             long p0 = BotMatch.Ticks;
             if (now >= _nextThink) { _nextThink = now + 0.15f; Think(sk); BotMatch.Prof("b.think", p0); p0 = BotMatch.Ticks; }
             Shoot(sk, now); BotMatch.Prof("b.shoot", p0); p0 = BotMatch.Ticks;
+            TrySlide(sk, now);
             Move(dt, sk, now); BotMatch.Prof("b.move", p0); p0 = BotMatch.Ticks;
             Animate(); BotMatch.Prof("b.anim", p0); p0 = BotMatch.Ticks;
             HidePoke(); BotMatch.Prof("b.poke", p0);
@@ -685,9 +753,7 @@ namespace FPSurvival
                 _aimErr = new Vector2(e.x, e.y * 0.5f);
                 _react = sk.Reaction * UnityEngine.Random.Range(0.8f, 1.3f);
                 // 強いボットは撃つ前に一瞬止まる（動きながら撃つとぶれるため）
-                //   走っている時に遠めの敵を見つけたら、ときどきスライディングで滑り込む
-                if (SlidesOn && !Sliding && !Throwing && _vel.magnitude > Walk * 1.15f && bestD > 8f && UnityEngine.Random.value < sk.Slide) StartSlide();
-                else if (sk.Strafe >= 0.8f && Moving && !Sliding) { _stopUntil = Time.time + UnityEngine.Random.Range(0.15f, 0.3f); Stops++; }
+                if (sk.Strafe >= 0.8f && Moving && !Sliding) { _stopUntil = Time.time + UnityEngine.Random.Range(0.15f, 0.3f); Stops++; }
             }
             // 撃ち合っていた敵が倒れた：強いボットは同じ場所に留まらず移る
             if (best == null && Target != null && !BotMatch.AliveTarget(Target) && Time.time - _lastShotAt < 2f && UnityEngine.Random.value < sk.Relocate)
@@ -814,6 +880,8 @@ namespace FPSurvival
                 // 滑る：だんだん遅くなる。道の角は気にせず、着いたら道を引き直す
                 float k = 1f - (now - _slideAt) / SlideTime;
                 step = _slideDir * (Sprint * (0.35f + 0.85f * k) * dt);
+                // 遮蔽物に着いたら止まる
+                if (_cover != null && new Vector2(pos.x - _coverGoal.x, pos.z - _coverGoal.z).sqrMagnitude < 0.12f) { _slideAt = now - SlideTime; step = Vector3.zero; }
                 _nextRepath = 0f;
             }
             else if (Throwing) { _moveVel = Vector3.zero; }
@@ -883,6 +951,7 @@ namespace FPSurvival
             }
             next = OnFloor(next);
             Go.transform.position = next;
+            SlideLift(dt);
             if (BodyBlocked(next))
             {
                 InsideFrames++;
@@ -997,6 +1066,7 @@ namespace FPSurvival
             var p = Pos + vel * dt;
             if (NavMesh.SamplePosition(p, out var hit, 1f, NavMesh.AllAreas)) p = hit.position;
             Go.transform.position = p;
+            SlideLift(dt);
             _vel = vel; _lastPos = p;
             if (look.sqrMagnitude > 0.0001f) _view = Quaternion.LookRotation(look.normalized);
             Go.transform.rotation = Quaternion.Euler(0f, _view.eulerAngles.y, 0f);
@@ -1011,6 +1081,16 @@ namespace FPSurvival
             if (clips == null || clips.Length == 0 || Go == null) return;
             try
             {
+                EnsureAudio(near);
+                var c = clips[UnityEngine.Random.Range(0, clips.Length)];
+                if (c != null) (near ? _nearAudio : _audio).PlayOneShot(c, vol);
+            }
+            catch (Exception e) { BotMatch.SoundErrors++; Core.LogOnce("botsound", "[bots] sound failed: " + e.Message); }
+        }
+
+        // 音源を作る（試合の準備中に作っておく）
+        void EnsureAudio(bool near)
+        {
                 if (_audio == null)
                 {
                     _audio = Il2CppCoop.CoopAudio.CreateSfxSource(Go);
@@ -1023,10 +1103,15 @@ namespace FPSurvival
                     _nearAudio.playOnAwake = false; _nearAudio.spatialBlend = 1f; _nearAudio.dopplerLevel = 0f;
                     _nearAudio.rolloffMode = AudioRolloffMode.Linear; _nearAudio.minDistance = 2f; _nearAudio.maxDistance = 25f;
                 }
-                var c = clips[UnityEngine.Random.Range(0, clips.Length)];
-                if (c != null) (near ? _nearAudio : _audio).PlayOneShot(c, vol);
-            }
-            catch (Exception e) { BotMatch.SoundErrors++; Core.LogOnce("botsound", "[bots] sound failed: " + e.Message); }
+        }
+
+        // 銃声・リロードの音を読み込んでおく（初めて鳴らした時に 12〜15ms 固まっていた）
+        public static int ClipsLoaded;
+        static void LoadClips(AudioClip[] clips)
+        {
+            if (clips == null) return;
+            foreach (var c in clips)
+                if (c != null && c.loadState != AudioDataLoadState.Loaded) { try { c.LoadAudioData(); ClipsLoaded++; } catch { } }
         }
 
         void Steps()
@@ -1036,9 +1121,46 @@ namespace FPSurvival
             catch (Exception e) { BotMatch.SoundErrors++; Core.LogOnce("botsteps", "[bots] footsteps failed: " + e.Message); }
         }
 
-        public void StartSlide()
+        // CoD のスライディング：全力で走っている時だけ、次の場面で使う
+        //   遮蔽物へ滑り込む（走って向かう遮蔽物の手前 2〜4m）
+        //   見えなくなった敵のいる方へ走っていて、撃ち合いに飛び込む（6〜16m 先）
+        //   走っている最中に撃たれた（体を低くしてかわす）
+        //   目の前に敵が見えている時・構えている時・リロード中は使わない。前に滑れる床（約 3m）がある時だけ。続けては使わない
+        float _nextSlideTry, _slideReady;
+        public static int SlideCover, SlidePush, SlideDodge;
+        void TrySlide(BotSkill sk, float now)
         {
-            var d = _vel; d.y = 0f;
+            if (!SlidesOn || sk.Slide <= 0f || Sliding || Throwing || now < _reloadUntil || now < _switchUntil || now < _nextSlideTry || now < _slideReady) return;
+            _nextSlideTry = now + 0.1f;
+            var v = _vel; v.y = 0f;
+            if (v.magnitude < Walk * 1.3f) return;
+            var dir = v.normalized;
+            int why = 0; var to = dir;
+            if (_rush && _cover != null)
+            {
+                var c = _coverGoal - Pos; c.y = 0f; float d = c.magnitude;
+                if (d > 2.2f && d < 4.2f && Vector3.Angle(dir, c) < 25f) { why = 1; to = c.normalized; }
+            }
+            if (why == 0 && Target == null && now - _lastKnownAt < sk.Memory)
+            {
+                var k = _lastKnown - Pos; k.y = 0f; float d = k.magnitude;
+                if (d > 6f && d < 16f && Vector3.Angle(dir, k) < 30f) why = 2;
+            }
+            if (why == 0 && Target == null && _cover == null && now - LastHurtAt < 0.4f) why = 3;
+            if (why == 0) return;
+            _slideReady = now + 1f;   // 同じ場面で振り直すのは 1 秒ごと
+            float chance = why == 1 ? sk.Slide * 1.3f : why == 2 ? sk.Slide * 0.45f : sk.Slide;
+            if (UnityEngine.Random.value >= chance) return;
+            var p = Pos;
+            if (NavMesh.Raycast(p, p + to * 3.2f, out _, NavMesh.AllAreas) || BodyBlocked(p + to * 1.6f) || BodyBlocked(p + to * 3f)) return;
+            StartSlide(to);
+            _slideReady = now + UnityEngine.Random.Range(4f, 7f);
+            if (why == 1) SlideCover++; else if (why == 2) SlidePush++; else SlideDodge++;
+        }
+
+        public void StartSlide(Vector3? dir = null)
+        {
+            var d = dir ?? _vel; d.y = 0f;
             if (d.sqrMagnitude < 0.5f) d = Quaternion.Euler(0f, _view.eulerAngles.y, 0f) * Vector3.forward;
             _slideDir = d.normalized; _slideAt = Time.time; Slides++;
             try { var a = Peer?.Animator; if (a != null && !_slideExit) _preSlideState = a.GetCurrentAnimatorStateInfo(0).fullPathHash; } catch { }
@@ -1328,9 +1450,13 @@ namespace FPSurvival
                 _burstLen = sk.RecoilControl >= 0.6f ? (d > 12f ? UnityEngine.Random.Range(far ? 3 : 5, far ? 6 : 10) : 99) : UnityEngine.Random.Range(12, 31);
                 if (_burst > 1 && d > 12f && sk.RecoilControl >= 0.6f) { _nextShot = now + UnityEngine.Random.Range(0.12f, 0.25f); _burst = 0; Bursts++; }
             }
+            long s0 = BotMatch.Ticks;
             try { Il2CppCoop.CoopWeapons.QueueShotEffects(PeerId, Go, Weapon.Prefab); Il2CppCoop.CoopWeapons.PlayPendingShotEffects(Go); } catch { }
+            BotMatch.Prof("s.fx", s0); s0 = BotMatch.Ticks;
             PlaySound(Weapon.FireClips, 1f);
+            BotMatch.Prof("s.sound", s0); s0 = BotMatch.Ticks;
             BotMatch.OnGunshot(this);
+            BotMatch.Prof("s.heard", s0);
             // 当たるか
             // 上手いほど遠くまで当たり、動きながら・動く相手でも外しにくい
             float skill01 = Mathf.InverseLerp(0.27f, 0.62f, sk.Accuracy);
@@ -1357,7 +1483,9 @@ namespace FPSurvival
             ShotHits++;
             // 遠いほど弾の威力が落ちる（射程の 4 割から下がり始め、いちばん遠くで 6 割）
             float fall = Mathf.Lerp(1f, 0.6f, Mathf.Clamp01((d - Weapon.Range * 0.4f) / (Weapon.Range * 0.9f)));
+            s0 = BotMatch.Ticks; bool atBot = Target is Bot;
             BotMatch.Hit(this, Target, Weapon.Damage * mult * fall, part == "head");
+            BotMatch.Prof(atBot ? "s.hitbot" : "s.hitplayer", s0);
         }
 
         // リロードを終える：弾をマガジンへ。途中で持ち替えたら取りやめ（弾は予備に戻る）
@@ -1382,10 +1510,13 @@ namespace FPSurvival
             if (n <= 0) return;
             Weapon.Reserve -= n; _pendingLoad = n;
             if (chamber) TacticalReloads++;
+            long r0 = BotMatch.Ticks;
             // 空からは遅い（ボルトを引く分）
             _reloadUntil = now + Weapon.Reload * sk.ReloadMult * (empty ? 1.15f : 0.85f);
             PlayAction(empty ? "reloadempty" : "reload");
+            BotMatch.Prof("s.reloadanim", r0); r0 = BotMatch.Ticks;
             PlaySound(Weapon.ReloadClips, 0.8f, near: true);
+            BotMatch.Prof("s.reloadsound", r0);
             Reloads++;
             if (_cover != null) { CoverReloads++; _peeking = false; _coverGoal = _cover.Pos; _phaseUntil = _reloadUntil + 0.2f; }
             else _nextCoverTry = 0f;   // 次の判断で隠れ場所を探す
@@ -1482,13 +1613,16 @@ namespace FPSurvival
             Weapon = w; Switches++;
             _switchUntil = Time.time + 0.7f;
             _subSince = w == Sub ? Time.time : -1f;
+            long w0 = BotMatch.Ticks;
             ShowWeapon();
+            BotMatch.Prof("s.switchshow", w0); w0 = BotMatch.Ticks;
             try
             {
                 var v = Visual();
                 if (v != null && Peer?.FpsAnimator != null) Peer.FpsAnimator.PlayWeaponChange(v.EquipMotion, v.EquipClip, 0f);
             }
             catch { }
+            BotMatch.Prof("s.switchanim", w0);
         }
         public int Shots, Switches, Bursts, FastSideways, FastFrames, ShotHits;
         int _burst, _burstLen = 6;

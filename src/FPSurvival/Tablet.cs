@@ -17,7 +17,10 @@ namespace FPSurvival
         public const int Home = 3;
         static readonly TMP_Text[] _home = new TMP_Text[3];
         static int _homeSel;
-        static readonly int[] HomePages = { 1, 2, 0 };   // ホームの並び：サバイバル・ボット戦・エンドレス
+        static readonly int[] AllHomePages = { 1, 2, 0 };   // ホームの並び：サバイバル・ボット戦・エンドレス
+        // MOD タブでオフのモードはホームに出さない
+        public static int[] HomePagesForTest => HomePages;
+        static int[] HomePages => AllHomePages.Where(p => p == 0 || (p == 1 && Main.SurvivalOn) || (p == 2 && Main.BotsOn)).ToArray();
         static EndlessModeTablet _tablet;
         static Transform _canvas;
         static TMP_Text _tab, _title, _body, _modeNormal, _modeHard;
@@ -84,8 +87,9 @@ namespace FPSurvival
             if (kb == null || _tablet == null || !_tablet.focused) return;
             if (Page == Home)
             {
-                if (kb.upArrowKey.wasPressedThisFrame) { _homeSel = (_homeSel + 2) % 3; SetPage(Home); }
-                else if (kb.downArrowKey.wasPressedThisFrame) { _homeSel = (_homeSel + 1) % 3; SetPage(Home); }
+                int n = HomePages.Length;
+                if (kb.upArrowKey.wasPressedThisFrame) { _homeSel = (_homeSel + n - 1) % n; SetPage(Home); }
+                else if (kb.downArrowKey.wasPressedThisFrame) { _homeSel = (_homeSel + 1) % n; SetPage(Home); }
                 else if (kb.rightArrowKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) SetPage(HomePages[_homeSel]);
             }
             else if (kb.leftArrowKey.wasPressedThisFrame) SetPage(Home);
@@ -104,7 +108,7 @@ namespace FPSurvival
             if (_tab == null) return false;
             if (Page == Home)
             {
-                for (int i = 0; i < _home.Length; i++) if (_home[i] != null && Hits(_home[i], screen)) { _homeSel = i; SetPage(HomePages[i]); return true; }
+                for (int i = 0; i < HomePages.Length; i++) if (_home[i] != null && Hits(_home[i], screen)) { _homeSel = i; SetPage(HomePages[i]); return true; }
                 return false;
             }
             if (Page == 1 && Hits(_modeNormal, screen)) { Pick(false); return true; }
@@ -327,7 +331,9 @@ namespace FPSurvival
             _tab.gameObject.SetActive(!home);
             _tab.text = Main.T("◀ ホーム", "◀ HOME");
             string[] hj = { "サバイバルモード", "ボット戦", "エンドレスモード" }, he = { "SURVIVAL MODE", "BOT MATCH", "ENDLESS MODE" };
-            for (int i = 0; i < _home.Length; i++) ShowMode(_home[i], home, _homeSel == i, Main.Ja ? hj[i] : he[i]);
+            var hp = HomePages;
+            if (_homeSel >= hp.Length) _homeSel = 0;
+            for (int i = 0; i < _home.Length; i++) ShowMode(_home[i], home && i < hp.Length, _homeSel == i, i < hp.Length ? (Main.Ja ? hj[Array.IndexOf(AllHomePages, hp[i])] : he[Array.IndexOf(AllHomePages, hp[i])]) : "");
             if (home)
             {
                 _title.text = Main.T("• モードを選ぶ", "• CHOOSE A MODE");

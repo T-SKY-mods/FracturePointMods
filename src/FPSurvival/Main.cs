@@ -16,6 +16,9 @@ namespace FPSurvival
         public const string Version = "1.0.0";
         public static string Dir;
         public static bool Enabled { get; private set; }
+        // サバイバルとボット戦は MOD タブで別々にオン/オフする（どちらかがオンならこの DLL は動く）
+        public static bool SurvivalOn { get; private set; }
+        public static bool BotsOn { get; private set; }
         public static string Scene { get; private set; } = "MainMenu";
         public const string RunScene = "URP_OfficeCorridor";   // ランの階（エンドレスも同じシーン）
 
@@ -28,7 +31,10 @@ namespace FPSurvival
             {
                 // すべての Mod が止まっている（未対応のゲーム更新・リーダーボード送信の停止に失敗）・MOD タブでオフなら、何もしない
                 if (GameVersion.Disabled) { Log("[init] all mods are disabled: survival mode OFF"); return; }
-                if (!Settings.Enabled("FPSurvival")) { Log("[init] turned off in the MOD tab: survival mode OFF (records kept)"); return; }
+                SurvivalOn = Settings.Enabled("FPSurvival");
+                BotsOn = Settings.Enabled("FPBots");
+                if (!SurvivalOn && !BotsOn) { Log("[init] survival and bot match turned off in the MOD tab: OFF (records kept)"); return; }
+                Log($"[init] survival {(SurvivalOn ? "on" : "off")}, bot match {(BotsOn ? "on" : "off")}");
                 if (!Patches.Install(HarmonyInstance)) { Log("[init] patches failed: survival mode OFF"); HarmonyInstance.UnpatchSelf(); return; }
                 Stash.Load();
                 // エンドレス調整mod：サバイバルのページ・サバイバル中は調整を出さない・効かせない

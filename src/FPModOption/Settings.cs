@@ -12,6 +12,7 @@ namespace FPModOption
     {
         public string Id, NameJa, NameEn, DescJa, DescEn;
         public string Parent;   // Mod の中の機能（親の Mod の下に並べる。親がオフなら機能もオフ）
+        public string Dll;      // 別の Mod の DLL に入っている Mod（その DLL があれば入っている扱い）
         public bool OffAtFirst;   // 初めての起動ではオフ（自分でオンにする Mod）
         public string Name => Core.Ja ? NameJa : NameEn;
         public string Desc => Core.Ja ? DescJa : DescEn;
@@ -42,6 +43,9 @@ namespace FPModOption
             new() { Id = "FPSurvival", NameJa = "サバイバルモードmod", NameEn = "Survival mode mod",
                     DescJa = "エンドレス端末から、屋上で敵のウェーブを倒し続けるサバイバルモードを遊べる。途中でやめた回の預かり品は、オフにしても消えず、オンに戻して拠点に入ると返る。",
                     DescEn = "Play survival from the endless terminal: fight waves of enemies on the rooftop. Items kept from an unfinished run are not lost when turned off: turn it on and enter your room to get them back." },
+            new() { Id = "FPBots", Dll = "FPSurvival", NameJa = "ボット戦mod", NameEn = "Bot match mod",
+                    DescJa = "エンドレス端末から、屋上でボットとのチームデスマッチを遊べる。",
+                    DescEn = "Play a team deathmatch against bots on the rooftop from the endless terminal." },
             new() { Id = "FPEndless", NameJa = "エンドレス調節mod", NameEn = "Endless tuning mod",
                     DescJa = "エンドレス端末に調節を追加する。敵の強さ・数・体力を上げるほど、武器と戦利品のレアリティが上がり、参加費も高くなる。",
                     DescEn = "Adds tuning to the endless terminal. The stronger, more numerous and tougher the enemies, the higher the rarity of weapons and loot, and the higher the entry fee." },
@@ -101,8 +105,9 @@ namespace FPModOption
         // Mods フォルダに入っているか
         public static bool Installed(string id)
         {
-            var parent = Known.FirstOrDefault(m => m.Id == id)?.Parent;
-            if (parent != null) return Installed(parent);
+            var e = Known.FirstOrDefault(m => m.Id == id);
+            if (e?.Parent != null) return Installed(e.Parent);
+            if (e?.Dll != null) return Installed(e.Dll);
             foreach (var m in MelonMod.RegisteredMelons) if (m.Info.Name == id) return true;
             if (TestMode.Active && TestMode.FakeInstalled.Contains(id)) return true;
             return false;

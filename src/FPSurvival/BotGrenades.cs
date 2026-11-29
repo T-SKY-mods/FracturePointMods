@@ -32,6 +32,7 @@ namespace FPSurvival
             _tpl = null; _searched = false; _boom.Clear();
         }
 
+        public static void Prewarm() => Template();   // 試合の準備中に探しておく（初めて投げた時に固まっていた）
         static Grenade Template()
         {
             if (_tpl != null || _searched) return _tpl;

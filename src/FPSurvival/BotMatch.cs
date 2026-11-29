@@ -173,6 +173,8 @@ namespace FPSurvival
                 _bots.Add(b);
                 Log($"+ {b.Name} ({(team == 0 ? "ally" : "enemy")}) {b.Main?.Label} {b.Main?.TierLabel} dmg {b.Main?.Damage:0} rpm {b.Main?.Rpm:0} / {b.Sub?.Label} {b.Sub?.TierLabel} dmg {b.Sub?.Damage:0} at {at:F1}");
             }
+            { long g0 = Ticks; BotGrenades.Prewarm(); Prof("prewarm grenades", g0); }
+            { long j0 = Ticks; PrepareCode(); Prof("prewarm code", j0); Log($"prewarm: code {(Ticks - j0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0}ms ({CodePrepared} methods), clips loaded {Bot.ClipsLoaded}"); }
             BuildHud();
             InstallPatches();
             Now = State.Prep;
@@ -633,12 +635,32 @@ namespace FPSurvival
         static readonly System.Diagnostics.Stopwatch _sw = System.Diagnostics.Stopwatch.StartNew();
         static readonly Dictionary<string, double> _profMs = new(), _profMax = new();
         static double _ourMs; static string _events = ""; static float _probeAt; static int _frames, _f50, _f100; static float _worst; static double _ourWorst;
-        public static int Hitches50, Hitches100; public static float WorstFrameMs;
+        public static int Hitches50, Hitches100, SpikeLogs; public static float WorstFrameMs;
         public static long Ticks => _sw.ElapsedTicks;
+        // ボットの処理を前もって機械語にしておく（試合が始まった最初のフレームに、初めて動く処理の変換で 30ms ほど固まっていた）
+        public static int CodePrepared; static bool _codeReady;
+        static void PrepareCode()
+        {
+            if (_codeReady) return;
+            _codeReady = true;
+            const System.Reflection.BindingFlags BF = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+            foreach (var ty in typeof(Bot).Assembly.GetTypes())
+            {
+                if (!ty.Name.StartsWith("Bot") && ty.Name != "Cover" && ty.Name != "Arena") continue;
+                if (ty.ContainsGenericParameters || ty.Name.EndsWith("Test") || ty.Name.EndsWith("Probe")) continue;
+                foreach (var m in ty.GetMethods(BF))
+                {
+                    if (m.IsAbstract || m.ContainsGenericParameters) continue;
+                    try { System.Runtime.CompilerServices.RuntimeHelpers.PrepareMethod(m.MethodHandle); CodePrepared++; } catch { }
+                }
+            }
+        }
         public static void Prof(string k, long t0)
         {
             double ms = (_sw.ElapsedTicks - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             _profMs[k] = (_profMs.TryGetValue(k, out var a) ? a : 0) + ms;
+            // 1 つの処理が 12ms を超えたら記録（どこで固まるか）
+            if (ms > 12.0 && Now == State.Live && SpikeLogs < 40) { SpikeLogs++; Log($"perf spike {k} {ms:0.0}ms events: {_events}"); }
             if (!_profMax.TryGetValue(k, out var m) || ms > m) _profMax[k] = ms;
         }
         public static void Event(string e) { if (_events.Length < 200) _events += e + " "; }
