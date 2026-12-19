@@ -22,6 +22,7 @@ namespace FPCustom
             TestMode.ExternalScenarios["custhand"] = Steps;
             TestMode.ExternalScenarios["custprobe"] = Probe;
             TestMode.ExternalScenarios["custcheck"] = Check;
+            TestMode.ExternalScenarios["custhold23"] = Hold23;
         }
 
         static Il2Cpp.WeaponItem WeaponItemOf(int id) => Tracker.Inv.WeaponData.Weapons.ToArray().FirstOrDefault(w => w.Id == id);
@@ -193,6 +194,47 @@ namespace FPCustom
         }
 
 
+
+        // 新武器の持ち方の見比べ（autotest -Dev -Scenario custhold23、FP_HOLD23=ids）：
+        //   いつもの持ち方（全部「なし」）と、グリップ・ストックを付けたときを、腰だめ・エイム・ポイントエイムで撮り、腕の骨の位置を書く
+        static List<(string, Action)> Hold23()
+        {
+            var s = new List<(string, Action)>();
+            s.Add(("setup", () => Directory.CreateDirectory(ShotDir)));
+            var only = Environment.GetEnvironmentVariable("FP_HOLD23");
+            var ids = string.IsNullOrEmpty(only) ? new[] { 30, 31, 32, 33, 34, 35, 36, 37 } : only.Split(',').Select(int.Parse).ToArray();
+            foreach (var id0 in ids)
+            {
+                int id = id0;
+                var cases = new List<(string name, Cat cat, string att)> { (Main.Pure ? "pure" : "vanilla", Cat.Grip, null) };
+                if (!Main.Pure) foreach (var a in Catalog.For(id, Cat.Grip)) if (a != null && !Catalog.IsFactory(a, id) && Grips.Supported(id, a)) cases.Add((a.Id, Cat.Grip, a.Id));
+                if (!Main.Pure) foreach (var a in Catalog.For(id, Cat.Stock).Take(2)) if (a != null && !Catalog.IsFactory(a, id)) cases.Add((a.Id, Cat.Stock, a.Id));
+                s.Add(($"add {id}", () => { if (!Main.Pure) { ResetAll(id); Add(id); Tracker.ApplyAll(); } else Add(id); }));
+                s.Add(("wait", () => { }));
+                s.Add(($"equip {id}", () => Equip(id)));
+                s.Add(("wait", () => { })); s.Add(("wait", () => { }));
+                foreach (var c0 in cases)
+                {
+                    var c = c0;
+                    s.Add(($"set {id} {c.name}", () => { if (Main.Pure) return; ResetAll(id); if (c.att != null) Store.SetForTest(id, c.cat, c.att); Tracker.ApplyAll(); }));
+                    s.Add(("wait", () => { })); s.Add(("wait", () => { }));
+                    s.Add(($"hip {id} {c.name}", () => Measure(id, "h23_" + c.name + "_hip")));
+                    s.Add(("aim", () => { try { Active()?.OnAimPressed(); } catch { } }));
+                    s.Add(("wait", () => { })); s.Add(("wait", () => { }));
+                    s.Add(($"ads {id} {c.name}", () => Measure(id, "h23_" + c.name + "_ads")));
+                    s.Add(("cycle", () => { try { Active()?.OnCycleScope(); } catch { } }));
+                    s.Add(("wait", () => { })); s.Add(("wait", () => { }));
+                    s.Add(($"point {id} {c.name}", () => Measure(id, "h23_" + c.name + "_point")));
+                    s.Add(("cycle back", () => { try { Active()?.OnCycleScope(); } catch { } }));
+                    s.Add(("release", () => { try { Active()?.OnAimReleased(); } catch { } }));
+                    s.Add(("wait", () => { }));
+                }
+                s.Add(($"cleanup {id}", () => { if (!Main.Pure) { ResetAll(id); Tracker.ApplyAll(); } Refs.Bag.MoveWeaponToStash(Tracker.ItemById(id)); }));
+                s.Add(("wait", () => { }));
+            }
+            return s;
+        }
+
         static void ResetAll(int id) { foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null); }
 
         public static List<(string, Action)> Steps()
@@ -305,7 +347,8 @@ namespace FPCustom
                 if (lr.enabled && lr.gameObject.activeInHierarchy && lr.positionCount > 1)
                     Main.Log($"[hand] [{id}] {tag}: line '{lr.name}' p0={V(root.InverseTransformPoint(lr.useWorldSpace ? lr.GetPosition(0) : lr.transform.TransformPoint(lr.GetPosition(0))))} p1={V(root.InverseTransformPoint(lr.useWorldSpace ? lr.GetPosition(1) : lr.transform.TransformPoint(lr.GetPosition(1))))} screen0={cam.WorldToViewportPoint(lr.useWorldSpace ? lr.GetPosition(0) : lr.transform.TransformPoint(lr.GetPosition(0)))}");
             ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"hand_{id:00}_{tag}.png"));
-            if (side) RigShot(root, root.right, root.up, $"hand_{id:00}_{tag}_side.png");
+            var fr = root.rotation * Mount.Frame(id);
+            if (side) RigShot(root, fr * Vector3.right, fr * Vector3.up, $"hand_{id:00}_{tag}_side.png", fr);
             if (extra)
             {
                 RigShot(root, -root.up, root.forward, $"hand_{id:00}_{tag}_bottom.png");
@@ -315,17 +358,18 @@ namespace FPCustom
         }
 
         // 腕と武器だけを dir の方向から撮る（正射影、60cm 四方）
-        static void RigShot(Transform root, Vector3 dir, Vector3 up, string file)
+        static void RigShot(Transform root, Vector3 dir, Vector3 up, string file, Quaternion? frame = null)
         {
             try
             {
                 var camGo = new GameObject("FPC_HandCam"); var c = camGo.AddComponent<Camera>();
                 var lightGo = new GameObject("FPC_HandLight"); var lt = lightGo.AddComponent<Light>(); lt.type = LightType.Directional; lt.intensity = 2f;
-                var center = root.TransformPoint(new Vector3(0f, -0.05f, -0.05f));
+                float rz = float.TryParse(Environment.GetEnvironmentVariable("FP_RIG_Z"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rzv) ? rzv : -0.05f;
+                var center = root.position + (frame ?? root.rotation) * new Vector3(0f, -0.05f, rz);
                 camGo.transform.position = center + dir * 2f;
                 camGo.transform.rotation = Quaternion.LookRotation(-dir, up);
                 lightGo.transform.rotation = Quaternion.LookRotation(-dir - up * 0.5f, up);
-                c.orthographic = true; c.orthographicSize = 0.3f; c.nearClipPlane = 1.5f; c.farClipPlane = 2.5f;
+                c.orthographic = true; c.orthographicSize = float.TryParse(Environment.GetEnvironmentVariable("FP_RIG_SIZE"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rs) ? rs : 0.3f; c.nearClipPlane = 1.5f; c.farClipPlane = 2.5f;
                 c.cullingMask = (1 << root.gameObject.layer) | (1 << Refs.Fps.gameObject.layer);
                 foreach (var r in Refs.Fps.GetComponentsInChildren<SkinnedMeshRenderer>(true)) c.cullingMask |= 1 << r.gameObject.layer;
                 c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = SightLab.Bg;

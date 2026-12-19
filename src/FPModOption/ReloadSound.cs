@@ -14,18 +14,18 @@ namespace FPModOption
     public static class ReloadSound
     {
         static readonly Dictionary<(IntPtr, int), AudioClip> _cache = new();
-        const long VolumeRva = 0x453AA80;   // OnReload が PlayOneShot に渡す音量（build 26841316。以前の 26773098 は 0x452C0CC、25787540 は 0x425ABA4）
+        const long VolumeRva = 0x45F1908;   // OnReload が PlayOneShot に渡す音量（build 27491034。27479962 は 0x45E7828、以前の 26841316 は 0x453AA80、26773098 は 0x452C0CC、25787540 は 0x425ABA4）
         static float _volume = -1f;
 
         public static (string clip, float origLen, float newLen, int sounds) LastForTest;
 
         // リロードが始まった直後。ゲームは OnReload で武器のリロードの音（ReloadClip）を PlayOneShot で鳴らしている。
         //   それを止めて、詰めた音声を同じ音量で鳴らし直す
-        public static void Start(DemoWeapon w, float m)
+        public static void Start(DemoWeapon w, float m, bool empty = false)
         {
             LastForTest = default;
             var a = w.ReloadAudio;
-            var clip = w.ReloadClip;
+            var clip = empty && w.ReloadChamberClip != null ? w.ReloadChamberClip : w.ReloadClip;   // 空からのリロードは別の音（ある武器だけ）
             if (a == null || clip == null) return;
             var fast = Get(clip, m);
             LastForTest = (clip.name, clip.length, fast != null ? fast.length : 0f, _lastSounds);

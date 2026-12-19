@@ -24,6 +24,7 @@ namespace FPCustom
             [16] = ("sk_ace32/Geo/Barrel", "ace"),                    // ACE-31：銃身の先のポート付きのリング z 0.4416〜0.4592（動くメッシュ。骨 1 つ）
             [10] = ("M16/M16", "m16"),                               // M16：ハイダー z 0.5175〜0.566
             [20] = ("type89_classic/type89_classic", "type89"),       // Type 89：ハイダー z 0.4724〜0.5372（動くメッシュ）
+            [30] = ("pkpanim-edited/zenitco_pkp", "pkp"),             // PK-Prime：マズルブレーキ z 0.786〜0.850（動くメッシュ）
         };
 
         public static bool Has(int id) => Merged.ContainsKey(id);
@@ -74,7 +75,64 @@ namespace FPCustom
         // 骨ごとの形（<name>_b<番号>.fpm）を骨の子に置き、元の描画を消す（StockCut も使う）
         public static void SplitSkinned(SkinnedMeshRenderer sk, string name) => ApplySkinned(sk, name);
 
-        static void ApplySkinned(SkinnedMeshRenderer sk, string name)
+        // 最初から付いている部品が動くメッシュの骨ごとに付いている武器（PK-Prime のバイポッド：bipod.base・bipod.R・bipod.L）。
+        //   外したときは、骨ごとの形を置いて（銃口の部品が無いときは、骨 0 は銃口のブレーキを残した形 <Base>_whole_b0.fpm）、その骨の形だけ消す
+        static readonly Dictionary<int, int[]> FactoryBones = new() { [30] = new[] { 6, 7, 8 } };
+        const string WholeSuffix = "_whole";
+        public static bool HasFactoryBones(int id) => FactoryBones.ContainsKey(id);
+        public static int HiddenBonesForTest;
+
+        public static void HideFactoryBones(GameObject inst, GameObject prefab, int id)
+        {
+            HiddenBonesForTest = 0;
+            if (FactoryBones.TryGetValue(id, out var hide)) HideBones(inst, prefab, id, hide);
+            if (FactoryBones.ContainsKey(id)) DropBipodBlock(inst, prefab, id);
+        }
+
+        // PK-Prime：ハンドガードの下のレールの後ろにある小さな板（バイポッドと一緒の物。ユーザー指摘 2026-12-18）。バイポッドを外したら、
+        //   骨 0 の形から板の三角形（材質 5、骨の座標の箱の中）を除いた複製に替える
+        static readonly Dictionary<System.IntPtr, Mesh> _noBlock = new();
+        static readonly Vector3 BlockMin = new(-0.0030f, 0.0428f, -0.0095f), BlockMax = new(-0.0008f, 0.0494f, -0.0060f);
+        const int BlockSub = 5;
+        static void DropBipodBlock(GameObject inst, GameObject prefab, int id)
+        {
+            if (Skinned(inst.transform, prefab.transform, id) is not { } s) return;
+            var bones = s.sk.bones;
+            if (bones.Length == 0 || bones[0] == null) return;
+            var mf = bones[0].Find(Mount.Prefix + PartName + 0)?.GetComponent<MeshFilter>();
+            var src = mf?.sharedMesh;
+            if (src == null || src.subMeshCount <= BlockSub || src.name.EndsWith("_nb")) return;
+            if (!_noBlock.TryGetValue(src.Pointer, out var nb) || nb == null)
+            {
+                nb = UnityEngine.Object.Instantiate(src);
+                nb.name = src.name + "_nb"; nb.hideFlags = HideFlags.DontUnloadUnusedAsset;
+                var v = src.vertices; var t = src.GetTriangles(BlockSub); var keep = new List<int>(t.Length);
+                bool In(Vector3 p) => p.x >= BlockMin.x && p.x <= BlockMax.x && p.y >= BlockMin.y && p.y <= BlockMax.y && p.z >= BlockMin.z && p.z <= BlockMax.z;
+                for (int k = 0; k + 2 < t.Length; k += 3)
+                    if (!(In(v[t[k]]) && In(v[t[k + 1]]) && In(v[t[k + 2]]))) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
+                nb.SetTriangles(keep.ToArray(), BlockSub);
+                Main.Log($"[muzcut] [{id}] rail plate removed: {(t.Length - keep.Count) / 3} triangles");
+                _noBlock[src.Pointer] = nb;
+            }
+            mf.sharedMesh = nb; BlockDroppedForTest = true;
+        }
+        public static bool BlockDroppedForTest;
+
+        // 骨ごとの形を置いて、指定した骨の形を消す（PK-Prime のストック：stock.base・stock・cheek.rise を RifleStocks が消す）
+        public static void HideBones(GameObject inst, GameObject prefab, int id, int[] hide)
+        {
+            if (Skinned(inst.transform, prefab.transform, id) is not { } s) return;
+            if (s.sk.enabled) ApplySkinned(s.sk, Merged[id].Base + Suffix, Merged[id].Base + WholeSuffix);
+            var bones = s.sk.bones;
+            foreach (var b in hide)
+            {
+                if (b >= bones.Length || bones[b] == null) continue;
+                var t = bones[b].Find(Mount.Prefix + PartName + b);
+                if (t != null) { UnityEngine.Object.DestroyImmediate(t.gameObject); HiddenBonesForTest++; }
+            }
+        }
+
+        static void ApplySkinned(SkinnedMeshRenderer sk, string name, string alt = null)
         {
             if (!sk.enabled) return;   // 置いてある
             var bones = sk.bones;
@@ -83,6 +141,7 @@ namespace FPCustom
             for (int b = 0; b < bones.Length; b++)
             {
                 var path = Path.Combine(Guards.ModelDir, $"{name}_b{b}.fpm");
+                if (alt != null && File.Exists(Path.Combine(Guards.ModelDir, $"{alt}_b{b}.fpm"))) path = Path.Combine(Guards.ModelDir, $"{alt}_b{b}.fpm");
                 if (bones[b] == null || !File.Exists(path)) continue;
                 var go = new GameObject(Mount.Prefix + PartName + b) { layer = sk.gameObject.layer };
                 go.transform.SetParent(bones[b], false);

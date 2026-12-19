@@ -101,7 +101,7 @@ namespace FPCustom
                 s.Add(("wait", () => { }));
                 s.Add(($"flash {id}", () =>
                 {
-                    var d = Active(); var pf = pdw.fireParticlesEffect;
+                    var d = Active(); var pf = pdw.fireParticlesEffect?.gameObject;
                     Main.Log($"[stat] [{id}] prefab flash={(pf != null ? pf.name + " parent=" + pf.transform.parent?.name + " scene=" + pf.scene.IsValid() : "null")} inst flash={(d?.fireParticlesEffect != null ? d.fireParticlesEffect.name + " parent=" + d.fireParticlesEffect.transform.parent?.name : "dead/null")}");
                 }));
                 for (int j = 0; j < 3; j++) s.Add(("wait", () => { }));   // 持ち替えの動きが終わるまで
@@ -142,7 +142,7 @@ namespace FPCustom
             if (!dw.supportsAuto) { Check($"{name} [{label}]: full auto available", false); return; }
             var ra = dw._recoilAnimation;
             string before = $"weapon={dw._fireMode} player={ra?.fireMode}";
-            var fx = dw.fireParticlesEffect;
+            var fx = dw.fireParticlesEffect?.gameObject;
             string Path(Transform t) { var n = ""; for (; t != null && t != dw.transform; t = t.parent) n = t.name + "/" + n; return n; }
             Main.Log($"[stat] [{id}] flash: alive={fx != null} {(fx != null ? $"{Path(fx.transform)} active={fx.activeSelf} inHier={fx.activeInHierarchy} ps={fx.GetComponentsInChildren<ParticleSystem>(true).Length}" : "")} firePos={(dw.FireParticlePosition != null ? Path(dw.FireParticlePosition) : "null")}");
             // 撃ち方はゲームが武器ごとに覚えている。ここではフルオートにしてから撃つ（切り替えのボタンと同じく、プレイヤー側にも渡す）

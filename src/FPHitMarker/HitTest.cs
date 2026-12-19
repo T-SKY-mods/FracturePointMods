@@ -144,7 +144,7 @@ namespace FPHitMarker
         static void Hit(Il2CppBallistics.LivingEntityCollider c, float speedRate)
         {
             var w = Gun();
-            TestMode.Call(Il2CppBallistics.BulletHandler.instance, "BulletHit", w, c, null, Vector3.forward, c.transform.position, w.MaxBulletSpeed * speedRate, 0f);
+            TestMode.BulletHit(w, c, Vector3.forward, w.MaxBulletSpeed * speedRate);
         }
 
         static List<(string, Action)> Steps()

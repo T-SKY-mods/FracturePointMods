@@ -52,6 +52,8 @@ namespace FPModOption
         // 停止した機能の名前（記録は日本語）を、日本語以外の言語では英語で出す
         static readonly Dictionary<string, string> EnglishNames = new()
         {
+            ["武器庫カードキー"] = "armory keycard",
+            ["マップ追加（モール）"] = "extra maps (mall)",
             ["エンドレスのボス部屋"] = "endless boss floors", ["サイト"] = "optics", ["ホロサイト"] = "holo sight",
             ["スライディングの調整"] = "slide changes", ["ハンドガンの動き"] = "handgun movement", ["売値の補正"] = "sell price", ["拾う時の性能表示"] = "stats on pickup",
             ["熟練度のキル計測"] = "mastery kill counting", ["熟練度画面"] = "mastery page", ["熟練度画面の Esc で戻る"] = "Esc on the mastery page",

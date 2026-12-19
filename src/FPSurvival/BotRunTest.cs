@@ -21,7 +21,7 @@ namespace FPSurvival
         static void Shot(string n) { Directory.CreateDirectory(Path.Combine(Core.Dir, "shots")); ScreenCapture.CaptureScreenshot(Path.Combine(Core.Dir, "shots", "botrun_" + n + ".png")); }
 
         static Bot _e; static float _firing, _nextTap; static bool _held;
-        static float _pitchSign = -1f, _errSum; static int _errN, _flips;
+        static int _cdN; static float _pitchSign = -1f, _errSum; static int _errN, _flips;
         static int _fires0, _aimed0, _bullet0, _taken0, _lost0;
         static readonly Vector3 PlayerAt = new(5f, 0f, 0f), A = new(-1.5f, 0f, -5f), B = new(-1.5f, 0f, 5f), Stand = new(-1.5f, 0f, 0f);
 
@@ -140,8 +140,17 @@ namespace FPSurvival
                 ("page 3", () => { Tablet.SetPage(1); Tablet.SetPage(2); Tablet.ChooseSkillForTest(1); Tablet.ChooseRulesForTest(1, 100, 10); }),
                 ("start", () => Object.FindObjectOfType<ButtonStartEndlessMode>()?.StartEndlessRun()),
             };
-            for (int i = 0; i < 16; i++) s.Add(("wait load", () => { if (BotMatch.Now == BotMatch.State.Live) TestMode.SkipWaitsForTest(); }));
-            for (int i = 0; i < 24; i++) s.Add(("wait match", () => { if (BotMatch.Now == BotMatch.State.Live) TestMode.SkipWaitsForTest(); }));
+            for (int i = 0; i < 16; i++) s.Add(("wait load", () =>
+            {
+                if (BotMatch.Now == BotMatch.State.Prep && BotMatch.CountdownShown > 0 && BotMatch.CountdownShown != _cdN) { _cdN = BotMatch.CountdownShown; Shot("countdown" + _cdN); }
+                if (BotMatch.Now == BotMatch.State.Live) TestMode.SkipWaitsForTest();
+            }));
+            for (int i = 0; i < 24; i++) s.Add(("wait match", () =>
+            {
+                if (BotMatch.Now == BotMatch.State.Prep && BotMatch.CountdownShown > 0 && BotMatch.CountdownShown != _cdN) { _cdN = BotMatch.CountdownShown; Shot("countdown" + _cdN); }
+                if (BotMatch.Now == BotMatch.State.Live) TestMode.SkipWaitsForTest();
+            }));
+            s.Add(("start shot", () => { Shot("start"); Log($"start: live {BotMatch.LiveSecondsForTest:0.0}s, countdown numbers {BotMatch.CountdownShown}"); }));
             s.Add(("setup", () =>
             {
                 var phm = Object.FindObjectOfType<PlayerHealthManager>(); if (phm != null) phm.invincible = true;

@@ -305,11 +305,14 @@ namespace FPSurvival
                 else if (low.Contains("751") || low.Contains("howa")) { w.Range = 90f; w.Mag = 5; w.Reload = 3f; }
                 else if (low.Contains("pkp")) { w.Mag = 100; w.Reload = 5f; w.Range = 60f; }
                 else if (low.Contains("mp5")) { w.Range = 30f; }
+                // Update 23 の武器：二連銃（2 発ずつ・散弾。ダメージは 2 発分の合計）、ボルトアクション
+                else if (low.Contains("double barrel")) { w.Range = 14f; w.Mag = 2; w.Reload = 3f; }
+                else if (low.Contains("sr20")) { w.Range = 90f; w.Mag = 5; w.Reload = 3f; }
                 // 1 発のダメージ：プレイヤーの弾と同じ大きさ（銃口のダメージの約 8 割が胴に入る。防具はゲームの処理で引かれる）
                 w.Damage = muzzle * 0.82f;
                 w.Kick = Mathf.Lerp(0.14f, 0.02f, Mathf.Clamp01(wi.Control / 100f));
                 // 構えと反動（ゲームのエルゴノミクス・コントロールの値から）
-                w.Kind = low.Contains("saiga") ? "shotgun" : (low.Contains("751") || low.Contains("howa")) ? "sniper" : low.Contains("pkp") ? "lmg" : sub ? "pistol" : (low.Contains("mp5") || low.Contains("aksu") || low.Contains("vector") || low.Contains("uzi") || low.Contains("p90")) ? "smg" : "rifle";
+                w.Kind = (low.Contains("saiga") || low.Contains("double barrel")) ? "shotgun" : (low.Contains("751") || low.Contains("howa") || low.Contains("sr20")) ? "sniper" : low.Contains("pkp") ? "lmg" : sub ? "pistol" : (low.Contains("mp5") || low.Contains("aksu") || low.Contains("vector") || low.Contains("uzi") || low.Contains("p90") || low.Contains("mp9") || low.Contains("ppsh")) ? "smg" : "rifle";
                 w.Ergo = wi.Ergonomic;
                 float ergo01 = Mathf.Clamp01(wi.Ergonomic / 100f);
                 float baseAds = w.Kind switch { "sniper" => 0.45f, "lmg" => 0.5f, "shotgun" => 0.3f, "smg" => 0.22f, "pistol" => 0.16f, _ => 0.3f };
@@ -1236,7 +1239,7 @@ namespace FPSurvival
             try
             {
                 var h = new HarmonyLib.Harmony("FPSurvival.BotMatch");
-                SafePatcher.Patch(h, typeof(FPSFireManager), "Fire", null, null, nameof(Fire_Post), typeof(BotMatch));
+                SafePatcher.Patch(h, typeof(FPSFireManager), "Fire", new[] { typeof(UnityEngine.Transform) }, null, nameof(Fire_Post), typeof(BotMatch));
                 // 弾がボットの体に当たると、ゲームは LivingEntity.OnHealthChanged を呼ぶ（co-op の受け皿は別の関数なので届かず、元の処理は敵・プレイヤー用で止まる）。ボットの分はここで受け取る
                 // co-op の受け皿（CoopDamageSponge）は OnHealthChanged を自分で持っている：弾はそちらに届く
                 bool a = SafePatcher.Patch(h, typeof(Il2CppCoop.CoopDamageSponge), "OnHealthChanged", null, nameof(SpongeHealth_Pre), null, typeof(BotMatch));

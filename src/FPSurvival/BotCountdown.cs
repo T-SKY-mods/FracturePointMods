@@ -7,19 +7,18 @@ using Object = UnityEngine.Object;
 
 namespace FPSurvival
 {
-    // ボット戦の開始の演出：
-    //   開始の 7 秒前：画面の真ん中に暗い帯が開き、金の線が左右に伸びる。帯にモード名・地図・ルール
-    //   5〜1：大きな数字が飛び込むように縮んで止まり、薄れる（3 から金色）。音は鳴らさない
-    //   開始：帯が白く光って「戦闘開始」が広がり、帯が閉じて消える
+    // ボット戦の開始の演出（CoD のチームデスマッチの始まり方を参考）：
+    //   開始前：画面の上寄りに「試合開始まで」と残り秒、その下にモード名・目的・ルール。プレイヤーはその場で待つ
+    //   開始：大きな文字は出さない。秒の表示はすぐ消え、モード名と目的だけ少し残ってから薄れる
     public static class BotCountdown
     {
         static RectTransform _root;
-        static Image _band, _flash, _lineTop, _lineBot;
-        static TMP_Text _title, _info, _num, _caption;
+        static Image _panel, _line;
+        static TMP_Text _title, _goal, _info, _num, _caption;
         static int _last = -1;
         static float _goAt = -1f;
         public static int Shown, Sounds;
-        const float GoSeconds = 1.7f;
+        const float StaySeconds = 3.2f, FadeSeconds = 0.6f;
         static readonly Color Gold = new(1f, 0.78f, 0.22f);
 
         public static void Build(string mode, string info)
@@ -31,17 +30,18 @@ namespace FPSurvival
             go.transform.SetParent(hud, false);
             _root = go.AddComponent<RectTransform>();
             _root.anchorMin = new Vector2(0f, 0.5f); _root.anchorMax = new Vector2(1f, 0.5f); _root.pivot = new Vector2(0.5f, 0.5f);
-            _root.anchoredPosition = new Vector2(0f, 60f); _root.sizeDelta = new Vector2(0f, 0f);
-            _band = Img("band", new Color(0.02f, 0.03f, 0.05f, 0.78f), new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0f));
-            _flash = Img("flash", new Color(1f, 1f, 1f, 0f), new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 0f));
-            _lineTop = Img("line top", Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 3f));
-            _lineBot = Img("line bottom", Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 3f));
-            _title = Txt("title", mode, 34f, new Vector2(0f, 100f), FontStyles.Bold);
-            _info = Txt("info", info, 24f, new Vector2(0f, -102f), FontStyles.Normal);
-            _caption = Txt("caption", Main.T("開始まで", "STARTING IN"), 18f, new Vector2(-190f, 0f), FontStyles.Normal);
-            _num = Txt("number", "", 150f, new Vector2(0f, 0f), FontStyles.Bold);
-            try { _num.outlineWidth = 0.12f; _num.outlineColor = new Color32(0, 0, 0, 160); } catch { }
-            _title.characterSpacing = 14f; _caption.characterSpacing = 10f; _info.characterSpacing = 4f;
+            _root.anchoredPosition = new Vector2(0f, 230f); _root.sizeDelta = new Vector2(0f, 0f);
+            _panel = Img("panel", new Color(0.02f, 0.03f, 0.05f, 0f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(820f, 200f));
+            _panel.rectTransform.anchoredPosition = new Vector2(0f, -10f);
+            _line = Img("line", Gold, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f));
+            _line.rectTransform.anchoredPosition = new Vector2(0f, 2f);
+            _caption = Txt("caption", Main.T("試合開始まで", "MATCH BEGINS IN"), 20f, new Vector2(0f, 72f), FontStyles.Bold);
+            _num = Txt("number", "", 56f, new Vector2(0f, 32f), FontStyles.Bold);
+            _title = Txt("title", mode, 30f, new Vector2(0f, -22f), FontStyles.Bold);
+            _goal = Txt("goal", Main.T("敵を倒してチームの得点を稼ぐ", "Kill enemies to score for your team"), 21f, new Vector2(0f, -56f), FontStyles.Normal);
+            _info = Txt("info", info, 17f, new Vector2(0f, -86f), FontStyles.Normal);
+            try { _num.outlineWidth = 0.1f; _num.outlineColor = new Color32(0, 0, 0, 140); } catch { }
+            _title.characterSpacing = 10f; _caption.characterSpacing = 8f; _info.characterSpacing = 3f;
             _last = -1; _goAt = -1f; Shown = Sounds = 0;
             go.SetActive(false);
         }
@@ -49,7 +49,7 @@ namespace FPSurvival
         public static void Clear()
         {
             if (_root != null) Object.Destroy(_root.gameObject);
-            _root = null; _band = _flash = _lineTop = _lineBot = null; _title = _info = _num = _caption = null;
+            _root = null; _panel = _line = null; _title = _goal = _info = _num = _caption = null;
         }
 
         static Image Img(string name, Color c, Vector2 amin, Vector2 amax, Vector2 size)
@@ -71,7 +71,6 @@ namespace FPSurvival
             return t;
         }
 
-        static float OutBack(float t) { const float c1 = 1.70158f, c3 = c1 + 1f; t = Mathf.Clamp01(t) - 1f; return 1f + c3 * t * t * t + c1 * t * t; }
         static float OutCubic(float t) { t = 1f - Mathf.Clamp01(t); return 1f - t * t * t; }
 
         // left：開始までの秒（開始後はマイナス）。prep：開始前の長さ
@@ -81,51 +80,37 @@ namespace FPSurvival
             float now = Time.realtimeSinceStartup;
             if (live && _goAt < 0f) { _goAt = now; Sound(2); }
             float sinceGo = _goAt < 0f ? -1f : now - _goAt;
-            bool show = !live || sinceGo < GoSeconds;
+            bool show = !live || sinceGo < StaySeconds + FadeSeconds;
             if (_root.gameObject.activeSelf != show) _root.gameObject.SetActive(show);
             if (!show) return;
 
-            float open = live ? 1f - OutCubic((sinceGo - GoSeconds + 0.45f) / 0.45f) : OutCubic((prep - left) / 0.5f);
-            float bandH = 270f * open;
-            _band.rectTransform.sizeDelta = new Vector2(0f, bandH);
-            _flash.rectTransform.sizeDelta = new Vector2(0f, bandH);
-            float lineW = Mathf.Lerp(0f, 1500f, OutCubic((prep - left - 0.15f) / 0.7f)) * (live ? open : 1f);
-            _lineTop.rectTransform.sizeDelta = new Vector2(lineW, 3f); _lineTop.rectTransform.anchoredPosition = new Vector2(0f, bandH / 2f);
-            _lineBot.rectTransform.sizeDelta = new Vector2(lineW, 3f); _lineBot.rectTransform.anchoredPosition = new Vector2(0f, -bandH / 2f);
-            float textA = live ? open : OutCubic((prep - left - 0.3f) / 0.5f);
-            _title.color = new Color(1f, 1f, 1f, 0.9f * textA);
-            _info.color = new Color(0.8f, 0.84f, 0.9f, 0.85f * textA);
+            // 全体：開始前は 0.4 秒で現れ、開始後は StaySeconds 残ってから薄れる
+            float a = live ? 1f - Mathf.Clamp01((sinceGo - StaySeconds) / FadeSeconds) : OutCubic((prep - left) / 0.4f);
+            // 秒の表示：開始と同時に 0.25 秒で消える
+            float cd = live ? 1f - Mathf.Clamp01(sinceGo / 0.25f) : a;
+            _panel.color = new Color(0.02f, 0.03f, 0.05f, 0.45f * a);
+            _line.rectTransform.sizeDelta = new Vector2(Mathf.Lerp(0f, 520f, OutCubic((live ? 1f : (prep - left) / 0.6f))), 2f);
+            _line.color = new Color(Gold.r, Gold.g, Gold.b, 0.9f * a);
+            _title.color = new Color(1f, 1f, 1f, 0.95f * a);
+            _goal.color = new Color(1f, 1f, 1f, 0.85f * a);
+            _info.color = new Color(0.78f, 0.82f, 0.88f, 0.8f * (live ? Mathf.Min(a, cd) : a));
+            _caption.color = new Color(1f, 1f, 1f, 0.75f * cd);
 
             if (!live)
             {
-                int n = Mathf.CeilToInt(left);
-                bool counting = n >= 1 && n <= 5;
-                _caption.color = new Color(1f, 1f, 1f, counting ? 0.6f * textA : 0f);
-                if (counting)
-                {
-                    if (n != _last) { _last = n; Shown++; Sound(n <= 3 ? 1 : 0); }
-                    float f = 1f - (left - (n - 1));   // その数字の中での経過 0〜1
-                    float s = Mathf.Lerp(1.9f, 1f, OutBack(f / 0.22f));
-                    _num.rectTransform.localScale = new Vector3(s, s, 1f);
-                    var c = n <= 3 ? Gold : Color.white;
-                    _num.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(f / 0.08f) * Mathf.Lerp(1f, 0.25f, Mathf.Clamp01((f - 0.55f) / 0.45f)));
-                    _num.characterSpacing = 0f; _num.fontSize = 150f;
-                    _num.text = n.ToString();
-                }
-                else _num.text = "";
-                _flash.color = new Color(1f, 1f, 1f, 0f);
+                int n = Mathf.Max(1, Mathf.CeilToInt(left));
+                if (n != _last) { _last = n; Shown++; Sound(n <= 3 ? 1 : 0); }
+                float f = 1f - (left - (n - 1));   // その数字の中での経過 0〜1
+                float s = Mathf.Lerp(1.25f, 1f, OutCubic(f / 0.18f));
+                _num.rectTransform.localScale = new Vector3(s, s, 1f);
+                var c = n <= 3 ? Gold : Color.white;
+                _num.color = new Color(c.r, c.g, c.b, cd);
+                _num.text = n.ToString();
             }
             else
             {
-                // 開始：帯が白く光って消え、文字が広がる
-                _caption.color = new Color(1f, 1f, 1f, 0f);
-                _flash.color = new Color(1f, 0.95f, 0.85f, 0.55f * Mathf.Clamp01(1f - sinceGo / 0.35f));
-                float s = Mathf.Lerp(1.5f, 1f, OutCubic(sinceGo / 0.25f));
-                _num.rectTransform.localScale = new Vector3(s, s, 1f);
-                _num.fontSize = 120f;
-                _num.characterSpacing = Mathf.Lerp(0f, 26f, OutCubic(sinceGo / GoSeconds));
-                _num.color = new Color(Gold.r, Gold.g, Gold.b, open);
-                _num.text = Main.T("戦闘開始", "FIGHT");
+                _num.color = new Color(Gold.r, Gold.g, Gold.b, cd);
+                _num.text = "0";
             }
         }
 

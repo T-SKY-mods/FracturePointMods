@@ -41,21 +41,92 @@ namespace FPCustom
             _ => null,
         };
 
+        // 銃身が武器の根元の +Y を向いている武器（Update 23 の MP-9C・PD-90・SR-20S。上は -Z）。
+        //   この武器の Fits の値は「前＝銃身の向き、上＝-Z」の座標（Canon）で書き、付けた部品をこの向きに回す（Reframe）
+        public static readonly HashSet<int> YForward = new() { 31, 32, 33, 34, 35 };
+        static readonly Dictionary<int, string> LaserBody = new() { [31] = "weapon/Rig_ST12SL/root/body front rotation" };
+        static readonly Dictionary<int, Quaternion> _frames = new();
+        public static Quaternion Frame(int id)
+        {
+            if (!YForward.Contains(id)) return Quaternion.identity;
+            if (_frames.TryGetValue(id, out var q)) return q;
+            var prefab = Tracker.ItemById(id)?.Weapon?.gameObject;
+            var sp = prefab?.GetComponentInChildren<Il2CppBallistics.Weapon>(true)?.PhysicalBulletSpawnPoint;
+            var fwd = sp != null ? prefab.transform.InverseTransformDirection(sp.forward) : Vector3.up;   // 弾の向き＝銃身の向き
+            return _frames[id] = Quaternion.LookRotation(fwd, Vector3.back);
+        }
+        // 銃身の左右の位置（Canon の x。Mount.YForward の武器は根元が銃身の上に無い）
+        static readonly Dictionary<int, float> _boreX = new();
+        public static float BoreX(int id)
+        {
+            if (!YForward.Contains(id)) return 0f;
+            if (_boreX.TryGetValue(id, out var x)) return x;
+            var prefab = Tracker.ItemById(id)?.Weapon?.gameObject;
+            var sp = prefab?.GetComponentInChildren<Il2CppBallistics.Weapon>(true)?.PhysicalBulletSpawnPoint;
+            if (sp == null) return 0f;
+            return _boreX[id] = (Quaternion.Inverse(Frame(id)) * prefab.transform.InverseTransformPoint(sp.position)).x;
+        }
+        public static GameObject Reframe(GameObject g, int id)
+        {
+            if (g == null || !YForward.Contains(id)) return g;
+            var f = Frame(id);
+            g.transform.localPosition = f * g.transform.localPosition;
+            g.transform.localRotation = f * g.transform.localRotation;
+            return g;
+        }
+
+        // 最初からある長い銃口の部品を外せる武器（PD-90・F-57 のサプレッサー）：外したら弾の発射点・火の位置（同じ物）を、銃身の先か付けた部品の先へ下げる
+        //   発射点の前の向きに沿って動かすので、サイトが合わせた弾の通り道はそのまま
+        static readonly Dictionary<int, string> MuzzlePoint = new() { [34] = "Model Alignment/weapon/root/Muzzle", [37] = "AimPoint (1)" };   // PD-90・F-57
+        static void ResetMuzzlePoint(GameObject inst, GameObject prefab, int id)
+        {
+            if (!MuzzlePoint.TryGetValue(id, out var path)) return;
+            var t = inst.transform.Find(path); var pt = prefab.transform.Find(path);
+            if (t == null || pt == null) return;
+            t.localPosition = pt.localPosition; t.localRotation = pt.localRotation;
+        }
+        static void MoveMuzzlePoint(GameObject inst, int id, Att mz, GameObject part)
+        {
+            if (!MuzzlePoint.TryGetValue(id, out var path) || Catalog.IsFactory(mz, id) || !Fits.Muzzles.TryGetValue(id, out var f)) return;
+            var root = inst.transform; var t = root.Find(path);
+            if (t == null) return;
+            var fwd = t.forward;
+            float front = Vector3.Dot(root.TransformPoint(Frame(id) * f.At(f.Tip)), fwd);
+            if (part != null)
+                foreach (var r in part.GetComponentsInChildren<Renderer>(true))
+                {
+                    var b = r.bounds;
+                    for (int i = 0; i < 8; i++)
+                        front = Mathf.Max(front, Vector3.Dot(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)), fwd));
+                }
+            float d = Vector3.Dot(t.position, fwd) - front;
+            if (d > 0f) { t.position -= fwd * d; MovedMuzzleForTest = d; }
+        }
+        public static float MovedMuzzleForTest;
+
         // QBZ 191 のホイールの構え（斜めのアイアンサイト）は、画面の中心が照星の先の丸に重なり、レーザーの点がそこに隠れる。
         // レーザーを付けたときだけ、目の位置を構えの上へ少し上げて、照星を点のすぐ下に見せる（遠くの当たる位置はほぼ変わらない）
         // 銃の向きでの、画面の上の方向（ホイールの構えは銃を右へ 34° 傾けて見る）× 上げる量
-        static readonly Dictionary<int, Vector3> WheelLift = new() { [3] = new Vector3(0.56f, 0.83f, 0f) * 0.02f };
+        static readonly Dictionary<int, Vector3> WheelLift = new() { [3] = new Vector3(0.56f, 0.83f, 0f) * 0.02f,
+            // PK-Prime：左へ 17° 傾けた構え。照星の先に点が隠れる
+            [30] = new Vector3(-0.29f, 0.96f, 0f) * 0.026f };   // 2026-12-18：レーザーを 6mm 銃に寄せたので（浮きの修正）、ビームの先が銃に隠れた分だけ上げる
         static void LiftWheelAim(GameObject inst, GameObject prefab, int id, bool laser)
         {
-            if (!WheelLift.TryGetValue(id, out var lift)) return;
+            bool sightLift = SightLift.TryGetValue(id, out var sl) && Store.Equipped(id, Cat.Sight) is { } st && !Catalog.IsFactory(st, id);
+            if (!WheelLift.TryGetValue(id, out var lift) && !sightLift) return;
             var g = inst.GetComponent<DemoWeapon>()?.scopeGroups; var pg = prefab.GetComponent<DemoWeapon>()?.scopeGroups;
             if (g == null || pg == null || g.Count < 2 || pg.Count < 2 || g[1]?.attachments == null || pg[1]?.attachments == null
                 || g[1].attachments.Count == 0 || pg[1].attachments.Count == 0) return;
             var ap = g[1].attachments[0]?.aimPoint; var pap = pg[1].attachments[0]?.aimPoint;
             if (ap == null || pap == null) return;
             var local = prefab.transform.InverseTransformPoint(pap.position);
-            ap.position = inst.transform.TransformPoint(local + (laser ? lift : Vector3.zero));
+            var add = laser ? lift : Vector3.zero;
+            // サイトの台が目の前をふさぐ構え：構えの画面の上（照準点の上向き）へ上げて、サイトの窓から先を見る
+            if (sightLift) { var up = prefab.transform.InverseTransformDirection(pap.up); add += up * sl; Main.Log($"[wheel] [{id}] sight lift: aim up (gun) = {up.x:F2},{up.y:F2},{up.z:F2} x {sl * 100f:F0}cm"); }
+            ap.position = inst.transform.TransformPoint(local + add);
         }
+        // Double-12：ホイールの構え（銃身の上の線を見る）は、サイトを付けるとサイトの台で前が見えない
+        static readonly Dictionary<int, float> SightLift = new();   // Double-12 はサイトを付けないことになった（2026-12-18）ので空
 
         // サイトを付け替えたら、ホイールで選んだ 2 つ目の照準（傾けた構え）から通常の照準に戻す。
         //   戻さないと、例えばスコープで傾けた構えにしたままホロに替えると、右クリックで傾いた構えになりホロを覗けない
@@ -114,6 +185,7 @@ namespace FPCustom
             var old = new List<GameObject>();
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name.StartsWith(Prefix)) old.Add(t.gameObject);
             foreach (var g in old) UnityEngine.Object.DestroyImmediate(g);
+            ResetMuzzlePoint(inst, prefab, id);   // 弾の発射点・火の位置をゲームのままに（サイトが弾の向きを合わせる前に）
             StockCut.Undo(root, id);            // ストックを除いた形を戻す（ほかの形の差し替えが今の形を見分けられるよう、いちばん先に）
             MuzzleCut.Undo(inst, prefab, id);   // 銃口の部品を除いた形を戻す（サイト・ハンドガードの差し替えより前に）
             T("undo");
@@ -139,10 +211,22 @@ namespace FPCustom
             GameObject vgrip = null;
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == Prefix + "vgrip" || t.name == Prefix + "agrip" || t.name == Prefix + "bipod") { vgrip = t.gameObject; break; }
             Guards.Apply(inst, prefab, id, vgrip);
+            // 銃身が +Y の武器：グリップ・レールは前＝+Z の座標（Canon）で置いたので、武器の向きに回す
+            //   左右は x=0 で置いたので、銃身の真下（Canon の弾の発射点の x）へずらしてから回す（2026-12-18 レビュー：PP-41 のグリップ・SR-20S のバイポッドが 5〜6cm 横にずれていた）
+            if (YForward.Contains(id))
+                foreach (var n in new[] { "vgrip", "agrip", "bipod", "rail", "block" })
+                    for (int i = 0; i < root.childCount; i++)
+                        if (root.GetChild(i).name == Prefix + n) { var g = root.GetChild(i).gameObject; g.transform.localPosition += new Vector3(BoreX(id), 0f, 0f); Reframe(g, id); }
+            // 測って計算した補正（FitTable）：グリップ
+            if (Store.Equipped(id, Cat.Grip) is { } gAtt)
+                foreach (var n in new[] { "vgrip", "agrip", "bipod" })
+                    for (int i = 0; i < root.childCount; i++)
+                        if (root.GetChild(i).name == Prefix + n) FitTable.Nudge(root, root.GetChild(i).gameObject, id, gAtt.Id);
             T("guards");
 
             // 銃口
             var mz = Store.Equipped(id, Cat.Muzzle);
+            GameObject mzGo = null;
             // 武器の銃口の部品（AKSU のブースター・Hunter-32 のハイダー）は、銃口の部品を付けるときは外し、その後ろの端に付ける
             if (Fits.Devices.TryGetValue(id, out var dev) && root.Find(dev)?.GetComponent<Renderer>() is { } dr && prefab.transform.Find(dev)?.GetComponent<Renderer>() is { } pdr)
                 dr.enabled = pdr.enabled && (mz == null || Catalog.IsFactory(mz, id));
@@ -150,19 +234,25 @@ namespace FPCustom
             if (mz != null && !Catalog.IsFactory(mz, id) && Fits.Muzzles.ContainsKey(id)) MuzzleCut.Apply(inst, prefab, id);
             if (mz != null && !Catalog.IsFactory(mz, id) && DonorFor(mz) is { } d && Fits.Muzzles.TryGetValue(id, out var f))
             {
-                if (Lab.Attach(root, prefab.transform, d, f.At(f.Tip - f.Back)) != null) added.Add(mz.Id);
+                if ((mzGo = Reframe(Lab.Attach(root, prefab.transform, d, f.At(f.Tip - f.Back)), id)) != null) added.Add(mz.Id);
                 else Main.Log($"[mount] {mz.Id}: game part not found");
             }
             else if (mz != null && !Catalog.IsFactory(mz, id) && AssetParts.MuzzleModel(id, mz) is { } pm && Fits.Muzzles.TryGetValue(id, out var f2))
             {
-                if (AssetParts.AttachRear(root, pm, f2.At(AssetParts.RearZ(id, pm, f2.Tip, f2.Back)), mz.Id) != null) added.Add(mz.Id);
+                if ((mzGo = Reframe(AssetParts.AttachRear(root, pm, f2.At(AssetParts.RearZ(id, pm, f2.Tip, f2.Back)), mz.Id), id)) != null) added.Add(mz.Id);
             }
+            FitTable.Nudge(root, mzGo, id, mz?.Id);
+            MoveMuzzlePoint(inst, id, mz, mzGo);
+            // 最初から付いているバイポッド（PK-Prime。動くメッシュの骨）：ほかのグリップ・なしのときは消す
+            if (MuzzleCut.HasFactoryBones(id) && !Catalog.IsFactory(Store.Equipped(id, Cat.Grip), id)) MuzzleCut.HideFactoryBones(inst, prefab, id);
             T("muzzle");
             // ストック（ハンドガン：グリップに付ける。メイン武器：元のストックと差し替える。外したら元のストックを戻す）
             var st = Store.Equipped(id, Cat.Stock);
             RifleStocks.ShowVanilla(root, prefab.transform, id, true);
-            if (st != null && !st.Pistol && AssetParts.Supported(id, st) && RifleStocks.Attach(root, prefab.transform, id, st) != null) added.Add(st.Id);
-            else if (st != null && st.Pistol && AssetParts.Supported(id, st) && AssetParts.AttachStock(root, id, st.Id) != null) added.Add(st.Id);
+            GameObject stGo = null;
+            if (st != null && !st.Pistol && AssetParts.Supported(id, st) && (stGo = Reframe(RifleStocks.Attach(root, prefab.transform, id, st), id)) != null) added.Add(st.Id);
+            else if (st != null && st.Pistol && AssetParts.Supported(id, st) && (stGo = AssetParts.AttachStock(root, id, st.Id)) != null) added.Add(st.Id);
+            FitTable.Nudge(root, stGo, id, st?.Id);
             T("stock");
             // 射撃音（サプレッサー）
             Sound.Apply(inst.GetComponent<DemoWeapon>(), prefab.GetComponent<DemoWeapon>(), id);
@@ -185,7 +275,11 @@ namespace FPCustom
                     lp.x = gd.Max.x + ls.x / 2f;
                     lp.z = Mathf.Min(lp.z, gd.Max.z - ls.z / 2f - 0.005f);   // 前にはみ出さない
                 }
-                if (LaserLab.Attach(root, sr.Pistol ? LaserLab.Pistol : LaserLab.Rifle, lp, true) != null) added.Add(sr.Id);
+                var lg = Reframe(LaserLab.Attach(root, sr.Pistol ? LaserLab.Pistol : LaserLab.Rifle, lp, true), id);
+                FitTable.Nudge(root, lg, id, sr.Id);
+                // 動く部分に付ける武器（Double-12 の折れる銃身）：その骨の子に（位置はそのまま）
+                if (lg != null && LaserBody.TryGetValue(id, out var lb) && root.Find(lb) is { } lbt) lg.transform.SetParent(lbt, true);
+                if (lg != null) added.Add(sr.Id);
                 else Main.Log($"[mount] {sr.Id}: game part not found");
             }
             // レーザー（最初から付いているものも）：光線を、弾の通り道と 15m 先で交わる向きに（光線の先に弾が当たるように）

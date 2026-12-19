@@ -74,7 +74,7 @@ namespace FPCustom
             if (dw == null) return false;
             // 枠が合わない武器（Manual）：「なし」の枠を使い、持ち方を作る（AFG）／借りる（バーティカル）
             if (GripModel(a) is { } gm && !AssetParts.Has(gm)) return false;
-            if (a?.Id == "bipod") return Guards.Available(id) && BipodSpot(id) != null && (SlotIndex(dw, null) >= 0 || EmptyPoseFrom.ContainsKey(id));
+            if (a?.Id == "bipod") return Guards.Available(id) && BipodSpot(id) != null && (SlotIndex(dw, null) >= 0 || EmptyPoseFrom.ContainsKey(id) || NoSlots(dw));
             if (a != null && Manual.ContainsKey(id))
                 return SlotIndex(dw, null) >= 0 && Guards.Available(id)
                     && (a.Id == "angled_grip" ? AssetParts.Has(AfgModel) : IsVertical(a) && VDonor.ContainsKey(id));
@@ -86,6 +86,13 @@ namespace FPCustom
         public static void Apply(DemoWeapon dw, DemoWeapon pdw, int id)
         {
             var group = dw?.gripAttachments;
+            // グリップの枠が 1 つも無い武器（SR-20S）：持ち方はいつものまま。バイポッドだけ置く
+            if (NoSlots(dw))
+            {
+                var ba = Store.Equipped(id, Cat.Grip);
+                if (ba?.Id == "bipod" && !Catalog.IsFactory(ba, id)) Place(null, dw.transform, id, ba);
+                return;
+            }
             if (group?.attachments == null || pdw?.gripAttachments == null) return;
             // 前に差し替えた枠（Mount が消した複製）をゲームの枠に戻す
             for (int i = 0; i < group.attachments.Count && i < pdw.gripAttachments.attachments.Count; i++)
@@ -102,7 +109,7 @@ namespace FPCustom
             bool borrow = slotAtt == null && idx < 0 && EmptyPoseFrom.ContainsKey(id);
             if (idx < 0) { if (!borrow) Main.Log($"[grip] {dw.name}: no slot for {a?.Id ?? "none"}"); idx = pdw.gripAttachments._activeIndex; if (!borrow) a = null; afg = false; }
             var want = afg ? AfgPose(id) : manualV ? VgripPose(id) : borrow ? EmptyPose(id) : null;
-            if (!factory && GripModel(a) is { } hm && a.Id != "bipod") want = RaisedPose(id, hm, want ?? pdw.gripAttachments.attachments[idx]?.attachmentLayerSettings);
+            if (!factory && GripModel(a) is { } hm && a.Id != "bipod") want = RaisedPose(id, hm, want ?? pdw.gripAttachments.attachments[idx]?.attachmentLayerSettings, !manualV && IsVertical(a) && SlotHandFix.TryGetValue(id, out var shf) ? shf : Vector3.zero);
             // 枠がほかの武器と共有の物（武器の外の AK12_Scriptable。ACE-31・Swiss・Hunter-12・MPS-5）は、持ち方を変えると他の武器に移るので、この武器用に複製して差し替える
             if (want != null && group.attachments[idx] is { } shared && !shared.transform.IsChildOf(dw.transform))
             {
@@ -140,10 +147,18 @@ namespace FPCustom
                 bool on = i == idx;
                 if (s.gameObject.activeSelf != on) s.gameObject.SetActive(on);
             }
+            // 最初から付いているグリップが枠の外の模型の武器（M16 Tactical：WPN_M16_Exchangeables_foregrip）は、枠の中のゲームのグリップ（RK-2）を消す。
+            //   持ち方のために枠は有効のまま。2 つのグリップが少しずれて重なって見えた（2026-12-19 ユーザー指摘）
+            if (factory && a != null && FactoryOutsideSlot.Contains(id) && group.attachments[idx] is { } fs)
+                foreach (var r in fs.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
             if (a == null || factory) return;
 
             Place(group.attachments[idx].transform, dw.transform, id, a);
         }
+
+        static readonly HashSet<int> FactoryOutsideSlot = new() { 36 };
+
+        static bool NoSlots(DemoWeapon dw) => dw != null && (dw.gripAttachments?.attachments == null || dw.gripAttachments.attachments.Count == 0);
 
         // 「なし」の枠が無い武器 → 持ち方を借りる武器（同じ形の銃）
         static readonly Dictionary<int, int> EmptyPoseFrom = new() { [18] = 19 };   // Hunter-32 ← Hunter-12
@@ -166,12 +181,18 @@ namespace FPCustom
         static readonly Dictionary<int, (Vector3 shift, PoseList list)> _afgPose = new();
         // 手首が弾倉に当たる武器（ハンドガードが短く AFG を前へ出せない）：手だけ前へ（手のひらの付け根が AFG の斜面に乗る）
         static readonly Dictionary<int, float> AfgHandFwd = new() { [16] = 0.012f, [19] = 0.015f, [11] = 0.015f };   // ACE-31・Hunter-12・AKSU
+        // 2026-12-18 計測：PP-41 だけ手首が AFG 上面から 3cm 低かった（既存の武器は 0〜-0.006）
+        // 2026-12-19 ユーザー指摘「M16 Tactical・PK-Prime のアングルフォアグリップで左手がハンドガードに食い込む」（AdsAudit handprobe で測定）：
+        //   M16 Tactical：持ち方は M16（細い A2 ハンドガード、幅 ±22mm）の物。RIS は幅 ±31mm・上面 +39mm（fitexport8）で、親指（x -22〜-27・y 23〜40）と
+        //   右の指（x 23〜31）が中に入っていた。AK-74（ハンドガード ±23mm で親指が外側 4〜13mm・銃身の軸の上 10〜13mm）と同じ形になるよう、左へ 10mm・下へ 12mm
+        //   2026-12-19 ユーザー指示：M16 Tactical・PK-Prime は「バニラの握り方のまま、アングルフォアグリップの分だけ少し下へ」→ 手の形と前後はそのまま（AfgZ で AFG を手の前に置く）、下へ 10mm
+        static readonly Dictionary<int, Vector3> AfgFix = new() { [36] = new Vector3(0f, -0.010f, 0f), [30] = new Vector3(0f, -0.010f, 0f) };
         static PoseList AfgPose(int id)
         {
             var spot = AfgSpot(id);
             float rear = (spot?.y ?? 0f) - AfgLength / 2f + (Fits.GripShiftZ.TryGetValue(id, out var gz) ? gz : 0f) + (AfgShiftZ.TryGetValue(id, out var az) ? az : 0f);
             float dz = spot == null ? 0f : rear - AfgGap - Fits.EmptyHandZ(id);
-            var shift = AfgHandShift + new Vector3(0f, 0f, dz + (AfgHandFwd.TryGetValue(id, out var hf) ? hf : 0f));
+            var shift = Mount.Frame(id) * (AfgHandShift + new Vector3(0f, 0f, dz + (AfgHandFwd.TryGetValue(id, out var hf) ? hf : 0f)) + (AfgFix.TryGetValue(id, out var af) ? af : Vector3.zero));   // 根元の向きに（Mount.YForward）
             if (_afgPose.TryGetValue(id, out var c) && c.shift == shift && c.list != null) return c.list;
             var src = EmptyPose(id);
             if (src == null) return null;
@@ -192,7 +213,7 @@ namespace FPCustom
         }
 
         // バーティカルグリップの枠が無い武器（Manual）：同じ形の持ち方の武器のバーティカルの枠から持ち方を借りて、グリップの位置の差だけ手をずらす
-        static readonly Dictionary<int, int> VDonor = new() { [0] = 2, [16] = 2, [17] = 2, [19] = 2, [14] = 2, [27] = 28 };   // AK 型 ← AK-12、MP5 型 ← Viper M5A3
+        static readonly Dictionary<int, int> VDonor = new() { [0] = 2, [16] = 2, [17] = 2, [19] = 2, [14] = 2, [27] = 28, [30] = 2, [33] = 2 };   // AK 型 ← AK-12、MP5 型 ← Viper M5A3
         static readonly Dictionary<int, (Vector3 shift, PoseList list)> _vPose = new();
 
         // AK-12 のグリップ（複製元）の上面・前後の中心の、枠からの差（武器の根元の座標）
@@ -222,6 +243,11 @@ namespace FPCustom
             return Vector3.zero;
         }
 
+        // 測った手首のずれの直し（Canon）。cust23 の hand-gripTop：PK-Prime・PP-41 とも手首がグリップより 32.4cm 後ろだった（2026-12-18 ユーザー指摘：左手がグリップに届いていない）
+        //   PP-41 は 2 回目（Unity の絵、2026-12-18）：手首が上へ 4.4cm・外へ 1.4cm・後ろへ 0.9cm ずれていた分を足す
+        // 2026-12-18 Unity の計測（fitexport3）：既存の武器（AK-74・ACE-31・AK-12・Viper）の縦のグリップは、手首がグリップ上面の中心から (-0.056, -0.085, -0.047)。
+        // 新しい武器も同じ握り方になるように合わせる（PK-Prime は手が 5〜9mm 浮き、M16 Tactical は 16〜30mm 浮いていた）
+        static readonly Dictionary<int, Vector3> VFix = new() { [30] = new(-0.0060f, 0f, 0.2774f), [33] = new(0.0142f, -0.0440f, 0.3334f) };   // PP-41 は元のまま（後ろへ寄せると手首が横へ逃げて触れる所が減った：fitexport4）
         static PoseList VgripPose(int id)
         {
             if (!VDonor.TryGetValue(id, out var d) || VirtualSlot(id) is not Vector3 vp) return null;
@@ -231,7 +257,9 @@ namespace FPCustom
             var dslot = ddw.gripAttachments.attachments[di];
             var dpos = ddw.transform.InverseTransformPoint(dslot.transform.position);
             // グリップの位置の差＋「なし」の持ち方の差（同じ形の持ち方なら 0）
-            var shift = vp - dpos + (HandOffset(EmptyPose(id)) - HandOffset(EmptyPose(d))) + new Vector3(0f, 0f, Fits.EmptyHandZ(d) - Fits.EmptyHandZ(id));
+            //   2026-12-18：手の位置のずれは武器の根元の座標で効く（PP-41 の AFG で前へ出すと手が下へ動いた）。Canon の量は Mount.Frame で根元の向きに回す
+            var canon = vp - dpos + new Vector3(Mount.BoreX(id), 0f, Fits.EmptyHandZ(d) - Fits.EmptyHandZ(id)) + (VFix.TryGetValue(id, out var vf) ? vf : Vector3.zero);   // グリップは銃身の真下（Mount.BoreX）
+            var shift = Mount.Frame(id) * canon + (HandOffset(EmptyPose(id)) - HandOffset(EmptyPose(d)));
             if (_vPose.TryGetValue(id, out var c) && c.shift == shift && c.list != null) return c.list;
             var src = dslot.attachmentLayerSettings;
             if (src == null) return null;
@@ -318,8 +346,14 @@ namespace FPCustom
             SetLayer(go.transform, root.gameObject.layer);
             if (Fits.GripShiftZ.TryGetValue(id, out var dz))
                 go.transform.position += root.TransformVector(new Vector3(0f, 0f, dz));
+            if (VShiftZ.TryGetValue(id, out var vz))
+                go.transform.position += root.TransformVector(new Vector3(0f, 0f, vz));
             return go;
         }
+
+        // バーティカルグリップ（KAC・短いグリップ）だけ前後にずらす（アングルは別）。M16 Tactical：枠の位置は純正のグリップより 5.7cm 前で、
+        //   手（純正のグリップの持ち方のまま）が届いていなかった（2026-12-18 Unity の絵のレビュー）→ 純正のグリップの位置へ
+        static readonly Dictionary<int, float> VShiftZ = new() { [36] = -0.057f };
 
         // 枠の取り付け金具（枠そのもののメッシュ。中の RK-2 は使わない）の範囲（武器の根元の座標）
         static Bounds? MountBounds(Transform slot, Transform root)
@@ -347,15 +381,23 @@ namespace FPCustom
             [19] = new(-0.0166f, 0.166f),            // Hunter-12：短いハンドガード z 0.105〜0.215（レールを足す）
             [14] = new(-0.0232f, 0.206f),            // VAL：サプレッサーの根元のレールの台（Guards.Blocks）の下のレールの下面＋かかり・台の中央
             [27] = new(-0.0562f, 0.1988f),           // MPS-5：Viper のレール付きハンドガードに替える（Guards.FromWeapon）。Viper の AFG と同じ位置
+            [30] = new(-0.0084f + Guards.RailHook, 0.340f),   // 2026-12-18 ユーザー指示「持ち方はバニラを基本に」：バニラの左手首 z 0.325 の真下（弾薬箱は z 0.27 まで）。   // PK-Prime：ハンドガードの下のレール（歯の下 -0.0084。レールは z 0.30〜0.55）。0.48 では腕が伸び切って手がグリップの上に乗った（2026-12-18 Unity の絵）ので 8cm 後ろへ
+            // [33] PP-41：グリップをやめた（2026-12-19）。前の値 (-0.0650, 0.3900)   // 2026-12-18 レビューで 0.365 も試したが、手は 4mm しか後ろへ来ず（腕の曲がりの限り）手とグリップが 5〜15mm 離れたので 0.39 のまま。バニラの左手は弾倉（z 0.30 まで）の上なので、放熱筒のいちばん後ろ（レールの後ろの端が弾倉の前）。           // PP-41：放熱筒の下面（測った -0.068 ではレールが 3mm 浮いた（ユーザー指摘 2026-12-18）ので -0.065、z 0.35〜0.56）に足すレール（Mount.YForward の座標）。ドラム（〜0.30）に手首が当たらない位置   // 2026-12-18：腕が伸び切り手首が 2.4cm 後ろだったので 2cm 後ろへ
         };
         public static float Slope(int id) => Manual.TryGetValue(id, out var m) ? m.Slope : 0f;
 
         // アングルフォアグリップの前後の中心を決めて置く武器（ゲームの枠が前すぎて、ハンドガードの前の端から出る）
-        static readonly Dictionary<int, float> AfgZ = new() { [11] = 0.138f };   // AKSU：レール付きハンドガード z 0.073〜0.200 の中央
+        // PK-Prime（2026-12-19 ユーザー指摘で見直し）：手をバニラの持ち方の位置（手首 z 0.325）から動かさず、AFG をその前（後ろの端が手首の AfgGap 前）に置く。
+        //   前は AFG を z 0.34 に置いて手を 4cm 後ろへずらしていたので、太い機関部の前に指が食い込んだ
+        static readonly Dictionary<int, float> AfgZ = new() { [11] = 0.138f, [30] = 0.325f + AfgGap + AfgLength / 2f, [36] = 0.0797f + AfgGap + AfgLength / 2f };   // 30・36：手はバニラの前後の位置のまま（dz = 0）   // AKSU：レール付きハンドガード z 0.073〜0.200 の中央
+
+        // アングルフォアグリップの上面の高さを決めて置く武器（ゲームのバーティカルの枠の金具がレールより高い）
+        static readonly Dictionary<int, float> AfgTop = new() { [36] = -0.0233f + Guards.RailHook };   // M16 Tactical：RIS の下のレールの歯の下 -0.0233（custall の AFGFIT）
 
         public static Vector2? AfgSpot(int id)
         {
             var s = AfgSpotRaw(id);
+            if (s != null && AfgTop.TryGetValue(id, out var top)) s = new Vector2(top, s.Value.y);
             return s != null && AfgZ.TryGetValue(id, out var z) ? new Vector2(s.Value.x, z) : s;
         }
 
@@ -382,7 +424,7 @@ namespace FPCustom
         }
 
         // アングルフォアグリップだけ前へずらす（後ろの端が弾倉・弾倉の差し込み口に入る武器。custparts の AFGFIT で確認）
-        static readonly Dictionary<int, float> AfgShiftZ = new() { [28] = 0.032f };   // Viper M5A3
+        static readonly Dictionary<int, float> AfgShiftZ = new() { [28] = 0.032f, [30] = 0.060f, [33] = 0.030f };   // Viper M5A3。PK-Prime・PP-41：縦のグリップを後ろへ寄せた分、アングルは元の位置（手のひらが弾薬箱・弾倉の上に来ない）
 
         static GameObject PlaceAfg(Transform slot, Transform root, int id)
         {
@@ -427,17 +469,20 @@ namespace FPCustom
         // ずらす量＝高さの差 × RaiseRate（手の位置は武器の根元の座標で上へ）。値は custnew の手の骨（Left_Hand）の位置と横からの画像で確かめる
         public const float VanillaGripH = 0.125f;
         public static float RaiseRate = 1f;
-        static readonly Dictionary<(int, string), (float raise, PoseList list)> _raised = new();
+        static readonly Dictionary<(int, string), (float raise, Vector3 fix, PoseList list)> _raised = new();
         // AR 型の持ち方（M16・R-15・Type 89・ER-15S）：ゲームのバーティカルの持ち方がもともと高い（手首がグリップの上面の 5cm 下。AK 型は 8.5cm 下）ので、
         //   上へずらすと手が銃にめり込む。ずらさない（custgriphand：スタビーの手首が AK-74 と同じ 5cm 下）
         static readonly HashSet<int> NoRaise = new() { 10, 15, 20, 21 };
-        static PoseList RaisedPose(int id, string model, PoseList src)
+        // 純正のグリップの枠の持ち方を使う武器（M16 Tactical）：KAC・短いグリップは既存の武器と同じ握り方（手首がグリップ上面の中心から (-0.056, -0.062/-0.047, -0.047)）へ。
+        //   2026-12-18 Unity の計測：純正のグリップ用の手のままでは 16〜30mm 浮いていた
+        static readonly Dictionary<int, Vector3> SlotHandFix = new() { [36] = new(-0.0180f, -0.0394f, -0.0559f) };   // 手首を合わせた後、Unity で手をずらして探した（触れる所 KAC 68・短いグリップ 53、中に入る 1%。既存の武器は 53・27）
+        static PoseList RaisedPose(int id, string model, PoseList src, Vector3 fix = default)
         {
             if (src == null) return null;
-            if (NoRaise.Contains(id)) return src;
+            if (NoRaise.Contains(id) && fix == Vector3.zero) return src;
             float h = ModelLoader.Load(System.IO.Path.Combine(Guards.ModelDir, model)).Bounds.size.y;
-            float raise = Mathf.Max(0f, VanillaGripH - h) * RaiseRate;
-            if (_raised.TryGetValue((id, model), out var c) && c.raise == raise && c.list != null) return c.list;
+            float raise = NoRaise.Contains(id) ? 0f : Mathf.Max(0f, VanillaGripH - h) * RaiseRate;
+            if (_raised.TryGetValue((id, model), out var c) && c.raise == raise && c.fix == fix && c.list != null) return c.list;
             var list = new PoseList();
             for (int k = 0; k < src.Count; k++)
             {
@@ -448,11 +493,11 @@ namespace FPCustom
                 cl.name = ah.name + "_FPC_" + model;
                 cl.hideFlags = HideFlags.DontUnloadUnusedAsset;
                 var o = cl.handPoseOffset;
-                o.position += new Vector3(0f, raise, 0f);
+                o.position += Mount.Frame(id) * (new Vector3(0f, raise, 0f) + fix);   // 根元の向きに（Mount.YForward）
                 cl.handPoseOffset = o;
                 list.Add(cl.Cast<LayerSettings>());
             }
-            _raised[(id, model)] = (raise, list);
+            _raised[(id, model)] = (raise, fix, list);
             return list;
         }
 
@@ -476,6 +521,7 @@ namespace FPCustom
             [21] = new(-0.0140f, 0.3067f),   // ER-15S：ハンドガードの下の短いレール（z 0.228〜0.323。歯の下 -0.0182 から 4.2mm 上＝ほかのレールと同じかかり方）
             [27] = new(-0.0545f, 0.2635f),   // MPS-5
             [28] = new(-0.0546f, 0.2635f),   // Viper M5A3
+            [35] = new(-0.0838f, 0.4400f),   // SR-20S：先台の下面（-0.0838、前の端 0.485。Mount.YForward の座標）の前の方（スリングスイベルのスタッドに付ける）
         };
         // 足したレールの武器のバイポッド用のレール：（上面の高さ, 前の端＝ハンドガードの前の端）。custnew の BIPODPROF（足したレールを隠して測った下面）＋4mm
         //   （測った一番下の画素は見た目の下面より 4mm ほど下に出る。横からの画像で 4mm のすき間が出たので合わせた。グリップの高さ（AK-74 -0.0174）とも合う）
@@ -493,9 +539,9 @@ namespace FPCustom
         public static Vector2? RailSpot(int id) => AfgSpotRaw(id);   // グリップが付く所（高さ＝レールの下面, 前後）
         public static Vector2? BipodSpot(int id)
         {
-            if (NoBipod.Contains(id) || !AssetParts.Has(BipodModel)) return null;
+            if (NoBipod.Contains(id) || !AssetParts.Has(BipodModel) && PkpBipodBox() == null) return null;
             if (BipodAt.TryGetValue(id, out var at)) return at;
-            float depth = ModelLoader.Load(System.IO.Path.Combine(Guards.ModelDir, BipodModel)).Bounds.size.z;
+            float depth = BipodDepth();
             // 足したレールの武器：レール（BipodRail）の前の端から 4mm 手前にバイポッドの前の端。高さは Guards がレールの下に合わせる
             if (BipodRail(id) is { } br) return new Vector2(br.x, br.y - 0.004f - depth / 2f);
             var spot = AfgSpotRaw(id);   // グリップの枠の無い武器（Swiss 751）は null
@@ -509,13 +555,86 @@ namespace FPCustom
             return new Vector2(spot.Value.x, z);
         }
 
+        // 2026-12-18 Unity の計測：SR-20S のバイポッドの付け根が銃床の下面から 4.2mm 浮いていた
+        static readonly Dictionary<int, float> BipodUp = new() { [35] = 0.0040f };
         static GameObject PlaceBipod(Transform slot, Transform root, int id)
         {
             var spot = BipodSpot(id);
             if (spot == null) return null;
             float y = spot.Value.x - (Manual.ContainsKey(id) && !BipodAt.ContainsKey(id) && !Guards.Blocks.ContainsKey(id) ? Guards.RailDrop(id) : 0f);
-            return PlaceModel(root, BipodModel, false, new Vector3(0f, y, spot.Value.y), "bipod", Skin.Role.Body);   // 金属の部品
+            if (BipodUp.TryGetValue(id, out var bu)) y += bu;
+            var top = new Vector3(0f, y, spot.Value.y);
+            return PlacePkpBipod(root, top) ?? PlaceModel(root, BipodModel, false, top, "bipod", Skin.Role.Body);   // 金属の部品
         }
+
+        // バイポッドの形は PK-Prime のバイポッド（ゲームの部品。骨 6〜8：bipod.base・bipod.R・bipod.L の形を PK-Prime と同じ並びで置く）。
+        //   ユーザー指定 2026-12-18：今あるバイポッドも、新しい武器に付けるバイポッドも PK-Prime の物を使う
+        static readonly int[] PkpBipodBones = { 6, 7, 8 };
+        const int PkpId = 30;
+        const string PkpSkin = "pkpanim-edited/zenitco_pkp";
+        static Bounds? _pkpBipodBox;
+        static (Matrix4x4 m, Mesh mesh)[] PkpBipodParts(out Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Material> mats, out UnityEngine.Rendering.ShadowCastingMode shadow)
+        {
+            mats = null; shadow = UnityEngine.Rendering.ShadowCastingMode.On;
+            var pp = Tracker.ItemById(PkpId)?.Weapon?.gameObject;
+            var sk = pp?.transform.Find(PkpSkin)?.GetComponent<SkinnedMeshRenderer>();
+            if (sk == null) return null;
+            var bones = sk.bones;
+            var list = new List<(Matrix4x4, Mesh)>();
+            foreach (var b in PkpBipodBones)
+            {
+                var path = System.IO.Path.Combine(Guards.ModelDir, $"pkp_nomuz_b{b}.fpm");
+                if (b >= bones.Length || bones[b] == null || !System.IO.File.Exists(path)) return null;
+                list.Add((pp.transform.worldToLocalMatrix * bones[b].localToWorldMatrix, ModelLoader.LoadMesh(path)));
+            }
+            mats = sk.sharedMaterials; shadow = sk.shadowCastingMode;
+            return list.ToArray();
+        }
+
+        // PK-Prime のバイポッドの大きさ（PK-Prime の根元の座標）
+        static Bounds? PkpBipodBox()
+        {
+            if (_pkpBipodBox != null) return _pkpBipodBox;
+            var parts = PkpBipodParts(out _, out _);
+            if (parts == null) return null;
+            Bounds? box = null;
+            foreach (var (m, mesh) in parts)
+            {
+                var mb = mesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+                    if (box is Bounds bb) { bb.Encapsulate(c); box = bb; } else box = new Bounds(c, Vector3.zero);
+                }
+            }
+            return _pkpBipodBox = box;
+        }
+
+        // 上面の中心が top に来るように置く（PlaceModel と同じ合わせ方）
+        static GameObject PlacePkpBipod(Transform root, Vector3 top)
+        {
+            var parts = PkpBipodParts(out var mats, out var shadow);
+            if (parts == null || PkpBipodBox() is not Bounds box) return null;
+            var go = new GameObject(Mount.Prefix + "bipod") { layer = root.gameObject.layer };
+            go.transform.SetParent(root, false);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                var (m, mesh) = parts[i];
+                var c = new GameObject($"pkp_bipod_{PkpBipodBones[i]}") { layer = root.gameObject.layer };
+                c.transform.SetParent(go.transform, false);
+                c.transform.localPosition = m.GetColumn(3);
+                c.transform.localRotation = m.rotation;
+                c.transform.localScale = m.lossyScale;
+                c.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var mr = c.AddComponent<MeshRenderer>();
+                mr.sharedMaterials = mats; mr.shadowCastingMode = shadow;
+            }
+            go.transform.localPosition = new Vector3(top.x - box.center.x, top.y - box.max.y, top.z - box.center.z);
+            return go;
+        }
+
+        // バイポッドの前後の長さ（PK-Prime の物。読めないときは前の模型）
+        static float BipodDepth() => PkpBipodBox() is Bounds b ? b.size.z : ModelLoader.Load(System.IO.Path.Combine(Guards.ModelDir, BipodModel)).Bounds.size.z;
 
         static Vector3 Div(Vector3 a, Vector3 b) => new(a.x / b.x, a.y / b.y, a.z / b.z);
 

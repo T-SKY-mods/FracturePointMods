@@ -71,6 +71,8 @@ namespace FPCustom
             Att att;
             if (e != null && e.Equipped.TryGetValue(cat.ToString(), out var v)) att = string.IsNullOrEmpty(v) ? null : Catalog.Get(v);
             else att = Catalog.For(id, cat).FirstOrDefault(a => Catalog.IsFactory(a, id));   // 最初から付いている部品
+            // この武器に無くなった部品（例：Double-12 のサイトは 2026-12-18 にやめた）は付けない
+            if (att != null && !Catalog.Allowed(id, att)) att = null;
             return _equipped[(id, cat)] = att;
         }
 
@@ -96,6 +98,9 @@ namespace FPCustom
             Main.Log($"[store] {Tracker.NameOf(id)} {cat} = {a?.Id ?? "none"}");
             return true;
         }
+
+        // テスト用：今の状態をファイルに書く（保存と読み込みの確認）
+        internal static void SaveForTest() => Save();
 
         // テスト用：部品を使わずに解放する・解放を戻す
         internal static void UnlockForTest(int id, string attId, bool on = true) { var u = Get(id, true).Unlocked; if (on) { if (!u.Contains(attId)) u.Add(attId); } else u.Remove(attId); }

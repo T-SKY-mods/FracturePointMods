@@ -154,6 +154,7 @@ namespace FPRarity
             S["lootodds"] = LootOdds.Steps;
             S["coopgate"] = CoopGateTest.Steps;
             S["weaponaudit"] = WeaponAudit.Steps;
+            S["dmgaudit"] = DamageAudit.Steps;
             S["perfreal_ric"] = () => { PerfProbe.Real = true; PerfProbe.RicAB = true; return PerfProbe.Steps(boss: true, fight: true); };
             S["perfreal_ab"] = () => { PerfProbe.Real = true; PerfProbe.AB = true; return PerfProbe.Steps(boss: true, fight: true); };
             S["perfreal_filteroff"] = () => { PerfProbe.Real = true; Type.GetType("FPOptimize.ImpactSound, FPOptimize")?.GetField("FilterStaysOff")?.SetValue(null, true); return PerfProbe.Steps(boss: true, fight: true); };
@@ -662,9 +663,11 @@ namespace FPRarity
                                 int ctl = Math.Max(0, StatScale.OrigControl(wi) + (int)MathF.Round(StatScale.ToOld(r.ControlDelta)));   // 抽選は以前の単位
                                 int ctlForDps = RarityTable.DpsControl(wi, (Tier)t);   // 実際の反動で決まるコントロール（中心値）
                                 sum += eff; ctlSum += ctl; dmgSum += bw.MuzzleDamage * r.DamageMult;
-                                maxShot = Math.Max(maxShot, bw.MuzzleDamage * r.DamageMult);
+                                bool shotGun = RarityTable.ShotTable(wi.Id) != null;
+                                if (!shotGun) maxShot = Math.Max(maxShot, bw.MuzzleDamage * r.DamageMult);
                                 // 1発のダメージの上限に当たった個体は、上限で出せる DPS を目標にする
                                 double cap = RarityTable.MaxShotDamage * RarityTable.EffectiveRpm(dw, dw.fireRate * r.FireRateMult) / 60.0;
+                                if (shotGun) { ratio += r.DamageMult / RarityTable.ShotTable(wi.Id)[t]; continue; }   // 1 発のダメージで決める武器
                                 ratio += eff / RarityTable.SpecialDamage(wi.Id, (Tier)t) / Math.Min(RarityTable.TargetDps(wi, (Tier)t, ctlForDps), cap);
                             }
                             var avg = sum / n; ratio /= n;
@@ -700,6 +703,15 @@ namespace FPRarity
                         var r = new WeaponRoll { Uid = "balcheck", WeaponId = 13, Tier = Tier.Elite, BaseTier = Tier.Common, DamageMult = 2f, FireRateMult = 1.03f, ReloadMult = 1.04f, ControlDelta = 40, ErgoDelta = -7, Bal = 14 };
                         RarityTable.Upgrade(r);
                         Main.Log($"[test] CHECK v14 G-18C: dmg x{r.DamageMult / 2f:0.00} ctl {r.ControlDelta - 40:+0;-0;0}: {(r.Bal == RarityTable.BalanceVersion && Math.Abs(r.DamageMult - 2.08f) < 0.011f && r.ControlDelta == 25 && r.ErgoDelta == -7 ? "PASS" : "FAIL")}");
+                    }
+                    // 版 16：ゲームが元のダメージを変えた武器は、実際のダメージが変わらないように換算する。新しいゲームで抽選した物はそのまま
+                    foreach (var (id, old) in new[] { (18, 250f), (19, 180f), (28, 90f) })
+                    {
+                        var wi = Tracker.ItemById(id); var bw = wi.Weapon.GetComponentInChildren<Il2CppBallistics.Weapon>(true);
+                        var avg = RarityTable.Average(wi, Tier.Rare); float had = avg.DamageMult * bw.MuzzleDamage / old;
+                        var r = new WeaponRoll { Uid = "balcheck", WeaponId = id, Tier = Tier.Rare, BaseTier = Tier.Common, DamageMult = had, FireRateMult = 1.03f, ControlDelta = 11, ErgoDelta = -7, Bal = 15 };
+                        RarityTable.Upgrade(r);
+                        Main.Log($"[test] CHECK v15 migration {wi.GetName()}: shot {had * old:0} -> {r.DamageMult * bw.MuzzleDamage:0}: {(r.Bal == RarityTable.BalanceVersion && Math.Abs(r.DamageMult * bw.MuzzleDamage / (had * old) - 1f) < 0.02f && r.ControlDelta == 11 ? "PASS" : "FAIL")}");
                     }
                     Main.Log($"[test] CHECK max damage per shot <= 300 +12% (max {maxShot:0.0}): {(maxShot <= 300f * 1.12f + 1f ? "PASS" : "FAIL")}");
                     Main.Log($"[test] CHECK rpm change within ±5% and ±8% roll (x{rpmMin:0.00}~x{rpmMax:0.00}): {(rpmMin >= 0.95f * 0.92f - 0.006f && rpmMax <= 1.05f * 1.08f + 0.006f ? "PASS" : "FAIL")}");

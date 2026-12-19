@@ -13,7 +13,7 @@ namespace FPModOption
     //   係数はゲームの本体（このビルド）の定数を読む。読めない・ビルドが違うときはリロード速度を変えない
     public static class ReloadSpeed
     {
-        const long DelayFactorRva = 0x453A9DC;   // OnReload が使う係数（build 26841316。以前の 26773098 は 0x452C028、25787540 は 0x425AB08）
+        const long DelayFactorRva = 0x45F1860;   // OnReload が使う係数（build 27491034。27479962 は 0x45E7780、以前の 26841316 は 0x453A9DC、26773098 は 0x452C028、25787540 は 0x425AB08）
         static float _factor = -1f;              // -1 = まだ読んでいない、0 = 使えない
 
         static DemoWeapon _active;               // 速さを変えてリロード中の武器
@@ -86,15 +86,24 @@ namespace FPModOption
             var length = w.reloadClip?.clip;
             var played = _empty && Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSAnimationAsset.IsValid(w.reloadEmptyClip) ? w.reloadEmptyClip.clip : length;
             if (length == null) return;
-            float vanilla = length.length * Factor;
+            // ボルト操作の武器と「最後まで待つ」武器は、流れているアニメーションの長さ ÷ 再生の速さ（build 27479962 から）
+            var asset = played == length ? w.reloadClip : w.reloadEmptyClip;
+            float full = played.length / MathF.Max(0.01f, asset.blendTime.rateScale);
+            bool both = w.doubleBarrelSalvo && w._internalReloadMagazine != null;   // 二連銃：途中で 2 発入れ、終わりは別の予約
+            float vanilla = both || w.boltAction || w.waitForFullReload ? full : length.length * Factor;
             float delay = vanilla / m;
-            w.CancelInvoke("OnActionEnded");
-            w.Invoke("OnActionEnded", delay);
+            if (both)
+            {
+                w.CancelInvoke("InsertBothShells"); w.CancelInvoke("FinishInternalReload");
+                w.Invoke("InsertBothShells", delay * Mathf.Clamp(w.shellInsertionNormalizedTime, 0.05f, 0.95f));
+                w.Invoke("FinishInternalReload", delay);
+            }
+            else { w.CancelInvoke("OnActionEnded"); w.Invoke("OnActionEnded", delay); }
             _active = w;
             _activeClip = played;
             SetAnimSpeed(w, played, m);
             // リロードの音は高さを変えずに、中の音の時刻を詰めて動きと合わせる
-            try { ReloadSound.Start(w, m); }
+            try { ReloadSound.Start(w, m, played != length); }
             catch (Exception e) { Core.Log("[reload] audio: " + e.Message); }
             LastForTest = (vanilla, delay, m);
             Core.Log($"[reload] {w.name} {(_empty ? "empty " : "")}reload x{m:0.00}: {vanilla:0.00}s -> {delay:0.00}s");

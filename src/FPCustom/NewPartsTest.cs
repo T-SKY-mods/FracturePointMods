@@ -484,11 +484,11 @@ namespace FPCustom
             s.Add(("fx flash check", () =>
             {
                 var dw = Active();
-                Check($"flash hider: no muzzle flash ({dw?.fireParticlesEffect?.name})", dw?.fireParticlesEffect != null && dw.fireParticlesEffect.name == Mount.Prefix + "noflash");
+                Check("flash hider: no muzzle flash", dw != null && Effects.FlashPatched && !Effects.FlashShownForTest(dw));
                 Store.SetForTest(E, Cat.Muzzle, null); Tracker.ApplyAll();
             }));
             s.Add(("wait", () => { }));
-            s.Add(("fx flash back", () => { var dw = Active(); Check($"no flash hider: muzzle flash back ({dw?.fireParticlesEffect?.name})", dw?.fireParticlesEffect != null && !dw.fireParticlesEffect.name.StartsWith(Mount.Prefix)); }));
+            s.Add(("fx flash back", () => { var dw = Active(); Check("no flash hider: muzzle flash back", dw != null && Effects.FlashShownForTest(dw)); }));
             s.Add(("fx cleanup", () => { ResetAll(E); Tracker.ApplyAll(); Refs.Bag.MoveWeaponToStash(Tracker.ItemById(E)); }));
             return s;
         }

@@ -1,7 +1,7 @@
-﻿Fracture Point fan MOD set 1.6.2
+﻿Fracture Point fan MOD set 1.7.0
 =====================================
 
-Game : Steam build 26841316 (Update 22) / Mod loader: MelonLoader 0.7.3
+Game : Steam build 27491034 (Update 23) / Mod loader: MelonLoader 0.7.3
 Co-op : the mods turn themselves off in co-op (restart the game to use them in solo again)
 Japanese: README_JA.txt
 
@@ -58,8 +58,9 @@ Japanese: README_JA.txt
 
   [Weapon customization mod] (FPCustom)
     - Add and remove attachments on the "CUSTOMIZE" page of the stash
-      Rifles / SMGs / shotguns: 24 attachments (muzzle 5, grip 5, sight 5, laser 3, stock 4, magazine 2)
+      Rifles / SMGs / shotguns: 25 attachments (muzzle 5, grip 5, sight 6, laser 3, stock 4, magazine 2)
         Stocks fit weapons that come with a stock
+      The Update 23 weapons take only the parts that would fit the real gun
       Handguns: 15 attachments (muzzle 5, stock 4, sight 1, laser 3, magazine 2)
     - Unlocking needs "Broken Weapon Parts" (per weapon type)
     - Each attachment changes stats such as recoil, ergonomics and reload
@@ -79,6 +80,22 @@ Japanese: README_JA.txt
       Ammo, healing items, armor, magazines and money drop as usual
     - In tuned runs, the lucky cat and the vase add to the luck (lucky cat x1.25, vase x1.5)
     - The entry fee rises with the difficulty (up to $50,000)
+    - In tuned runs you can choose which maps appear. Boss rooms always stay in the draw
+
+  [Extra maps mod] (FPExtraMaps, formerly FPMall)
+    - Adds a new map to endless mode: a closed shopping mall under renovation. Floors are sometimes (about 1 in 4) this map
+    - Turn it on/off in Settings > MOD
+    - An atrium, mall corridors, shops (pharmacy, electronics, outdoor, apparel, grocery, food court, bank),
+      construction areas and back-of-house rooms combine into a different layout each time.
+      Enemies and loot work the same way as on normal floors
+    - Not on boss floors, in survival or in co-op. Change the chance with "chance" (0-1) in UserData\FPExtraMaps\config.json
+    - All store names on the signs are fictional
+    - Armory: a shuttered room on the mall's second floor holds Legendary weapons (3 primary, 3 secondary).
+      Open it with an "Armory Keycard". Keycards are rarely found when searching defeated enemies,
+      are used up on opening and are lost if you die. They are not written into the game's save
+    - NOTE: the first endless run after starting the game builds the map, so its start loading takes about a minute longer
+      (depends on your PC) and may look frozen. It is not stuck; please wait. It does not stop during the run (elevators),
+      and later runs in the same session start normally
 
   [Optimization mod] (FPOptimize)
     - Cuts wasted CPU work without changing visuals or controls: fewer stutters and less FPS drop with many enemies
@@ -136,8 +153,8 @@ Japanese: README_JA.txt
   Start the game with the survival mode ON, enter your room to get your items back, then uninstall.
 
   Manual removal
-    Delete FPModOption.dll, FPRarity.dll, FPSurvival.dll, FPCustom.dll, FPOptimize.dll and FPEndless.dll from <game folder>\Mods\.
-    (Optional) also delete the FPModOption, FPRarity, FPSurvival, FPCustom, FPOptimize and FPEndless folders in <game folder>\UserData\.
+    Delete FPModOption.dll, FPRarity.dll, FPSurvival.dll, FPCustom.dll, FPOptimize.dll, FPEndless.dll and FPExtraMaps.dll (and FPMall.dll, its old name) from <game folder>\Mods\.
+    (Optional) also delete the FPModOption, FPRarity, FPSurvival, FPCustom, FPOptimize, FPEndless, FPExtraMaps and FPMall folders in <game folder>\UserData\.
     This also deletes the mod data (rarities, mastery, attachments, survival record, settings)
 
 

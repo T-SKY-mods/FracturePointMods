@@ -16,6 +16,7 @@ namespace FPCustom
         public const string Version = "0.0.1";
         public static string Dir;
         public static bool Enabled { get; private set; }
+        public static bool Pure;
 
         public override void OnInitializeMelon()
         {
@@ -33,6 +34,8 @@ namespace FPCustom
                     Effects.DropExtraRounds();
                     return;
                 }
+                // テスト用：FP_CUST_PURE=1 で何も変えず、持ち方の測定だけ（本当のバニラの持ち方と見比べる）
+                if (Environment.GetEnvironmentVariable("FP_CUST_PURE") == "1") { Pure = true; HandLab.Register(); Log("[init] PURE: measure only, no changes"); return; }
                 Store.Load();
                 CustomUi.Install(HarmonyInstance);
                 CustomUi.HookTooltip();
@@ -53,6 +56,7 @@ namespace FPCustom
                 MagRunTest.Register();
                 NewPartsTest.Register();
                 MuzzleLab.Register();
+                NewWeaponLab.Register();
                 MuzzleCheck.Register();
                 FixLab.Register();
                 Lab.Register();
@@ -69,6 +73,8 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
+                Probe23.Register();
+                AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");
             }
@@ -82,6 +88,7 @@ namespace FPCustom
 
         public override void OnUpdate()
         {
+            if (Pure) { HandLab.Tick(); return; }
             if (!Enabled || GameVersion.Disabled || CoopGuard.Off) return;
             try { CustomUi.Tick(); } catch (Exception e) { Log("[ui] tick failed: " + e); }
             Effects.Tick();

@@ -18,6 +18,7 @@ namespace FPEndless
         static RectTransform _canvasRt;
         static TMP_Text _title, _modeNormal, _modeTuned, _summary, _note;
         static readonly TMP_Text[] _label = new TMP_Text[3], _minus = new TMP_Text[3], _value = new TMP_Text[3], _plus = new TMP_Text[3];
+        static TMP_Text _mapsTitle; static readonly TMP_Text[] _map = new TMP_Text[Maps.Count]; static readonly int[] _mapId = new int[Maps.Count];   // 出るマップ（枠ごとのマップの番号、-1 = 空き）
         static readonly List<GameObject> _endlessOnly = new();
         static readonly List<TMP_Text> _buttonTexts = new();
         static readonly List<string> _gameText = new();   // ゲームが出している文字（言語に合わせて変わる）。調整中はその $500 を参加費にする
@@ -29,7 +30,7 @@ namespace FPEndless
         public static void OnSceneLoaded()
         {
             _tablet = null; _canvas = null; _title = null; _modeNormal = null; _modeTuned = null; _summary = null; _note = null;
-            Array.Clear(_label); Array.Clear(_minus); Array.Clear(_value); Array.Clear(_plus);
+            Array.Clear(_label); Array.Clear(_minus); Array.Clear(_value); Array.Clear(_plus); _mapsTitle = null; Array.Clear(_map);
             _endlessOnly.Clear(); _buttonTexts.Clear(); _gameText.Clear(); _lastSet.Clear(); _nextFind = 0f; _shown = null; _wasTuned = false;
         }
 
@@ -62,6 +63,12 @@ namespace FPEndless
                 if (Hits(_minus[i], screen)) { Tuning.Change(i, -1); Refresh(true); return true; }
                 if (Hits(_plus[i], screen)) { Tuning.Change(i, +1); Refresh(true); return true; }
             }
+            for (int i = 0; i < _map.Length; i++)
+                if (Hits(_map[i], screen))
+                {
+                    if (!Maps.Toggle(_mapId[i])) Main.Notify(Main.T("マップは 1 つ以上選んでください", "Select at least one map"), true);
+                    Refresh(true); return true;
+                }
             return false;
         }
 
@@ -73,6 +80,7 @@ namespace FPEndless
             foreach (var g in _endlessOnly) if (g != null && g.activeSelf == tuned && !surv) g.SetActive(!tuned);
             SetActive(_modeNormal, !surv); SetActive(_modeTuned, !surv);
             foreach (var t in Rows()) SetActive(t, tuned);
+            SetActive(_mapsTitle, tuned && _mapId[0] >= 0); for (int i = 0; i < _map.Length; i++) SetActive(_map[i], tuned && _mapId[i] >= 0);
             SetActive(_summary, tuned); SetActive(_note, tuned);
             if (!surv)
                 for (int i = 0; i < _buttonTexts.Count; i++)
@@ -96,7 +104,7 @@ namespace FPEndless
                     _lastSet[i] = want;
                 }
             if (!surv) _wasTuned = tuned;
-            string key = $"{surv}|{tuned}|{Tuning.PowerSet}|{Tuning.CountSet}|{Tuning.HpSet}|{Main.Ja}";
+            string key = $"{surv}|{tuned}|{Tuning.PowerSet}|{Tuning.CountSet}|{Tuning.HpSet}|{Main.Ja}|{string.Join(",", Tuning.MapsOff)}|{(tuned ? Maps.Name(0) : "")}";
             if (!force && key == _shown) return;
             _shown = key;
             if (surv) return;
@@ -112,6 +120,9 @@ namespace FPEndless
                 Set(_value[i], $"×{v:0.0#}");
                 Set(_plus[i], "▶", v < Tuning.MaxOf(i));
             }
+            Set(_mapsTitle, Main.T("出現するマップ（複数選択可）", "Maps that appear (choose any)"));
+            var sel = Maps.Selected();
+            for (int i = 0; i < _map.Length; i++) if (_mapId[i] >= 0) { bool on = sel.Contains(_mapId[i]); Set(_map[i], (on ? "■ " : "□ ") + Maps.Name(_mapId[i])); if (!on && _map[i] != null) _map[i].color = new Color(0.62f, 0.62f, 0.62f); }
             Set(_summary, Main.T($"運が {Tuning.TotalSet:0.0#}倍　参加費 ${Tuning.FeeSet:N0}", $"Luck x{Tuning.TotalSet:0.0#}   Entry fee ${Tuning.FeeSet:N0}"));
             bool cat = Tuning.CatNow(), vase = Tuning.VaseNow();
             string parts = !cat && !vase ? "" : Main.T($"調節 {Tuning.LuckSet:0.0#}倍" + (cat ? $" × 招き猫 {Tuning.CatLuck:0.0#}倍" : "") + (vase ? $" × 花瓶 {Tuning.VaseLuck:0.0#}倍" : "") + "\n",
@@ -172,14 +183,22 @@ namespace FPEndless
             _modeTuned = Text("FPEndless tuned", -0.39f, -0.438f, 0.12f, 0.05f, 0.42f, TextAlignmentOptions.Left);
             for (int i = 0; i < 3; i++)
             {
-                float y = 0.2f - i * 0.13f;
-                _label[i] = Text($"FPEndless label {i}", -0.2f, y, 0.4f, 0.11f, 0.42f, TextAlignmentOptions.Left);
-                _minus[i] = Text($"FPEndless minus {i}", 0.06f, y, 0.08f, 0.11f, 0.42f, TextAlignmentOptions.Center);
-                _value[i] = Text($"FPEndless value {i}", 0.17f, y, 0.14f, 0.11f, 0.42f, TextAlignmentOptions.Center);
-                _plus[i] = Text($"FPEndless plus {i}", 0.28f, y, 0.08f, 0.11f, 0.42f, TextAlignmentOptions.Center);
+                float y = 0.265f - i * 0.085f;
+                _label[i] = Text($"FPEndless label {i}", -0.2f, y, 0.4f, 0.075f, 0.42f, TextAlignmentOptions.Left);
+                _minus[i] = Text($"FPEndless minus {i}", 0.06f, y, 0.08f, 0.075f, 0.42f, TextAlignmentOptions.Center);
+                _value[i] = Text($"FPEndless value {i}", 0.17f, y, 0.14f, 0.075f, 0.42f, TextAlignmentOptions.Center);
+                _plus[i] = Text($"FPEndless plus {i}", 0.28f, y, 0.08f, 0.075f, 0.42f, TextAlignmentOptions.Center);
             }
-            _summary = Text("FPEndless summary", 0f, -0.2f, 0.86f, 0.1f, 0.42f, TextAlignmentOptions.Left);
-            _note = Text("FPEndless note", 0f, -0.32f, 0.86f, 0.12f, 0.32f, TextAlignmentOptions.TopLeft);
+            _mapsTitle = Text("FPEndless maps", 0f, 0f, 0.86f, 0.06f, 0.36f, TextAlignmentOptions.Left);
+            var av = Maps.Hooked ? Maps.Choosable() : new List<int>();
+            for (int i = 0; i < _map.Length; i++)
+            {
+                _mapId[i] = i < av.Count ? av[i] : -1;
+                _map[i] = Text($"FPEndless map {i}", -0.285f + (i % 3) * 0.29f, -0.07f - (i / 3) * 0.07f, 0.28f, 0.055f, 0.38f, TextAlignmentOptions.Left);
+                _map[i].enableWordWrapping = false; _map[i].fontSizeMax = _map[i].fontSize; _map[i].fontSizeMin = _map[i].fontSize * 0.5f; _map[i].enableAutoSizing = true;   // 長い名前の言語では縮める
+            }
+            _summary = Text("FPEndless summary", 0f, -0.23f, 0.86f, 0.07f, 0.42f, TextAlignmentOptions.Left);
+            _note = Text("FPEndless note", 0f, -0.315f, 0.86f, 0.1f, 0.32f, TextAlignmentOptions.TopLeft);
             _note.enableWordWrapping = true;
             Refresh(true);
             Main.Log($"[tablet] tuning ready (button texts {_buttonTexts.Count})");
@@ -225,7 +244,7 @@ namespace FPEndless
         // テスト用：その文字の真ん中の画面の位置
         public static Vector2? ScreenOf(string what, int row = 0)
         {
-            TMP_Text t = what switch { "normal" => _modeNormal, "tuned" => _modeTuned, "minus" => _minus[row], "plus" => _plus[row], _ => null };
+            TMP_Text t = what switch { "normal" => _modeNormal, "tuned" => _modeTuned, "minus" => _minus[row], "plus" => _plus[row], "map" => Array.IndexOf(_mapId, row) is var k && k >= 0 ? _map[k] : null, _ => null };
             var cam = Camera.main;
             if (t == null || cam == null) return null;
             var arr = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
@@ -246,6 +265,7 @@ namespace FPEndless
         }
         public static string ButtonTextForTest => _buttonTexts.Count > 0 && _buttonTexts[0] != null ? _buttonTexts[0].text : "";
         public static bool RowsShownForTest => _value[0] != null && _value[0].gameObject.activeInHierarchy;
+        public static string MapTextForTest(int m) { int k = Array.IndexOf(_mapId, m); return k >= 0 ? _map[k]?.text ?? "" : ""; }
         public static string SummaryForTest => _summary?.text ?? "";
         public static EndlessModeTablet TabletForTest => _tablet;
     }

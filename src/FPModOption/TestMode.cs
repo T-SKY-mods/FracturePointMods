@@ -115,7 +115,7 @@ namespace FPModOption
                 }
             }
 
-            if (_steps != null && _step >= 0 && _step < _steps.Count && now >= _nextAt)
+            if (_steps != null && _step >= 0 && _step < _steps.Count && now >= _nextAt && !Holding(now))
             {
                 var (name, act) = _steps[_step++];
                 Core.Log($"[test] STEP {_step}/{_steps.Count}: {name}");
@@ -125,6 +125,10 @@ namespace FPModOption
                 if (_step == _steps.Count) { Core.Log("[test] ALL DONE"); _quitAt = now + 3f; }
             }
         }
+
+        // テスト用：階の組み立て中（何コマにも分けて行う）は手順を進めない。終わったら 1.5 秒待って再開
+        public static Func<bool> Hold;
+        static bool Holding(float now) { bool h = false; try { h = Hold?.Invoke() == true; } catch { } if (h) _nextAt = now + 1.5f; return h; }
 
         // テスト用：残りのステップを飛ばして終える（何周も回す調査で、早く終わったとき）
         public static void Finish()
@@ -154,6 +158,14 @@ namespace FPModOption
         }
 
         // ゲームの非公開の関数を呼ぶ（テスト用）
+        // 弾が当たったときのゲームの処理を 1 発ぶん呼ぶ（build 27479962 から、渡すのは武器ではなく弾）
+        public static void BulletHit(Il2CppBallistics.Weapon w, Il2CppBallistics.LivingEntityCollider c, UnityEngine.Vector3 dir, float speed)
+        {
+            var p = c.transform.position;
+            var b = new Il2CppBallistics.BulletData(w, p, UnityEngine.Vector3.zero, dir, 1f, w.MaxBulletSpeed, null, 1f, false, null);
+            Call(Il2CppBallistics.BulletHandler.instance, "BulletHit", b, c, null, dir, p, speed, 0f);
+        }
+
         public static object Call(object target, string method, params object[] args)
         {
             var m = target.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)

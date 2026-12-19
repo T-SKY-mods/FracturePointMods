@@ -1387,7 +1387,7 @@ namespace FPSurvival
                     {
                         var v = Visual();
                         if (v == null) return "no visual";
-                        bool ok = fa.PlayWeaponMechanism(kind == "reload" ? "Reload" : "ReloadEmpty", v.ReloadClip, v.ReloadEmptyClip, 0f);
+                        bool ok = fa.PlayWeaponMechanism(kind == "reload" ? "Reload" : "ReloadEmpty", v.ReloadClip, v.ReloadEmptyClip, v.BoltCycleClip, 0f);
                         return $"{ok} clip {(v.ReloadClip != null)}/{(v.ReloadEmptyClip != null)}";
                     }
                     case "grenade": return fa.PlayGrenadeThrow(0f).ToString();

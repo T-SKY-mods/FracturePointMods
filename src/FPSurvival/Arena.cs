@@ -49,7 +49,7 @@ namespace FPSurvival
             public bool Dead;
             public LootableChanceItems Search;   // 死体をあさる所（倒すとゲームが有効にする）
             public float DiedAt;
-            public bool PoseChecked;
+            public int PoseChecks;   // 立ったままの死体の確認：死んで 2 秒後・6 秒後・10 秒後（倒しても人形が起き直すことがある：2026-12-18 enemyVlad 腰 1.17m）
             public bool Searched;
             public float Closest = float.MaxValue, ProgressAt = -1f, LastHp;   // 残り少ないときの見張り
             public Il2CppEnemyAI.StateController Ai;   // ボスの巡回で使う
@@ -949,7 +949,7 @@ namespace FPSurvival
             float now = Time.realtimeSinceStartup;
             foreach (var e in _enemies)
             {
-                if (e.Dead) { if (!e.PoseChecked && now >= e.DiedAt + 2f) { e.PoseChecked = true; FixStanding(e); MakeSearchable(e); } continue; }
+                if (e.Dead) { if (e.PoseChecks < 3 && now >= e.DiedAt + 2f + e.PoseChecks * 4f) { if (e.PoseChecks++ == 0) MakeSearchable(e); FixStanding(e); } continue; }
                 bool gone = e.Root == null || e.Health == null || e.Health.WasCollected;
                 if (gone) { e.Dead = true; Main.Log($"[arena] {e.Kind} vanished (no reward)"); continue; }
                 if (e.Health.health > 0f && e.Health.transform.position.y > _doorPos.y - 15f) continue;

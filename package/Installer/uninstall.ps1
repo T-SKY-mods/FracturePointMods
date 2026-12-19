@@ -9,8 +9,8 @@
 #  The game's own save is never touched.
 param([string]$GameDir = '', [switch]$RemoveMelon)
 $ErrorActionPreference = 'Stop'
-$Mods   = 'FPModOption', 'FPRarity', 'FPSurvival', 'FPCustom', 'FPOptimize', 'FPHitMarker', 'FPEndless'
-$Models = 'FPRarity', 'FPCustom'
+$Mods   = 'FPModOption', 'FPRarity', 'FPSurvival', 'FPCustom', 'FPOptimize', 'FPHitMarker', 'FPEndless', 'FPExtraMaps'
+$Models = 'FPRarity', 'FPCustom', 'FPExtraMaps'
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 
@@ -27,7 +27,7 @@ if (Test-Path (Join-Path $GameDir 'UserData\FPSurvival\pending.json')) {
 }
 
 Step 'Removing the mods'
-foreach ($m in $Mods) {
+foreach ($m in $Mods + 'FPMall') {   # FPMall = the old name of FPExtraMaps
     $f = Join-Path $GameDir "Mods\$m.dll"
     if (Test-Path $f) { Remove-Item -Force $f; Ok "Removed Mods\$m.dll" } else { Ok "Mods\$m.dll was not installed." }
 }

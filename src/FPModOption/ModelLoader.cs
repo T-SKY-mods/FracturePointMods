@@ -63,6 +63,19 @@ namespace FPModOption
 
         // ---------- メッシュ (.fpm) ----------
 
+        // 暗号化して埋め込んだ模型（有料アセット）から作ったメッシュか（書き出しの道具はこれを形のまま書かない）。分からないメッシュも true
+        public static bool IsRestricted(Mesh m)
+        {
+            if (m == null) return true;
+            foreach (var kv in _meshes)
+                if (kv.Value != null && kv.Value.Pointer == m.Pointer) return _packed.ContainsKey(Key(Resolve(kv.Key)));
+            if (!m.name.StartsWith("FPR_")) return false;   // ゲームの物
+            // 写し（"_nb"・"(Clone)" などを後ろに付けた名前）：元の名前で探す
+            foreach (var kv in _meshes)
+                if (kv.Value != null && m.name.StartsWith(kv.Value.name)) return _packed.ContainsKey(Key(Resolve(kv.Key)));
+            return true;
+        }
+
         public static Mesh LoadMesh(string relPath)
         {
             if (_meshes.TryGetValue(relPath, out var cached) && cached != null) return cached;

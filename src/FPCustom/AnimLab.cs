@@ -29,6 +29,8 @@ namespace FPCustom
             TestMode.ExternalScenarios["custanim2"] = () => Steps(new HashSet<int> { 0, 1, 5, 6, 7, 8, 9, 11, 12, 13, 20, 22, 23, 24, 25 });   // 見直し（ストックのハンドガン・AK・Type 89）
             TestMode.ExternalScenarios["custanim3"] = () => Steps(new HashSet<int> { 0, 1, 10, 16, 28 });   // 2026-11-01 追加の部品（スタビー・KAC・バイポッド・ブースター・アローヘッド・レーザーの色）
             // 2026-11-02 残りの武器全部（新しい銃口の部品・銃口の位置の見直し・AKM のスラントブレーキの除去）
+            // Update 23 の武器（グリップ・サイト・ストック・サイドレール等を全部。構え・ポイントエイムの画面も撮る）
+            TestMode.ExternalScenarios["custanim23"] = () => { _shots = true; var only = Environment.GetEnvironmentVariable("FP_ANIM23"); return Steps(string.IsNullOrEmpty(only) ? new HashSet<int> { 30, 31, 32, 33, 34, 35, 36, 37 } : new HashSet<int>(only.Split(',').Select(int.Parse))); };
             TestMode.ExternalScenarios["custanim4"] = () => Steps(new HashSet<int>(Enumerable.Range(0, 64).Except(new[] { 0, 1, 10, 16 })));
         }
 
@@ -36,6 +38,9 @@ namespace FPCustom
         static Sampler _cur;
         static string _phase = "";
         static bool _walk, _walkWas;
+        static bool _shots;   // 構え・ポイントエイムの画面を毎回撮る（shots/animads_*.png）
+        public static bool Frames;   // 動きの連続画像（attach_fix の 3-3：撃つ・構え・リロード・走る・持ち替え）shots/animseq_*.png
+        static string Safe(string s) => string.Concat(s.Select(ch => char.IsLetterOrDigit(ch) || ch == '_' ? ch : '-'));
 
         public static void Tick()
         {
@@ -120,7 +125,7 @@ namespace FPCustom
                     s.Add(($"set {id} {label}", () => { StandUp(); ResetAll(id); foreach (var (c, a) in ld) Store.SetForTest(id, c, a); Tracker.ApplyAll(); }));
                     s.Add(("wait", () => StandUp()));
                     s.Add(($"run {id} {label}", () => Run(id, name, label, kk)));
-                    for (int j = 0; j < 20; j++) s.Add(("wait", () => { }));
+                    for (int j = 0; j < 22; j++) s.Add(("wait", () => { }));
                     s.Add(($"end {id} {label}", () => { _timed.Clear(); _walk = false; var c = _cur; _cur = null; c?.Report(); }));
                 }
                 s.Add(($"cleanup {id}", () => { StandUp(); ResetAll(id); Tracker.ApplyAll(); Refs.Bag.MoveWeaponToStash(Tracker.ItemById(id)); }));
@@ -143,10 +148,29 @@ namespace FPCustom
             void TopUp() { var m = dw.SelectedMag; if (m != null && m.AmmoCount < 6) m.AmmoCount = 6; }
             _phase = "idle";
             for (int i = 0; i < 5; i++) { float t = 0.5f + 0.22f * i; At(t, "fire", () => { TopUp(); dw.OnFirePressed(); }); At(t + 0.06f, "fire", () => dw.OnFireReleased()); }
+            int fn = 0;
+            void Frame(float t, string what) { if (Frames) At(t, what, () => ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"animseq_{id:00}_{Safe(label)}_{fn++:00}_{what}.png"))); }
+            Frame(0.2f, "idle"); Frame(0.62f, "fire1"); Frame(1.06f, "fire2"); Frame(2.5f, "aim"); Frame(2.95f, "aimfire");
             At(2.0f, "aim", () => dw.OnAimPressed());
             for (int i = 0; i < 3; i++) { float t = 2.7f + 0.22f * i; At(t, "aimed fire", () => { TopUp(); dw.OnFirePressed(); }); At(t + 0.06f, "aimed fire", () => dw.OnFireReleased()); }
-            At(3.6f, "unaim", () => dw.OnAimReleased());
+            if (_shots) At(2.6f, "aim", () => ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"animads_{id:00}_{Safe(label)}_aim.png")));
+            // ポイントエイム（構えたままホイールのクリック）：構えの姿勢・撃つ・レーザーの光線と先の点
+            int si0 = -1;
+            At(3.5f, "point aim", () => { si0 = dw._scopeIndex; dw.OnCycleScope(); });
+            At(4.2f, "point aim", () =>
+            {
+                bool point = dw.scopeGroups != null && dw.scopeGroups.Count > 1;
+                Main.Log($"[anim] [{id}] {label}: point aim scope {si0} -> {dw._scopeIndex} (groups {dw.scopeGroups?.Count})");
+                if (point) Check($"{name} [{label}]: point aim switches the aim point", dw._scopeIndex != si0);
+                if (_shots) ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"animads_{id:00}_{Safe(label)}_point.png"));
+                if (Store.Equipped(id, Cat.SideRail) is { } sr && !Catalog.IsFactory(sr, id)) LaserAdsLab.MeasureForAnim(id, name, "anim " + label);
+            });
+            for (int i = 0; i < 3; i++) { float t = 4.5f + 0.22f * i; At(t, "point fire", () => { TopUp(); dw.OnFirePressed(); }); At(t + 0.06f, "point fire", () => dw.OnFireReleased()); }
+            At(5.3f, "point back", () => { if (dw._scopeIndex != si0) dw.OnCycleScope(); });
+            At(5.6f, "unaim", () => dw.OnAimReleased());
+            t0 += 2.0f;   // 以下はポイントエイムの分だけ後ろへ
             At(4.2f, "reload", () => { var m = dw.SelectedMag; if (m != null) m.AmmoCount = 1; fps.OnReload(); });
+            Frame(4.8f, "reload1"); Frame(5.6f, "reload2"); Frame(6.6f, "reload3"); Frame(11.3f, "walk"); Frame(12.8f, "sprint"); Frame(14.3f, "slide"); Frame(18.6f, "prone");
             At(8.6f, "check ammo", () => fps.OnCheckAmmo());
             // 体の動き：歩く → 走る → スライディング → しゃがむ → 伏せる → ジャンプ → ナイフ → 射撃モード切替 → 持ち替え（しまう・出す）
             var startPos = fps.transform.position; var startRot = fps.transform.rotation;
@@ -170,6 +194,7 @@ namespace FPCustom
             {
                 At(25.4f, "holster", () => fps.StartWeaponChange(other));
                 At(26.8f, "draw", () => fps.StartWeaponChange(mine));
+                Frame(25.8f, "holster"); Frame(27.3f, "draw1"); Frame(28.2f, "draw2");
             }
             At(29.0f, "idle end", () =>
             {
@@ -468,7 +493,10 @@ namespace FPCustom
                     foreach (var c in drift) Main.Log($"[anim]   DRIFT [{_id}] {_name} {p.Name}: {c.Max * 1000f:F1}mm vs '{c.Host}' (moves with the gun) during {c.MaxPhase}");
                     foreach (var c in clip) Main.Log($"[anim]   CLIP [{_id}] {_name} {p.Name}: '{c.Host}' goes {c.Pen * 1000f:F1}mm into it during {c.PenPhase}");
                     if (floats) Main.Log($"[anim]   FLOAT [{_id}] {_name} {p.Name}: everything behind it moves away ({string.Join(", ", sup.Select(c => $"'{c.Host}' {c.Max * 1000f:F0}mm during {c.MaxPhase}"))})");
-                    Check($"{_name} {p.Name}: stays on the gun during the animations", drift.Count == 0);
+                    // ハンドガンのスライドに載せた部品（ドットサイト）はスライドと一緒に動くのが正しい
+                    bool onSlide = false; for (var x = p.T.parent; x != null; x = x.parent) if (x.name == "Slider") { onSlide = true; break; }
+                    if (onSlide && drift.Count > 0) Main.Log($"[anim]   [{_id}] {_name} {p.Name}: on the pistol slide, moves with it (by design)");
+                    Check($"{_name} {p.Name}: stays on the gun during the animations", drift.Count == 0 || onSlide);
                     Check($"{_name} {p.Name}: moving parts of the gun do not go into it (max {(clip.Count > 0 ? clip[0].Pen * 1000f : 0f):F1}mm)", clip.Count == 0);
                     if (p.Muzzle) Check($"{_name} {p.Name}: the barrel stays behind it", !floats);
                     Check($"{_name} {p.Name}: hands do not go into it (max {p.Hand * 1000f:F1}mm)", p.Hand <= HandWarn);

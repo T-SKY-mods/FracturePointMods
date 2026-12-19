@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -21,7 +21,7 @@ namespace FPEndless
             TestMode.ExternalScenarios["endluck"] = LuckProbe;              // 調査：招き猫・花瓶の運の仕組み
             TestMode.ExternalScenarios["endbonus"] = BonusSteps;            // 招き猫・花瓶の運を調整に掛ける
             TestMode.ExternalScenarios["endperf"] = PerfSteps;              // 調整したランの重さ
-            FloorLootTest.Register();                                      // 調査：床・棚の戦利品にも運が効くか
+            MapSelTest.Register(); FloorLootTest.Register();                                      // 調査：床・棚の戦利品にも運が効くか
             TestMode.ExternalScenarios["endmaps"] = MapSteps;               // 調査：階の種類ごとに、ゲームの何が重いか（GameProf）
         }
 
@@ -33,6 +33,12 @@ namespace FPEndless
         static int _fee, _calls; static float _dollarsAfter;
         static string BossFile => Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "FPRarity", "endless_boss.txt");
 
+        // 箱の中央の床（EnterCollider は扉のすぐ外で、前の階が消えると落ちる）
+        static Vector3 Cabin(LevelElevator el)
+        {
+            foreach (var m in el.GetComponentsInChildren<MeshCollider>(true)) if (m.name == "Elevator" && (el.levelParent == null || !m.transform.IsChildOf(el.levelParent))) { var b = m.bounds; return new Vector3(b.center.x, el.transform.position.y + .05f, b.center.z); }
+            return el.transform.position;
+        }
         // 次の階へ：プレイヤーから遠い方のエレベーター（今いる階の出口）に入って上へのボタン
         static void MoveUp()
         {
@@ -42,7 +48,7 @@ namespace FPEndless
             if (el == null || fps == null) { Check("run: elevator found", false); return; }
             var cc = fps.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
-            fps.transform.position = el.EnterCollider != null ? el.EnterCollider.bounds.center : el.transform.position;
+            fps.transform.position = Cabin(el);
             if (cc != null) cc.enabled = true;
             var go = Core.FindAll<ElevatorButton>().FirstOrDefault(b => b.type == ElevatorButton.ButtonType.Up && b.elevator != null && b.elevator.Pointer == el.Pointer && !b.activated);
             Main.Log($"[test] moving up with '{el.name}' (button {go?.name ?? "none"})");
@@ -412,6 +418,30 @@ namespace FPEndless
                 double m1 = Mean(1f, out var mix1), m2 = Mean(2f, out var mix2), m4 = Mean(4f, out var mix4);
                 Main.Log($"[test] DefaultLootList items C/U/R/E/L %: luck1 {mix1} | luck2 {mix2} | luck4 {mix4}");
                 Check($"run: loot rarity rises with luck (mean {m1:0.00} < {m2:0.00} < {m4:0.00})", m1 < m2 && m2 < m4);
+                // 2026-12-15：運が最大ならほぼエピックかレジェンダリー、階が上がるほどレジェンダリーばかり（戦利品・武器の両方、実際の抽選で）
+                {
+                    int keep = PlayerPrefs.GetInt("currentFloor", 1); var pk = Type.GetType("FPRarity.RarityTable, FPRarity")?.GetMethod("PickTierFor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                    var last = new Dictionary<string, double>(); bool okHigh = true, okUp = true, okMid = true;
+                    foreach (float lk in new[] { 1f, 2f, 3f, 4f, 6f, 7.5f })
+                        foreach (int fl in new[] { 1, 5, 10, 20 })
+                        {
+                            PlayerPrefs.SetInt("currentFloor", fl); Patches.ClearTierCache();
+                            Mean(lk, out var mx); var v = mx.Split('/').Select(x => double.Parse(x)).ToArray();
+                            string wx = "-"; double[] w = null;
+                            if (pk != null) { var c = new int[5]; for (int i = 0; i < 3000; i++) c[Math.Clamp(Convert.ToInt32(pk.Invoke(null, new object[] { fl, lk })), 0, 4)]++; w = c.Select(x => x / 30.0).ToArray(); wx = string.Join("/", w.Select(x => x.ToString("0.0"))); }
+                            Main.Log($"[luckcurve] luck x{lk} floor {fl}: items C/U/R/E/L % {mx} | weapons {wx}");
+                            foreach (var (k, a) in new[] { ("item", v), ("weapon", w) })
+                            {
+                                if (a == null) continue;
+                                if (lk >= 4f) { if (a[3] + a[4] < 88) okHigh = false; if (last.TryGetValue(k + lk, out var l0) && a[4] < l0 - 1.5) okUp = false; last[k + lk] = a[4]; if (fl >= 10 && a[4] < 85) okUp = false; }
+                                if (fl == 1) { double hi = a[3] + a[4]; if (last.TryGetValue(k + "mid", out var h0) && hi < h0 - 1.5) okMid = false; last[k + "mid"] = hi; }
+                            }
+                        }
+                    PlayerPrefs.SetInt("currentFloor", keep); Patches.ClearTierCache();
+                    Check("luck: at full luck almost everything is Epic or Legendary (88% or more on every floor, items and weapons)", okHigh);
+                    Check("luck: at full luck Legendary rises with the floor (85% or more from floor 10)", okUp);
+                    Check("luck: Epic + Legendary never falls as luck goes up (floor 1)", okMid);
+                }
                 // 武器：レアリティmod の抽選（PickTier は Link.Luck() を使う）を、運 1 と今のランの運で引き比べる
                 var pick = Type.GetType("FPRarity.RarityTable, FPRarity")?.GetMethod("PickTierFor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
                 if (pick == null) { Check("run: rarity mod tier roll found", false); }

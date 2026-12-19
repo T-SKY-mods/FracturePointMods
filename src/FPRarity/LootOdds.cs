@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Il2Cpp;
@@ -40,9 +40,10 @@ namespace FPRarity
                 var byType = new Dictionary<string, int>();
                 if (drops != null) foreach (var d in drops) { var k = d.dropType.ToString(); byType[k] = byType.TryGetValue(k, out var c) ? c + 1 : 1; }
                 Main.Log($"[odds] table '{t.name}' nothing={t.chanceOfNothing:F2} rows={drops?.Count} types={string.Join(",", byType.Select(kv => kv.Key + ":" + kv.Value))}");
+                if (drops != null) Main.Log($"[odds]   weapon ids = {string.Join(",", drops.ToArray().Where(d => d != null && d.dropType == LootDrop.DropType.Weapon).Select(d => d.ItemIndex).Distinct().OrderBy(x => x))}");
                 // 戦利品の行のレアリティ
                 var rowRar = new int[5];
-                if (drops != null && t.LootData != null) foreach (var d in drops) if (d.dropType == LootDrop.DropType.Item && d.ItemIndex >= 0 && d.ItemIndex < t.LootData.Loot.Count) rowRar[(int)t.LootData.Loot[d.ItemIndex].GetRarity()]++;
+                if (drops != null && t.LootData != null) foreach (var d in drops) if (d.dropType == LootDrop.DropType.Item && FPModOption.LootIds.Item(t.LootData, d.ItemIndex) != null) rowRar[FPModOption.LootIds.Rarity(t, d)]++;
                 Main.Log($"[odds]   item rows by rarity C/U/R/E/L = {string.Join("/", rowRar)}");
                 foreach (int floor in new[] { 1, 2, 3, 5, 7, 10, 15 })
                 {
@@ -57,7 +58,7 @@ namespace FPRarity
                         foreach (var d in got)
                         {
                             var k = d.dropType.ToString(); type[k] = type.TryGetValue(k, out var c) ? c + 1 : 1;
-                            if (d.dropType == LootDrop.DropType.Item && t.LootData != null && d.ItemIndex >= 0 && d.ItemIndex < t.LootData.Loot.Count) { rar[(int)t.LootData.Loot[d.ItemIndex].GetRarity()]++; items++; }
+                            if (d.dropType == LootDrop.DropType.Item && t.LootData != null && FPModOption.LootIds.Item(t.LootData, d.ItemIndex) != null) { rar[FPModOption.LootIds.Rarity(t, d)]++; items++; }
                         }
                     }
                     string pct(int n, int of) => of == 0 ? "-" : $"{100.0 * n / of:F1}";

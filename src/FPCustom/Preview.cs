@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FPModOption;
 using UnityEngine;
 
@@ -14,6 +14,7 @@ namespace FPCustom
         static RenderTexture _rt;
         // テスト用：最後に描いた絵の中心（武器の根元の座標の z, y）と 1 画素の大きさ
         public static Vector2 LastCenter; public static float LastUnit;
+        public static bool LogForTest;
 
         public static RenderTexture Texture
         {
@@ -47,9 +48,29 @@ namespace FPCustom
                 holder.SetActive(true);
 
                 // 上から見るとき（確認用）は銃を横に倒して、上面をカメラに向ける
-                if (top) go.transform.localRotation = Quaternion.Euler(0f, 0f, -90f);
+                // 銃身が根元の +Y を向いている武器（Mount.YForward）は、ほかの武器と同じく銃口が右に来るように起こす（2026-12-19 ユーザー指摘：銃口が上を向いていた）
+                go.transform.localRotation = Quaternion.Inverse(Mount.Frame(id));
+                if (top) go.transform.localRotation = Quaternion.Euler(0f, 0f, -90f) * go.transform.localRotation;
                 var root = holder.transform;
-                var b = SightLab.VisibleBounds(go);
+                // 描画の範囲は台（holder）の座標で測る（カメラは台の向きで撮る）。銃の根元の座標で測ると、銃身が +Y の武器（SR-20S など）は縦と前後が入れ替わり、
+                //   1 回目が大きく引いた絵になって細い部品（フラッシュハイダー・銃身）が測れず、2 回目が拡大されて切れていた（2026-12-19 ユーザー指摘）
+                var b = new Bounds(); bool firstB = true;
+                foreach (var rb in go.GetComponentsInChildren<Renderer>())
+                {
+                    if (!rb.enabled || !rb.gameObject.activeInHierarchy || !SightLab.IsMesh(rb)) continue;
+                    var lb0 = SightLab.LocalBounds(rb, holder.transform);
+                    if (firstB) { b = lb0; firstB = false; } else b.Encapsulate(lb0);
+                }
+                if (LogForTest)
+                {
+                    Main.Log($"[preview] [{id}] bounds center={b.center.ToString("F3")} size={b.size.ToString("F3")}");
+                    foreach (var rr in go.GetComponentsInChildren<Renderer>())
+                    {
+                        if (!rr.enabled || !rr.gameObject.activeInHierarchy) continue;
+                        var lb = SightLab.LocalBounds(rr, go.transform);
+                        if (lb.size.magnitude > 0.5f || lb.center.magnitude > 0.6f) Main.Log($"[preview] [{id}]   big '{rr.transform.parent?.name}/{rr.name}' ({rr.GetIl2CppType().Name}) center={lb.center.ToString("F3")} size={lb.size.ToString("F3")}");
+                    }
+                }
                 if (top) b = new Bounds(new Vector3(0f, 0f, b.center.z), new Vector3(0.1f, 0.1f, b.size.z));
                 float aspect = (float)W / H;
                 camGo = new GameObject("FPC_PreviewCam");
@@ -70,6 +91,7 @@ namespace FPCustom
                 float halfH = Mathf.Max(b.extents.y, b.extents.z / aspect) * 1.3f;
                 if (Measure(cam, root, c, halfH, aspect) is Rect r)
                 {
+                    if (LogForTest) Main.Log($"[preview] [{id}] measured rect center={r.center.ToString("F3")} size={r.size.ToString("F3")}");
                     c = r.center;
                     halfH = Mathf.Max(r.height / 2f, r.width / 2f / aspect) * 1.08f;
                 }

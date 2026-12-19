@@ -55,6 +55,11 @@ namespace FPModOption
         // これから手持ちに入る武器を、このレアリティにする（FPSurvival の武器箱。通知はゲームの通知だけ）。入れられたら true
         public static Func<Il2Cpp.WeaponItem, Tier, bool> ExpectIncoming;
 
+        // 地面に置いた武器 1 つを、このレアリティにする（FPExtraMaps の武器部屋）。決められたら true
+        public static Func<Il2Cpp.LootableItem, Tier, bool> SetGroundTier;
+        // 地面の武器のレアリティ（テスト用）
+        public static Func<Il2Cpp.LootableItem, Tier?> GroundTier;
+
         // エンドレスのボスのバーを隠す（FPSurvival が出したボス）
         public static Action HideBossBars;
 
@@ -102,6 +107,16 @@ namespace FPModOption
         public static Func<bool> EndlessBossFloor;
         public static bool IsEndlessBossFloor() { try { return EndlessBossFloor?.Invoke() == true; } catch { return false; } }
         public static float CountMult() { try { return EndlessCount?.Invoke() ?? 1f; } catch { return 1f; } }
+
+        // エンドレスに出るマップの選択（FPEndless）。これから作る階の種類：-1 選択なし、0 オフィス、1 ギャラリー、2 駐車場、3 監獄、4 モール、5 ボス部屋
+        public static Func<Il2Cpp.LevelElevator, int> EndlessPick;
+        public static int PickEndless(Il2Cpp.LevelElevator el) { try { return EndlessPick?.Invoke(el) ?? -1; } catch { return -1; } }
+        // このランではモールを出さない（部品も作らなくてよい）
+        public static Func<bool> EndlessMallOff;
+        public static bool IsMallOff() { try { return EndlessMallOff?.Invoke() == true; } catch { return false; } }
+        // ---------- FPExtraMaps が入れる ----------
+        // モールの出る割合（0〜1）。作れないときは負
+        public static Func<float> MallChance;
 
         // ---------- FPRarity が入れる（FPSurvival のボット戦：ボットの武器の性能） ----------
         // その武器・レアリティの平均的な個体の倍率（ダメージ・連射・リロードの速さ）。レアリティがオフなら null

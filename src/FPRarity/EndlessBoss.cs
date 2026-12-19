@@ -103,8 +103,11 @@ namespace FPRarity
                 bool forced = File.Exists(ForceFile);
                 Floor = currentFloor;
                 if (forced && int.TryParse(File.ReadAllText(ForceFile).Trim(), out var f)) Floor = f;
-                IsBossFloor = !ForceNormalForTest && (forced || Rng.NextDouble() < Chance);
-                _spawned = false; _seenAt = -1f; _doorsOpened = false; ExtraBosses.Clear(); ExtraGruntsSpawned = 0; MainBoss = null;
+                // 出口のエレベーターが起きたとき（まだ前の階にいる）に呼ばれる。前もボス部屋なら、その部屋の扉の確認役を次の階の物と取り違えないようにする
+                _oldChecker = IsBossFloor && Refs.Alive(_checker) ? _checker : null;
+                int pick = Link.PickEndless(__instance);   // 端末で出るマップを選んだラン（FPEndless）
+                IsBossFloor = !ForceNormalForTest && (forced || (pick >= 0 ? pick == 5 : Rng.NextDouble() < Chance));
+                _spawned = false; _seenAt = -1f; _pressedForTest = false; _doorsOpened = false; ExtraBosses.Clear(); ExtraGruntsSpawned = 0; MainBoss = null;
                 _checker = null; _bars = null;
                 ShowHealthBars();   // 前の階で隠した体力バーを戻す
                 Main.Log($"[endless] floor {currentFloor}: {(IsBossFloor ? $"BOSS (office boss room, +{ExtraGrunts(Floor)} grunts, +{ExtraBossCount(Floor)} bosses)" : "normal")}{(forced ? $" (forced as floor {Floor})" : "")}");
@@ -134,9 +137,8 @@ namespace FPRarity
             try
             {
                 var checker = Checker();
-                if (checker == null) return;
+                if (checker == null || checker.BossHealth.TryCast<Il2CppEnemyAI.EnemyHealth>() == null) { Diag(checker); return; }
                 var boss = checker.BossHealth.TryCast<Il2CppEnemyAI.EnemyHealth>();
-                if (boss == null) return;
                 // 部屋ができてすぐは雑魚がまだ置かれていないので、少し待つ
                 if (_seenAt < 0f) { _seenAt = Time.realtimeSinceStartup; return; }
                 var room = checker.transform.root;
@@ -213,13 +215,92 @@ namespace FPRarity
         // 体力バーは「描画だけ」止める。バーのオブジェクト自体を無効にすると、ボスが体力バーを見つけられず
         // 弾が当たるたびにエラーになり、ダメージが入らなくなる（体力無限になる）ため。
         // シーン全体を探すのは重い（1回 8〜25ms）。0.5 秒ごとに探すとカクつくので、一度見つけたら使い回す
-        static BossfightDoorsChecker _checker;
+        static BossfightDoorsChecker _checker, _oldChecker;
         static List<HealthBar> _bars;
+
+        // ボス部屋ができないときの調べ（10 秒ごと。build 27479962 でボスが出なくなった件）
+        static float _diagAt;
+        static void Diag(BossfightDoorsChecker c)
+        {
+            if (Time.realtimeSinceStartup < _diagAt) return;
+            _diagAt = Time.realtimeSinceStartup + 10f;
+            try
+            {
+                var all = UnityEngine.Object.FindObjectsByType(Il2CppInterop.Runtime.Il2CppType.Of<BossfightDoorsChecker>(), FindObjectsInactive.Include, FindObjectsSortMode.None);
+                var sb = new System.Text.StringBuilder($"[endless] diag: checker={(c == null ? "none" : c.name)} all={all.Length}");
+                foreach (var o in all) { var d = o.TryCast<BossfightDoorsChecker>(); sb.Append($" | {d.name} active={d.gameObject.activeInHierarchy} boss={(d.BossHealth == null ? "null" : d.BossHealth.GetIl2CppType().Name + " " + d.BossHealth.name + " active=" + d.BossHealth.gameObject.activeInHierarchy)} root={d.transform.root.name}"); }
+                sb.Append($" | buttons={FindAll<ActivateBosses>().Count}");
+                foreach (var ev in FindAll<EventOnInteraction>())
+                {
+                    if (ev.Event == null) continue;
+                    var tg = new List<string>();
+                    for (int i = 0; i < ev.Event.GetPersistentEventCount(); i++)
+                    {
+                        var t = ev.Event.GetPersistentTarget(i);
+                        tg.Add($"{(t == null ? "null" : t.GetIl2CppType().Name + ":" + t.name)}.{ev.Event.GetPersistentMethodName(i)}");
+                    }
+                    if (tg.Count > 0) sb.Append($" | ev '{ev.name}' '{ev.Description}' active={ev.gameObject.activeInHierarchy} -> {string.Join(",", tg)}");
+                }
+                var sp = GameObject.Find("BOSS_ENEMY_SPAWNER");
+                sb.Append($" | spawner={(sp == null ? "none" : sp.name + " active=" + sp.activeInHierarchy)}");
+                sb.Append($" | enemies={UnityEngine.Object.FindObjectsOfType<Il2CppEnemyAI.EnemyHealth>().Length}");
+                foreach (var le in FindAll<LevelElevator>())
+                {
+                    var lp = le.levelParent; var names = new List<string>();
+                    if (lp != null) for (int i = 0; i < lp.childCount && names.Count < 10; i++) names.Add(lp.GetChild(i).name + (lp.GetChild(i).gameObject.activeSelf ? "" : "(off)"));
+                    sb.Append($" | elev '{le.name}' floor={le.CurrentFloor} builder={(le.LevelBuilder == null ? "null" : le.LevelBuilder.name)} parent={(lp == null ? "null" : lp.name + " kids=" + lp.childCount)} [{string.Join(",", names)}]");
+                }
+                var cam = Camera.main; if (cam != null) sb.Append($" | cam={cam.transform.position}");
+                Main.Log(sb.ToString());
+            }
+            catch (Exception e) { Main.Log("[endless] diag failed: " + e.Message); }
+        }
+
+        // テスト用：ボス部屋の前のボタンを押す（build 27479962 から、ボタンでボスが出る。ボタンが呼ぶ ActivateBosses.Activate を呼ぶ）
+        static bool _pressedForTest;
+        public static void PressBossButtonForTest()
+        {
+            if (!IsBossFloor) { _pressedForTest = false; return; }
+            if (MainBoss != null) TestMode.SkipWaitsForTest();
+            if (_pressedForTest) return;
+            // ボタン（EventOnInteraction）の中で、押すと ActivateBosses.Activate を呼ぶものを、プレイヤーが押したのと同じに押す
+            var presses = new List<EventOnInteraction>();
+            foreach (var ev in FindAll<EventOnInteraction>())
+            {
+                if (ev.Event == null || !ev.gameObject.activeInHierarchy) continue;
+                for (int i = 0; i < ev.Event.GetPersistentEventCount(); i++)
+                {
+                    var t = ev.Event.GetPersistentTarget(i);
+                    if (t != null && (t.GetIl2CppType().Name == nameof(ActivateBosses) || (t.TryCast<Component>()?.GetComponent<ActivateBosses>() != null))) { presses.Add(ev); break; }
+                }
+            }
+            if (presses.Count > 0)
+            {
+                _pressedForTest = true;
+                foreach (var ev in presses) { try { ev.Interact(); } catch (Exception e) { Main.Log("[endless] test: boss button failed " + e.Message); } }
+                Main.Log($"[endless] test: pressed the boss button '{presses[0].name}' ({presses.Count})");
+                return;
+            }
+            var bs = FindAll<ActivateBosses>();
+            if (bs.Count == 0) return;
+            _pressedForTest = true;
+            foreach (var b in bs) { try { b.Activate(); } catch (Exception e) { Main.Log("[endless] test: boss button failed " + e.Message); } }
+            Main.Log($"[endless] test: called ActivateBosses directly ({bs.Count})");
+        }
+
+        // 非表示のものも含めて探す
+        static List<T> FindAll<T>() where T : UnityEngine.Object
+        {
+            var l = new List<T>();
+            foreach (var o in UnityEngine.Object.FindObjectsByType(Il2CppInterop.Runtime.Il2CppType.Of<T>(), FindObjectsInactive.Include, FindObjectsSortMode.None))
+            { var t = o.TryCast<T>(); if (t != null) l.Add(t); }
+            return l;
+        }
 
         static BossfightDoorsChecker Checker()
         {
             if (Refs.Alive(_checker)) return _checker;
-            _checker = UnityEngine.Object.FindObjectsOfType<BossfightDoorsChecker>().FirstOrDefault(d => d.BossHealth != null);
+            _checker = UnityEngine.Object.FindObjectsOfType<BossfightDoorsChecker>().FirstOrDefault(d => d.BossHealth != null && (_oldChecker == null || d.Pointer != _oldChecker.Pointer));
             return _checker;
         }
 

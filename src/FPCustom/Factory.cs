@@ -1,3 +1,4 @@
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -39,6 +40,18 @@ namespace FPCustom
                        Keep = new[] { "Slide", "Front Sight", "Front White Dot", "Rear Sight", "Rear White Dot" } },
             new Part { WeaponId = 9,  Att = "p_laser",       Paths = new[] { "Laser Sight SBAL-PL_Final" } },
             new Part { WeaponId = 7,  Att = "p_laser",       Paths = new[] { "Laser Sight SBAL-PL_Final" } },
+            // Update 23 の武器
+            new Part { WeaponId = 36, Att = "m16t_scope", WholeObject = true,    Paths = new[] { "WPN_M16/WPN_Optic_Scope", "WPN_M16/WPN_Optic_Scope_lenses", "WPN_M16/WPN_Optic_Scope_reticle", "WPN_M16/scope pro glass (1) (Pro Glass)" } },   // レンズ・模様・画面のレンズのガラスはスコープの子ではない（残ると浮いて見える）
+            new Part { WeaponId = 36, Att = "vertical_grip", Paths = new[] { "WPN_M16/WPN_M16_Exchangeables_foregrip" } },
+            new Part { WeaponId = 30, Att = "pkp_holo", WholeObject = true,      Paths = new[] { "pkpanim-edited/zenitco_pkp_rig/root/top.cover/holo" } },
+            new Part { WeaponId = 35, Att = "sr20_scope", WholeObject = true,    Paths = new[] { "Model Alignment/SR20 Mechanism/Source/WeaponRig.001/Root/scopes_sr20/Burris_XTR_14" } },   // 下のレール（Cube）は残す
+            new Part { WeaponId = 34, Att = "pd90_dot", WholeObject = true,      Paths = new[] { "Model Alignment/weapon/root/Sight Body" } },
+            new Part { WeaponId = 34, Att = "suppressor", Paths = new[] { "Model Alignment/weapon/root/1q.001", "Model Alignment/weapon/root/2q.001", "Model Alignment/weapon/root/3q.001",
+                       "Model Alignment/weapon/root/4q.001", "Model Alignment/weapon/root/5q.001", "Model Alignment/weapon/root/6q.001", "Model Alignment/weapon/root/7q.001",
+                       "Model Alignment/weapon/root/8q.001", "Model Alignment/weapon/root/9q.001", "Model Alignment/weapon/root/10q.001",
+                       "Model Alignment/weapon/root/Plane_00200.002", "Model Alignment/weapon/root/Plane_00200.003" } },   // PD-90 のサプレッサー（Suppressor の材質の部品）
+            new Part { WeaponId = 37, Att = "p_suppressor",  Paths = new[] { "silencer 9" } },
+            new Part { WeaponId = 37, Att = "p_light",       Paths = new[] { "five_seven_GroupedParts/flashlight_body", "Lazer", "point" } },   // ライトのレーザー（Lazer・point は銃の直下）も一緒に
             new Part { WeaponId = 23, Att = "p_suppressor",  Paths = new[] { "W_Mk23Mod0_Skeleton/Mk23Mod0Rig/Root/Barrel/silencer 9" } },
         };
 
@@ -76,17 +89,29 @@ namespace FPCustom
         }
 
         // 付けるときはプレハブと同じ状態に戻す（元から消えている描画物は消えたまま）
+        static readonly Dictionary<IntPtr, bool> _hidden = new();
+
         public static void Show(Transform root, Transform prefabRoot, Part p, bool show)
         {
             if (p.WholeObject)
             {
+                // 戻すときは「消す前の状態」に戻す（プレハブの状態ではない）。M16 Tactical の ACOG のレンズ・模様はプレハブでは消えていて
+                //   ゲームが動かしながら出すので、プレハブの状態に戻すとレンズと模様が無くなった（2026-12-19 ユーザー指摘）。消していない物には触らない
                 foreach (var path in p.Paths)
                 {
                     var t = root.Find(path);
-                    var pt = prefabRoot?.Find(path);
                     if (t == null) continue;
-                    bool on = show && (pt == null || pt.gameObject.activeSelf);
-                    if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on);
+                    var key = t.gameObject.Pointer;
+                    if (!show)
+                    {
+                        if (!_hidden.ContainsKey(key)) _hidden[key] = t.gameObject.activeSelf;
+                        if (t.gameObject.activeSelf) t.gameObject.SetActive(false);
+                    }
+                    else if (_hidden.TryGetValue(key, out var was))
+                    {
+                        _hidden.Remove(key);
+                        if (t.gameObject.activeSelf != was) t.gameObject.SetActive(was);
+                    }
                 }
                 return;
             }

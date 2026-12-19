@@ -30,7 +30,8 @@ namespace FPCustom
                 if (Tracker.Held.Any(h => h.Roll.WeaponId == id)) { Tracker.ApplyAll(); return; }
                 var small = Tracker.ItemById(id).Type == Il2Cpp.WeaponItem.SlotType.Small;
                 var same = Tracker.Held.Where(h => h.Roll.WeaponId != id && (Tracker.ItemById(h.Roll.WeaponId).Type == Il2Cpp.WeaponItem.SlotType.Small) == small).ToList();
-                if (Tracker.Held.Count >= 3 || (small && same.Count > 0)) Refs.Bag.MoveWeaponToStash(Tracker.ItemById((same.Count > 0 ? same[0] : Tracker.Held[0]).Roll.WeaponId));
+                // 手持ちは メイン 2 丁＋サブ 1 丁まで：同じ種類の枠が埋まっていたら 1 丁を保管庫へ
+                if (Tracker.Held.Count >= 3 || (small && same.Count > 0) || (!small && same.Count >= 2)) Refs.Bag.MoveWeaponToStash(Tracker.ItemById((same.Count > 0 ? same[0] : Tracker.Held[0]).Roll.WeaponId));
                 Main.Log($"[test] AddWeapon {Tracker.NameOf(id)} -> {Tracker.Inv.AddWeapon(Tracker.ItemById(id))}");
             }));
             s.Add(("wait", () => { }));
@@ -98,7 +99,9 @@ namespace FPCustom
             {
                 if (!Holding(Akms, out var dw)) return;
                 var p = Prefab(Akms);
-                Check($"suppressor: no muzzle flash ({dw.fireParticlesEffect?.name})", dw.fireParticlesEffect != null && dw.fireParticlesEffect.name == Mount.Prefix + "noflash" && !dw.fireParticlesEffect.activeSelf);
+                Check("suppressor: no muzzle flash", Effects.FlashPatched && !Effects.FlashShownForTest(dw));
+                // 火の物は消さない（消すと持ち替えのときゲームが見つけられず、装備が途中で止まる）
+                Check("suppressor: shared muzzle flash object still active", GameObject.Find("MuzzleFlash10") != null);
                 float alert = p.customAlertDistance != 0f ? p.customAlertDistance : Effects.DefaultAlert;
                 Check($"suppressor: alert range halved ({dw.customAlertDistance:0.##}, was {alert:0.##})", Near(dw.customAlertDistance, alert * 0.5f));
                 // エルゴは構える速さ（FPModOption.AdsSpeed）
@@ -174,7 +177,7 @@ namespace FPCustom
                 Check($"angled grip -5 + fast mag +8: ergo +3 (aim speed x{AdsSpeed.Mult(AdsSpeed.ErgoOf(dw)):0.00})", Near(AdsSpeed.ErgoOf(dw), ErgBase(dw) + 3f));
                 Check("angled grip: pistol movement on a rifle (no slide stiffness, aim/fire while sprinting)", Link.IsMobile() && !Link.IsPistolActive());
                 Check($"fast mag: reload x{ReloadSpeed.ExtraMult?.Invoke(dw)}", Near(ReloadSpeed.ExtraMult?.Invoke(dw) ?? 0f, 1.2f));
-                Check("no flash/alert change without a suppressor", dw.fireParticlesEffect != null && !dw.fireParticlesEffect.name.StartsWith(Mount.Prefix) && Near(dw.customAlertDistance, p.customAlertDistance));
+                Check("no flash/alert change without a suppressor", Effects.FlashShownForTest(dw) && Near(dw.customAlertDistance, p.customAlertDistance));
             })));
 
             // G-18C：M93R ストック（連射速度 -50%・コントロール +50）＋コンペンセイター（-10、最初の 5 発は +20）→ 外す
@@ -208,6 +211,35 @@ namespace FPCustom
                 Tracker.ApplyAll();
                 dw = Active();
                 Check("stock removed: fire rate and pistol movement back", Near(dw.fireRate, p.fireRate * Link.FireMult(dw)) && Link.IsMobile());
+            }));
+
+            // スコープの画面のレンズ（build 27479962 から）：Swiss 751 の最初のスコープなら出る。スコープを外す（アイアンサイト）と出ない
+            const int Swiss = 17;
+            s.Add(("swiss: factory scope", () => Store.SetForTest(Swiss, Cat.Sight, null)));
+            Hold(s, Swiss);
+            bool? LensOn() { var l = Active()?._screenLens; return l == null ? null : l._active; }
+            s.Add(("swiss: aim (scope)", () => Refs.Fps.OnAim(true)));
+            s.Add(("wait", () => { })); s.Add(("wait", () => { }));
+            s.Add(("swiss: lens with the scope", () =>
+            {
+                var on = LensOn();
+                Main.Log($"[test] swiss lens with the factory scope: {(on == null ? "no lens on this weapon" : on.ToString())}");
+                Check("swiss: game lens shows with the factory scope (or the weapon has no lens)", on != false);
+                Refs.Fps.OnAim(Refs.Fps.toggleAim);
+                Store.SetForTest(Swiss, Cat.Sight, "");
+                Tracker.ApplyAll();
+            }));
+            s.Add(("wait", () => { }));
+            s.Add(("swiss: aim (irons)", () => Refs.Fps.OnAim(true)));
+            s.Add(("wait", () => { })); s.Add(("wait", () => { }));
+            s.Add(("swiss: no lens without the scope", () =>
+            {
+                var dw = Active();
+                Check($"swiss: no lens without the scope (lens {LensOn()?.ToString() ?? "none"}, hidden {Lens.HiddenForTest}x), no zoom toggle, look scale 1",
+                      LensOn() != true && !dw.ToggleMagnification() && Mathf.Approximately(dw.LensLookScale, 1f) && !dw.ShowMagnificationHint);
+                Refs.Fps.OnAim(Refs.Fps.toggleAim);
+                Store.SetForTest(Swiss, Cat.Sight, null);
+                Tracker.ApplyAll();
             }));
             return s;
         }

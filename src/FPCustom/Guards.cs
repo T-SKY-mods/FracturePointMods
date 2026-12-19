@@ -48,7 +48,7 @@ namespace FPCustom
         };
 
         // ボルト留めのレール（Hexagon のレール。上下逆さにしてハンドガードの下面に当てる）
-        public static readonly HashSet<int> BoltOn = new() { 3, 20, 17, 19 };   // QBZ・Type 89・Swiss 751・Hunter-12
+        public static readonly HashSet<int> BoltOn = new() { 3, 20, 17, 19 };   // QBZ・Type 89・Swiss 751・Hunter-12（PP-41 はグリップをやめたので足さない 2026-12-19）
 
         // レール付きの台を付ける武器：四角い台（銃の材質）の上下左右に Hexagon のレール（実物のクアッドレールのブロック）
         //   VAL：サプレッサーの根元（樹脂のハンドガードのすぐ前 z 0.165〜0.245）。台はサプレッサーの管（中心の高さ 0.006・半径 0.020）を包む

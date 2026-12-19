@@ -49,6 +49,9 @@ namespace FPModOption
             new() { Id = "FPEndless", NameJa = "エンドレス調節mod", NameEn = "Endless tuning mod",
                     DescJa = "エンドレス端末に調節を追加する。敵の強さ・数・体力を上げるほど、武器と戦利品のレアリティが上がり、参加費も高くなる。",
                     DescEn = "Adds tuning to the endless terminal. The stronger, more numerous and tougher the enemies, the higher the rarity of weapons and loot, and the higher the entry fee." },
+            new() { Id = "FPExtraMaps", NameJa = "マップ追加mod", NameEn = "Extra maps mod",
+                    DescJa = "エンドレスモードに新しいマップを追加する（改装中の閉店したショッピングモール）。エンドレスの階がときどきこのマップになる。",
+                    DescEn = "Adds a new map to endless mode (a closed shopping mall under renovation). Endless floors are sometimes this map." },
             new() { Id = "FPHitMarker", OffAtFirst = true, NameJa = "ヒットマーカーmod", NameEn = "Hit marker mod",
                     DescJa = "敵に弾が当たると、画面の中央に印を出す。頭は二重、倒すと赤、ダメージが減る腕や手は青。",
                     DescEn = "Shows a marker in the middle of the screen when your bullets hit an enemy. Double for headshots, red for kills, blue for arms and hands that take less damage." },
@@ -57,6 +60,7 @@ namespace FPModOption
                     DescEn = "Cuts wasted work to make the game run smoother without changing how it plays." },
         };
 
+        static readonly (string from, string to)[] Renamed = { ("FPMall", "FPExtraMaps") };
         static string FilePath => Path.Combine(Core.Dir, "settings.json");
         static Dictionary<string, bool> _saved = new();     // 保存してある値（次の起動で使う）
         static readonly Dictionary<string, bool> _atStart = new();   // この起動で使っている値
@@ -70,6 +74,8 @@ namespace FPModOption
                     _saved = JsonSerializer.Deserialize<Dictionary<string, bool>>(File.ReadAllText(FilePath)) ?? new();
             }
             catch (Exception e) { Core.Log("[settings] read failed (all mods on): " + e.Message); _saved = new(); }
+            // 名前を変えた Mod：前の名前で保存したスイッチを引き継ぐ（FPMall → FPExtraMaps、2026-12-14）
+            foreach (var (from, to) in Renamed) if (_saved.TryGetValue(from, out var was)) { if (!_saved.ContainsKey(to)) _saved[to] = was; _saved.Remove(from); }
             foreach (var m in Known) _atStart[m.Id] = Wanted(m.Id);
             foreach (var id in TestMode.ModsOff) { _testOff.Add(id); _atStart[id] = false; }
             Core.Log("[settings] " + string.Join(", ", Known.Select(m => $"{m.Id}={(Enabled(m.Id) ? "on" : "off")}{(Installed(m.Id) ? "" : "(not installed)")}"))

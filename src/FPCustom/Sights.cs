@@ -32,7 +32,7 @@ namespace FPCustom
 
         // 最初からサイトが付いていて、外すとアイアンサイトが無い武器
         // R-15 はアイアンサイトがたたんだまま（起こした形が無い）で、たたんだ照門が目の前をふさぐ
-        static readonly HashSet<int> NoIron = new() { 16, 18, 15 };   // ACE-31、Hunter-32、Tactic R-15
+        static readonly HashSet<int> NoIron = new() { 16, 18, 15, 30, 36, 34, 35 };   // ACE-31、Hunter-32、Tactic R-15、PK-Prime（カバーの高いレールで照準の線が通らない）、M16 Tactical（照門がたたんだまま）、PD-90（アイアンサイトが無い）
 
         public static bool HasIron(int id) => !NoIron.Contains(id);
 
@@ -64,14 +64,36 @@ namespace FPCustom
                 catch (System.Exception e) { Main.Log("[sights] visual-only sight failed: " + e.Message); }
                 return;
             }
-            if (ap == null || pap == null) return;
+            if (ap == null || pap == null)
+            {
+                // 照準点（スコープの枠）の無い武器（SR-20S）：サイトの形だけ載せる（目の線はゲームの決まった位置。Optics.MinReticle で模様の高さを合わせる）
+                if (dw != null && pdw != null && Catalog.Realistic.ContainsKey(id))
+                {
+                    Optics.Restore(inst, prefab, id);
+                    var e3 = Store.Equipped(id, Cat.Sight);
+                    if (e3 != null && !Catalog.IsFactory(e3, id)) Optics.Apply(inst, prefab, id, e3);
+                }
+                return;
+            }
             // まずゲームのまま（照準点の親に対する位置・向き）に戻す
             ap.localPosition = pap.localPosition; ap.localRotation = pap.localRotation;
             Optics.Restore(inst, prefab, id);
             var eq = Store.Equipped(id, Cat.Sight);
             if (eq != null && !Catalog.IsFactory(eq, id)) Optics.Apply(inst, prefab, id, eq);   // 別のサイトを載せる
             else if (eq == null && HasFactorySight(id)) ToIron(inst, prefab, id, ap, pap);
+            if (eq == null || Catalog.IsFactory(eq, id)) Optics.LevelVanilla(inst, id, ap);   // MP-9C・PP-41：構えたとき模型が水平に
             Optics.RedDot(inst);
+            PullEye(inst, prefab, id);
+            // 構えたときの倍率（照準の aimFovZoom）：画面のレンズの付いたスコープ（ACOG・Burris）を載せたら、M16 Tactical のままの 1（拡大はレンズの中だけ）。ほかはゲームのまま
+            try
+            {
+                var zsa = dw.scopeGroups[0].attachments[0]; var zpsa = pdw.scopeGroups[0].attachments[0];
+                var lo = eq != null && !Catalog.IsFactory(eq, id) ? Optics.Get(eq) : null;
+                zsa.aimFovZoom = lo?.LensGlass != null ? 1f : zpsa.aimFovZoom;
+            }
+            catch { }
+            // 画面のレンズ（build 27479962 から）：手に持ったまま付け替えたときも、すぐ出す／隠す（ゲームの照準の更新を呼ぶ。Lens が外した武器では隠す）
+            try { if (dw._screenLens != null) dw.UpdateAimPoint(); } catch { }
             // ストック付きのハンドガン：肩に当てて構える（ライフルと同じく、目からグリップの背中まで ShoulderReach。照準の線はそのまま前後だけ）
             var st = Store.Equipped(id, Cat.Stock);
             if (st != null && AssetParts.Supported(id, st) && AssetParts.StockAt.TryGetValue(id, out var sa))
@@ -83,6 +105,30 @@ namespace FPCustom
         }
 
         public const float ShoulderReach = 0.16f;
+
+        // ---------- 構えたときにカメラが前へ出る武器（PD-90） ----------
+        //   エイムの層（cameraBlend = 1）はカメラを照準点へ動かす。PD-90 のゲームの照準点はサイトそのものの位置（腰だめの目より 12cm 前）で、
+        //   構えるとカメラが 12cm 前へ出て、画面が 8% 大きく見える（他の武器は 1.00 倍。2026-12-19 ユーザー指摘・画面の比較で確認）。
+        //   照準点を照準の線に沿って後ろへ下げる（線は同じなので、照準の合い方は変わらない）。値は照準の組ごと（[0] サイト、[1] ポイントエイム）
+        public static readonly Dictionary<int, float[]> EyeBack = new() { [34] = new[] { 0.118f, 0.066f } };
+        public static void PullEye(GameObject inst, GameObject prefab, int id)
+        {
+            if (!EyeBack.TryGetValue(id, out var back)) return;
+            var dw = inst.GetComponent<DemoWeapon>(); var pdw = prefab.GetComponent<DemoWeapon>();
+            if (dw?.scopeGroups == null || pdw?.scopeGroups == null) return;
+            var fwd = inst.transform.TransformDirection(Mount.Frame(id) * Vector3.forward);
+            for (int g = 0; g < back.Length && g < dw.scopeGroups.Count && g < pdw.scopeGroups.Count; g++)
+            {
+                try
+                {
+                    var ap = dw.scopeGroups[g].attachments[0].aimPoint; var pap = pdw.scopeGroups[g].attachments[0].aimPoint;
+                    if (ap == null || pap == null) continue;
+                    if (g > 0) { ap.localPosition = pap.localPosition; ap.localRotation = pap.localRotation; }   // [0] は Apply が戻して置き直した後
+                    ap.position -= fwd * back[g];
+                }
+                catch { }
+            }
+        }
 
         static void ToIron(GameObject inst, GameObject prefab, int id, Transform ap, Transform pap)
         {

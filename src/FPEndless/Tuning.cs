@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -25,8 +25,10 @@ namespace FPEndless
         public static float StepOf(int which) => which == 0 ? 0.5f : 0.25f;
         public const int VanillaFee = 500, MaxFee = 50000;
 
-        class Saved { public bool Mode { get; set; } public float Power { get; set; } = 1f; public float Count { get; set; } = 1f; public float Hp { get; set; } = 1f; }
+        class Saved { public bool Mode { get; set; } public float Power { get; set; } = 1f; public float Count { get; set; } = 1f; public float Hp { get; set; } = 1f; public System.Collections.Generic.List<string> MapsOff { get; set; } = new(); }
         static Saved _s = new();
+        public static List<string> MapsOff => _s.MapsOff ??= new();   // エンドレスランに出さないマップ（Maps）
+        public static void SetMapsOff(List<string> off) { _s.MapsOff = off; Save(); }
         static string FilePath => Path.Combine(Main.Dir, "tuning.json");
 
         public static bool Mode { get => _s.Mode; set { _s.Mode = value; Save(); } }   // 端末で「調整」を選んでいる
@@ -92,11 +94,13 @@ namespace FPEndless
             RunCat = Active && CatNow(); RunVase = Active && VaseNow();
             _power = Active ? _s.Power : 1f; _count = Active ? _s.Count : 1f; _hp = Active ? _s.Hp : 1f; _luck = Active ? LuckSet * BonusOf(RunCat, RunVase) : 1f;
             Main.Log(Active ? $"[run] tuned endless run: power x{_power} count x{_count} hp x{_hp} luck x{_luck:0.##} (tuning x{LuckSet:0.##} cat {RunCat} vase {RunVase})" : "[run] normal endless run");
+            Maps.BeginRun();
             if (Active) ApplyDamage();
         }
 
         public static void EndRun(string why)
         {
+            Maps.EndRun();
             if (!Active && _damaged.Count == 0) return;
             RestoreDamage();
             Active = false; RunCat = RunVase = false; _power = _count = _hp = _luck = 1f;
@@ -182,9 +186,5 @@ namespace FPEndless
         }
         public static void SetRunForTest(float p, float c, float h) { Active = true; _power = p; _count = c; _hp = h; _luck = LuckOf(p, c, h); }
         public static void SetLuckForTest(float luck) => _luck = luck;
-
-        // 運のレアリティの重み：レアリティ t（0 Common 〜 4 Legendary）の重みに 運^(0.5t) を掛ける
-        public const float TiltPower = 0.75f;   // 2026-11-29 ユーザー指定で強めた（運 4 でコモンは約 6%、エピック以上が約 6 割。11-23 は 0.5）
-        public static float Tilt(int tier, float luck) => Mathf.Pow(luck, tier * TiltPower);
     }
 }

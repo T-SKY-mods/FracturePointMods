@@ -36,6 +36,9 @@ namespace FPRarity
             for (int i = 0; i < 12; i++) steps.Add(("wait load", () => { }));
             steps.Add(("enter elevator + move", () => EndlessProbe.EnterAndMove()));
             for (int i = 0; i < 16; i++) steps.Add(("wait / pick card", EndlessProbe.PickCard));
+            // ボス部屋の準備（雑魚・ボスを増やす）ができるまで待つ（build 27479962 から階を作るのがエレベーターに乗った後になり、時間が読めない）
+            for (int i = 0; i < 60; i++) steps.Add(("wait boss room (press the button)", EndlessBoss.PressBossButtonForTest));
+            steps.Add(("wait", () => { })); steps.Add(("wait", () => { }));
             steps.Add(("fight", () => MelonCoroutines.Start(Fight())));
             for (int i = 0; i < 400; i++) steps.Add(("wait", () => { if (_done) TestMode.SkipWaitsForTest(); }));
             steps.Add(("check", Report));
@@ -49,7 +52,7 @@ namespace FPRarity
         static void InstallShotCounter()
         {
             var h = new HarmonyLib.Harmony("fprarity.bossfire");
-            bool ok = SafePatcher.Patch(h, typeof(FPSFireManager), "Fire", null, null, nameof(AfterFire), typeof(BossFireTest));
+            bool ok = SafePatcher.Patch(h, typeof(FPSFireManager), "Fire", new[] { typeof(UnityEngine.Transform) }, null, nameof(AfterFire), typeof(BossFireTest));
             Main.Log($"[bossfire] shot counter installed={ok}");
         }
 

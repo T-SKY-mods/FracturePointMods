@@ -4,7 +4,7 @@ Unofficial fan mods for **Fracture Point** (Steam). / **Fracture Point**（Steam
 
 **[English](#english) | [日本語](#日本語)**
 
-For game Update 22 (Steam build 26841316). The mods turn themselves off in co-op. / ゲームのアップデート22（Steam ビルド 26841316）対応。co-op では MOD は自動で止まります。
+For game Update 23 (Steam build 27491034). The mods turn themselves off in co-op. / ゲームのアップデート23（Steam ビルド 27491034）対応。co-op では MOD は自動で止まります。
 
 > Not affiliated with the game's developer. Do not send bug reports from a modded game to the developer
 > (only report bugs you can reproduce without mods).
@@ -16,7 +16,7 @@ For game Update 22 (Steam build 26841316). The mods turn themselves off in co-op
 
 ## English
 
-Six mods in one package. Install once, then turn each mod on or off in **Settings > MOD** on the title screen.
+Seven mods in one package. Install once, then turn each mod on or off in **Settings > MOD** on the title screen.
 
 ### Rarity mod (FPRarity)
 - Every weapon you find gets a rarity (Common to Legendary) and its own stats: damage, fire rate, control, ergonomics. Deeper floors drop higher rarities more often
@@ -40,7 +40,7 @@ Six mods in one package. Install once, then turn each mod on or off in **Setting
 
 ### Weapon customization mod (FPCustom)
 - Add and remove attachments on the "CUSTOMIZE" page of the stash
-  - **Rifles / SMGs / shotguns**: 24 attachments (muzzle 5, grip 5, sight 5, laser 3, stock 4, magazine 2). Stocks fit weapons that come with a stock
+  - **Rifles / SMGs / shotguns**: 25 attachments (muzzle 5, grip 5, sight 6, laser 3, stock 4, magazine 2). Stocks fit weapons that come with a stock. The Update 23 weapons take only the parts that would fit the real gun
   - **Handguns**: 15 attachments (muzzle 5, stock 4, sight 1, laser 3, magazine 2)
 - Unlock attachments with "Broken Weapon Parts" (per weapon type)
 - Each attachment has its own effect: recoil, ergonomics, reload, fire rate, damage and more
@@ -52,6 +52,13 @@ Six mods in one package. Install once, then turn each mod on or off in **Setting
 - Pick "TUNED" on the endless-mode terminal and set enemy damage (x1-4), enemy count (x1-2) and enemy health (x1-2)
 - Harder settings raise your luck (up to x4): weapons and loot items get higher rarities. Ammo, healing items, armor, magazines and money drop as usual
 - The entry fee rises with the difficulty (up to $50,000)
+- In tuned runs you can choose which maps appear. Boss rooms always stay in the draw
+
+### Extra maps mod (FPExtraMaps)
+- Adds a ruined two-floor shopping mall to endless mode (about 1 floor in 4): an atrium with escalators, shops, long halls, construction areas and back rooms, in a new layout every time
+- **Armory**: a shuttered room on the mall's second floor holds Legendary weapons (3 primary, 3 secondary). Open it with an **Armory Keycard**, rarely found when searching defeated enemies. A keycard is used up on opening and lost if you die
+- Keycards are not written into the game's save, so removing the mod is safe
+- The first endless run after starting the game takes about a minute longer to load (the map is built). It is not frozen
 
 ### Optimization mod (FPOptimize)
 - Cuts wasted CPU work without changing visuals or controls: fewer stutters and less FPS drop with many enemies
@@ -78,7 +85,7 @@ Details: `README.txt` in the zip.
 
 ## 日本語
 
-6 つの MOD をまとめたセットです。一度入れたら、タイトル画面の **設定 > MOD** で MOD ごとにオン・オフできます。
+7 つの MOD をまとめたセットです。一度入れたら、タイトル画面の **設定 > MOD** で MOD ごとにオン・オフできます。
 
 ### レアリティmod（FPRarity）
 - 拾った武器 1 本ごとに、レアリティ（コモン〜レジェンダリー）と性能（ダメージ・連射速度・コントロール・エルゴ）が付きます。深い階ほど高レアが出やすくなります
@@ -102,7 +109,7 @@ Details: `README.txt` in the zip.
 
 ### 武器カスタマイズmod（FPCustom）
 - 保管庫の「カスタマイズ」ページで、武器にアタッチメントを付け外しできます
-  - **ライフル・SMG・ショットガン**: 24 種類（マズル 5・グリップ 5・サイト 5・レーザー 3・ストック 4・マガジン 2）。ストックは、元からストックのある武器に付けられます
+  - **ライフル・SMG・ショットガン**: 25 種類（マズル 5・グリップ 5・サイト 6・レーザー 3・ストック 4・マガジン 2）。ストックは、元からストックのある武器に付けられます。アップデート23 の新武器には、実物で付けられる物だけを付けられます
   - **ハンドガン**: 15 種類（マズル 5・ストック 4・サイト 1・レーザー 3・マガジン 2）
 - 解放には「壊れた武器部品」が必要です（武器の種類ごと）
 - アタッチメントごとに効果があります（反動・エルゴ・リロード・連射速度・ダメージなど）
@@ -114,6 +121,13 @@ Details: `README.txt` in the zip.
 - エンドレスモードの端末で「調節」を選ぶと、敵の強さ（1〜4 倍）・敵の数（1〜2 倍）・敵の体力（1〜2 倍）を変えられます
 - 難しくするほど運が上がり（最大 4 倍）、武器と戦利品のレアリティが高くなります。弾薬・回復・防具・マガジン・お金はいつも通り出ます
 - 参加費は難しさに応じて上がります（最大 $50,000）
+- 調節したランでは、出るマップを選べます。ボス部屋はいつも抽選に入ります
+
+### マップ追加mod（FPExtraMaps）
+- エンドレスモードに、荒れ果てた 2 階建てのショッピングモールが出るようになります（4 階に 1 回くらい）。エスカレーターのある吹き抜け・店・大通路・工事区画・バックヤードが、毎回ちがう形に組み合わさります
+- **武器部屋**: モールの 2 階に、シャッターの閉まった部屋があり、Legendary の武器（メイン 3 丁・サブ 3 丁）が置かれています。シャッターは **武器庫カードキー** で開きます。カードキーは倒した敵を漁るとまれに見つかり、1 回使うとなくなります。倒れると失われます
+- カードキーは本編のセーブには書き込まれません（MOD を外してもセーブは壊れません）
+- ゲームを起動して最初のエンドレスランだけ、マップを作るため読み込みが約 1 分長くなります。固まってはいません
 
 ### 最適化mod（FPOptimize）
 - 見た目と操作を変えずに CPU の無駄な処理を減らし、カクつきと敵が多い場面の FPS 低下を軽くします

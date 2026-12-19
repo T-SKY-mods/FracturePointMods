@@ -759,7 +759,7 @@ namespace FPRarity
         static void InstallShotCounter()
         {
             var h = new HarmonyLib.Harmony("fprarity.slideprobe");
-            bool ok = SafePatcher.Patch(h, typeof(FPSFireManager), "Fire", null, null, nameof(AfterFire), typeof(SlideProbe));
+            bool ok = SafePatcher.Patch(h, typeof(FPSFireManager), "Fire", new[] { typeof(UnityEngine.Transform) }, null, nameof(AfterFire), typeof(SlideProbe));
             Main.Log($"[slide] shot counter installed={ok}");
         }
 

@@ -17,8 +17,10 @@ namespace FPCustom
         {
             public string Renderer;   // 武器の根元からの道
             public string Src;        // ゲームのままの形の読める版（.fpm の名前。動くメッシュは骨ごとの形の名前）
+            public bool SrcAlways;    // 削り済みの形（Src）をそのまま使う（ゲームの形が読めても。M16 Tactical：ストックは別の島で、箱では切れない）
             public Vector3 Min, Max;  // 除く箱（武器の根元の座標）
             public bool Skinned;
+            public bool Canon;        // 箱・切り口を Canon（Mount.Frame）の座標で（MP-9C：根元の前が -Y の武器）
             // 残す付け根（元のストックの色のまま機関部に付いている所）：3 頂点とも Min〜RecolorMax の中の三角形は、
             //   UV を同じテクスチャの無地の金属の所（Skin.Window）に移して、機関部の金属の色にする。null なら無し
             public Vector3? RecolorMax;
@@ -46,12 +48,12 @@ namespace FPCustom
             if (!RifleStocks.Fits.TryGetValue(id, out var f) || f.Cut is not { } c) return;
             try
             {
-                if (c.Skinned) { ApplySkinned(root, c); return; }
+                if (c.Skinned) { ApplySkinned(root, c, id); return; }
                 var mf = root.Find(c.Renderer)?.GetComponent<MeshFilter>();
                 if (mf?.sharedMesh == null) { Main.Log($"[stockcut] [{id}] renderer not found: {c.Renderer}"); return; }
                 var cur = mf.sharedMesh;
                 if (_orig.ContainsKey(cur.Pointer)) return;   // もう削ってある
-                var src = cur.isReadable ? cur : ModelLoader.LoadMesh(Path.Combine(Guards.ModelDir, c.Src + ".fpm"));
+                var src = cur.isReadable && !c.SrcAlways ? cur : ModelLoader.LoadMesh(Path.Combine(Guards.ModelDir, c.Src + ".fpm"));
                 var tex = mf.GetComponent<Renderer>()?.sharedMaterial?.GetTexture("_BaseMap");
                 var win = c.RecolorMax != null && tex != null ? Skin.Window(tex) : Vector4.zero;
                 var cut = Cut(src, root.worldToLocalMatrix * mf.transform.localToWorldMatrix, c, cur.name, win);
@@ -61,7 +63,8 @@ namespace FPCustom
             catch (Exception e) { Core.LogOnce("stockcut" + id, $"[stockcut] [{id}] failed: {e.Message}"); }
         }
 
-        static void ApplySkinned(Transform root, Spec c)
+        static Matrix4x4 ToBox(Spec c, int id) => c.Canon ? Matrix4x4.Rotate(Quaternion.Inverse(Mount.Frame(id))) : Matrix4x4.identity;
+        static void ApplySkinned(Transform root, Spec c, int id)
         {
             var sk = root.Find(c.Renderer)?.GetComponent<SkinnedMeshRenderer>();
             if (sk == null) return;
@@ -76,7 +79,7 @@ namespace FPCustom
                     var mf = t.GetComponent<MeshFilter>();
                     if (mf?.sharedMesh == null || _orig.ContainsKey(mf.sharedMesh.Pointer)) continue;
                     var cur = mf.sharedMesh;
-                    var cut = Cut(cur, root.worldToLocalMatrix * t.localToWorldMatrix, c, cur.name + "_" + i, Vector4.zero);
+                    var cut = Cut(cur, ToBox(c, id) * root.worldToLocalMatrix * t.localToWorldMatrix, c, cur.name + "_" + i, Vector4.zero);
                     _orig[cut.Pointer] = cur;
                     mf.sharedMesh = cut;
                 }
@@ -116,7 +119,7 @@ namespace FPCustom
                         {
                             var t = b.GetChild(i);
                             if (!t.name.StartsWith(Mount.Prefix + MuzzleCut.PartName)) continue;
-                            Take(t.GetComponent<MeshFilter>()?.sharedMesh, root.worldToLocalMatrix * t.localToWorldMatrix);
+                            Take(t.GetComponent<MeshFilter>()?.sharedMesh, ToBox(c, id) * root.worldToLocalMatrix * t.localToWorldMatrix);
                         }
                     }
                 }
@@ -156,6 +159,7 @@ namespace FPCustom
                 m.vertices = verts.ToArray(); m.normals = nrm.ToArray(); m.uv = uv.ToArray(); m.triangles = tri.ToArray(); m.RecalculateBounds(); m.RecalculateTangents();
                 var go = new GameObject(Mount.Prefix + CapName) { layer = root.gameObject.layer };
                 go.transform.SetParent(root, false);
+                if (c.Canon) go.transform.localRotation = Mount.Frame(id);
                 go.AddComponent<MeshFilter>().sharedMesh = m;
                 var r = go.AddComponent<MeshRenderer>();
                 if (mat != null) r.sharedMaterial = mat;

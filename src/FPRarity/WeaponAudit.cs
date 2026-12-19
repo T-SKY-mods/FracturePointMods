@@ -34,6 +34,7 @@ namespace FPRarity
                     try { found.Add($"{p.Name}={p.GetValue(o)}"); } catch { }
                 }
             }
+            if (bw is not Il2CppBallistics.Weapon { firePellets: true }) return "";   // 弾が 1 発の武器にも設定の値だけはある（build 27479962 から）
             return found.Count == 0 ? "" : " PELLETS? " + string.Join(",", found);
         }
 
@@ -98,7 +99,7 @@ namespace FPRarity
                     }
                     float shot = muzzle * r.DamageMult;
                     // 新しい武器だけ確かめる（今の武器は調整済み。Swiss 751 はフルオート 220 ダメージが強すぎるので、レジェンダリーでもバニラの 0.92 倍）
-                    if (t == Tier.Legendary && r.DamageMult < 1f) { if (isNew) weaker++; else Main.Log($"[audit] note: {wi.GetName()} Legendary x{r.DamageMult:0.00} (balance, unchanged)"); }
+                    if (t == Tier.Legendary && r.DamageMult < 1f) { if (isNew && wi.Id != RarityTable.Pd90Id) weaker++; else Main.Log($"[audit] note: {wi.GetName()} Legendary x{r.DamageMult:0.00} (balance, unchanged)"); }
                     line.Add($"{t.ToString()[0]} x{r.DamageMult:0.00}");
                     sb.AppendLine($"{wi.Id},\"{wi.GetName()}\",{isNew},{wi.Type},{dw?.supportsAuto},{mag},{muzzle},{dw?.fireRate},{Weapons.BaseTier(wi)},{t},{r.DamageMult:0.00},{r.FireRateMult:0.00},{r.ControlDelta},{r.ErgoDelta},{shot:0},{att},{visual},{sight},{loot}");
                 }

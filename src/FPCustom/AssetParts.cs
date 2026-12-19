@@ -93,6 +93,7 @@ namespace FPCustom
             [13] = (0.084f, 0.0045f, 0.027f, 0.0068f),   // G-18C Auto
             [23] = (0.076f, 0.0012f, 0.035f, 0.0038f),   // Compact CV-1
             [24] = (0.113f, -0.0018f, 0f, 0.0047f),      // GSH
+            [37] = (0.0986f, -0.0033f, 0.0124f, 0.0045f),   // F-57（ビーバーテイルの先 y 0.031・z -0.0438。research/update_27479962/f57_stockfit.txt）
         };
         static readonly Color WireColor = new(0.128f, 0.150f, 0.185f);   // ワイヤーストックの色（sRGB の平均）
         public const float Vp70Gap = 0.090f;
@@ -121,6 +122,7 @@ namespace FPCustom
             [23] = new(-0.0477f, -0.0389f, 0.281f, 0.0306f, 0.1527f),  // Compact CV-1
             [24] = new(-0.0816f, -0.0481f, -0.056f, 0.0313f, 0.2010f), // GSH
             [25] = new(-0.0655f, -0.0468f, 0.412f, 0.0340f, 0.1785f),  // 1911 Works
+            [37] = new(-0.0676f, -0.0405f, 0.113f, 0.0355f, 0.1974f),  // F-57
         };
 
         public static float StockLen(StockFit f) => StockLength * Mathf.Clamp(f.Length / RefPistol, 0.88f, 1.15f);
@@ -230,7 +232,60 @@ namespace FPCustom
             var sw = System.Diagnostics.Stopwatch.StartNew();
             if (m.Part) Skin.ApplyPart(go, root, Skin.Role.Body); else Skin.Apply(go, root, Skin.Role.Barrel);
             if (sw.Elapsed.TotalMilliseconds > 30) Main.Log($"[parts] slow skin {name} part {m.Part}: {sw.Elapsed.TotalMilliseconds:0}ms");
+            RearCap(go, root);
             return go;
+        }
+
+        // 銃口の部品の後ろの端のふた：模型の後ろの端は筒が開いていて（サプレッサーの首は内径 18mm）、銃身の細い武器（SR-20S・M16 Tactical）では
+        //   後ろからのぞくと中の銃身の先が見えた（2026-12-19 ユーザー指摘）。後ろの端の輪切り（3mm）の外径の 97% の円板で、穴をふさぐ（後ろ向きだけ描く）
+        public static int CapsForTest;
+        static void RearCap(GameObject go, Transform root)
+        {
+            try
+            {
+                float tmin = float.MaxValue; MeshRenderer mr = null;
+                var pts = new System.Collections.Generic.List<Vector3>();
+                foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var mesh = mf.sharedMesh;
+                    if (mesh == null || !mesh.isReadable) continue;
+                    var m = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                    foreach (var v in mesh.vertices) { var p = m.MultiplyPoint3x4(v); pts.Add(p); if (p.z < tmin) { tmin = p.z; mr = mf.GetComponent<MeshRenderer>(); } }
+                }
+                if (pts.Count == 0 || mr == null) return;
+                var c = Vector2.zero; int n = 0;
+                foreach (var p in pts) if (p.z < tmin + 0.003f) { c += new Vector2(p.x, p.y); n++; }
+                c /= n;
+                float r = 0f;
+                foreach (var p in pts) if (p.z < tmin + 0.003f) r = Mathf.Max(r, (new Vector2(p.x, p.y) - c).magnitude);
+                r *= 0.97f;
+                if (r < 0.002f) return;
+                var tex = mr.sharedMaterial != null && mr.sharedMaterial.HasProperty("_BaseMap") ? mr.sharedMaterial.GetTexture("_BaseMap") : null;
+                var w = tex != null ? Skin.Window(tex) : Vector4.zero;
+                var uv = new Vector2(w.x + w.z / 2f, w.y + w.w / 2f);
+                const int N = 24;
+                var vs = new Vector3[N + 1]; var uvs = new Vector2[N + 1]; var nor = new Vector3[N + 1]; var tri = new int[N * 3];
+                vs[0] = Vector3.zero;
+                for (int i = 0; i < N; i++) { float a = i * Mathf.PI * 2f / N; vs[i + 1] = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0f); }
+                for (int i = 0; i <= N; i++) { uvs[i] = uv; nor[i] = Vector3.back; }
+                for (int i = 0; i < N; i++) { tri[i * 3] = 0; tri[i * 3 + 1] = 1 + (i + 1) % N; tri[i * 3 + 2] = 1 + i; }   // 後ろ（-Z）から見て時計回り
+                var cap = new Mesh { name = Mount.Prefix + "rearcap" };
+                cap.vertices = vs; cap.uv = uvs; cap.normals = nor; cap.triangles = tri; cap.RecalculateBounds();
+                var cg = new GameObject(Mount.Prefix + "rearcap");
+                cg.layer = go.layer;
+                cg.transform.SetParent(go.transform, false);
+                // 武器の根元の座標で置いてから、部品の子の座標に
+                var world = root.TransformPoint(new Vector3(c.x, c.y, tmin + 0.0008f));
+                cg.transform.position = world;
+                cg.transform.rotation = root.rotation;
+                var ls = go.transform.lossyScale; var rs = root.lossyScale;
+                cg.transform.localScale = new Vector3(rs.x / ls.x, rs.y / ls.y, rs.z / ls.z);
+                cg.AddComponent<MeshFilter>().sharedMesh = cap;
+                cg.AddComponent<MeshRenderer>().sharedMaterial = mr.sharedMaterial;
+                CapsForTest++;
+                Main.Log($"[parts] rear cap {go.name}: r={r:F4} z={tmin:F4}");
+            }
+            catch (Exception e) { Main.Log("[parts] rear cap failed: " + e.Message); }
         }
     }
 }

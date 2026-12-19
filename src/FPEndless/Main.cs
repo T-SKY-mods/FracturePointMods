@@ -29,6 +29,7 @@ namespace FPEndless
                 if (!Settings.Enabled("FPEndless")) { Log("[init] turned off in the MOD tab: endless tuning OFF"); return; }
                 Tuning.Load();
                 if (!Patches.Install(HarmonyInstance)) { Log("[init] patches failed: endless tuning OFF"); HarmonyInstance.UnpatchSelf(); return; }
+                Maps.Install(HarmonyInstance);   // 出るマップの選択（欠けても遊べる）
                 Link.EndlessLuck = () => Tuning.Active ? Tuning.Luck : 1f;
                 Link.EndlessCount = () => Tuning.Active ? Tuning.Count : 1f;
                 EndlessTest.Register();
@@ -44,7 +45,7 @@ namespace FPEndless
             if (!Enabled) return;
             if (CoopGuard.Off) { Tuning.EndRun("co-op"); return; }
             Tablet.OnSceneLoaded();
-            Tuning.OnSceneLoaded(sceneName);
+            Tuning.OnSceneLoaded(sceneName); Patches.ClearTierCache();
         }
 
         public override void OnUpdate()

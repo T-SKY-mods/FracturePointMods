@@ -251,7 +251,7 @@ namespace FPCustom
 
             // 効果は 2 段：上＝選んでいる部品（右に [解放 / 装着 / 外す]）、下＝付けている部品すべて（数値は合計、数値にならない効果はすべて）。
             // どちらも左＝プラスの効果、右＝マイナスの効果。効果が多いときだけ少し小さく（小さくても読める 18 まで）
-            _effHead = TopText(help, p, new Vector2(40, 536), new Vector2(555, 32), 24);
+            _effHead = TopText(help, p, new Vector2(40, 536), new Vector2(555, 36), 24);   // 2026-12-18：「レーザーサイト(赤)  装着中」は日本語の字で 34px（Double-12 で 2px はみ出た）
             _actBtn = NewButton(p, "", Vector2.zero, new Vector2(180, 46), 22);
             Place(_actBtn.GetComponent<RectTransform>(), p, new Vector2(605, 533), new Vector2(180, 40));
             _actBtn.Button.onClick.AddListener(new Action(() => Safe("act", () => Act(_lastRow))));
@@ -457,7 +457,7 @@ namespace FPCustom
             $"<size=85%><color=#AAAAAA>{title}</color></size>\n" + (lines.Count > 0 ? string.Join("\n", lines) : $"<color=#AAAAAA>{T("なし", "None")}</color>");
 
         // 性能の名前（レアリティmod の熟練度と同じ。ハンドガンの「連射」の枠はリロード速度）
-        static string StatName(WeaponStat s, int weaponId) => s == WeaponStat.FireRate && Weapons.IsHandgun(weaponId)
+        static string StatName(WeaponStat s, int weaponId) => s == WeaponStat.FireRate && Weapons.RollsReload(weaponId)
             ? T("リロード", "Reload speed")
             : Ja ? s switch { WeaponStat.Damage => "ダメージ", WeaponStat.FireRate => "連射", WeaponStat.Control => "コントロール", _ => "エルゴ" }
                  : s switch { WeaponStat.Damage => "Damage", WeaponStat.FireRate => "Fire rate", WeaponStat.Control => "Control", _ => "Ergonomics" };

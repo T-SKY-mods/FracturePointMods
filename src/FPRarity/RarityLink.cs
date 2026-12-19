@@ -44,6 +44,13 @@ namespace FPRarity
                 Tracker.ExpectIncoming(RarityTable.Roll(wi, Tracker.BaseTier(wi), tier), announce: false);
                 return true;
             };
+            Link.SetGroundTier = (li, tier) =>
+            {
+                if (li == null || !Features.Rarity) return false;
+                var wi = Tracker.ItemById(li.ItemId); if (wi == null) return false;
+                Tracker.Ground[li.GetInstanceID()] = RarityTable.Roll(wi, Tracker.BaseTier(wi), tier); return true;
+            };
+            Link.GroundTier = li => Tracker.GroundRoll(li)?.Tier;
             Link.HideBossBars = EndlessBoss.HideBossBars;
             Link.TierStats = (wi, tier) =>
             {

@@ -258,7 +258,10 @@ namespace FPCustom
             // 使っている部品が無いときは入れない（build 26773098 ではエンドレスで元の Update が毎フレーム例外を出す。パッチがあるとそれが MelonLoader のログに毎フレーム書かれて重くなる）
             TremorPatched = Lean.Length == 0 || Patch(h, typeof(Il2Cpp.PlayerHealthManager), "Update", null, nameof(HealthUpdate_Post));
             // 弾込めが遅いのはラン中のボタンだけ（保管庫で弾を入れるのはそのまま）
-            if (Patch(h, typeof(Il2Cpp.AmmoButtonLoader._LoadMagsSequentially_d__23), "MoveNext", null, nameof(ButtonLoad_Post))) LoadPatchesForTest++;
+            if (FindLoader() && Patch(h, _loaderType, "MoveNext", null, nameof(ButtonLoad_Post))) LoadPatchesForTest++;
+            // 発砲炎：ゲームは撃つたびに MuzzleFlashPlayback.Replay で火を出す（build 27479962 から）。サプレッサー・フラッシュハイダーの武器では出さない
+            FlashPatched = Patch(h, typeof(Il2CppDemo.Scripts.Runtime.Item.MuzzleFlashPlayback), "Replay", nameof(Replay_Pre), null);
+            Lens.Patch(h);   // スコープを外した武器では画面のレンズを出さない
             // MCX・MOE もインベントリ（MagUI）での弾込めはゲームのまま（2026-11-23 ユーザー指定）
             // 拡張マガジン：セーブには元のマガジンの大きさで書く（Mod を外すと元の大きさ、余った弾は消える）
             SavePatched = Patch(h, typeof(Il2Cpp.SavesManager), "EncryptSaveJson", nameof(Encrypt_Pre), null)
@@ -357,33 +360,43 @@ namespace FPCustom
             else if (factorySup) dw.customAlertDistance = pdw.customAlertDistance;
         }
 
-        // 発砲炎はゲームが装備のとき（OnEquip）にも入れ直すので、その後にも呼ぶ
-        static void Flash(DemoWeapon dw, bool sup)
+        // 発砲炎を出さない武器（サプレッサー・フラッシュハイダー）。火の物そのものは全武器共通なので差し替えない
+        static void Flash(DemoWeapon dw, bool none)
         {
-            var cur = dw.fireParticlesEffect;
-            if (cur != null && !cur.name.StartsWith(Mount.Prefix)) _flash[dw.Pointer] = cur;
-            _flash.TryGetValue(dw.Pointer, out var orig);
-            // 空の物は武器に 1 つだけ（装備のたびに作らない）。外したら消す
-            var have = dw.transform.Find(Mount.Prefix + "noflash");
-            if (sup)
+            if (!none) { _noFlash.Remove(dw.Pointer); return; }
+            if (_noFlash.Count > 64) _noFlash.Clear();
+            _noFlash.Add(dw.Pointer);
+        }
+
+        // ゲームのサプレッサー付きの武器（VAL など）と同じ出し方にする：火の部品を出さず、光を弱める。
+        //   火の物（場面の "MuzzleFlash10"）そのものを消してはいけない：持ち替えのたびにゲームが GameObject.Find で探すので、
+        //   消えていると見つからず装備（Weapon.OnEquip）が途中で止まる（build 27479962 で確認）
+        const int SuppressedFlashId = 14;   // VAL（ゲームが火を弱める武器）
+        // 最初からサプレッサーの武器（ゲームが火を弱める）→ 外したときのふつうの火：PD-90 → MP-9C、F-57 → G-18C
+        static readonly Dictionary<int, int> LoudFlash = new() { [34] = 32, [37] = 13 };
+        static void Replay_Pre(Il2CppDemo.Scripts.Runtime.Item.MuzzleFlashPlayback __instance, ref int itemId)
+        {
+            try
             {
-                if (have == null)
-                {
-                    var dummy = new GameObject(Mount.Prefix + "noflash");
-                    dummy.transform.SetParent(dw.transform, false);
-                    dummy.SetActive(false);
-                    have = dummy.transform;
-                }
-                dw.fireParticlesEffect = have.gameObject;
+                // PD-90（最初からサプレッサー＝ゲームが火を弱める武器）のサプレッサーを外したときは、ふつうの火（MP-9C と同じ）に
+                if (LoudFlash.TryGetValue(itemId, out var loud) && !Sound.FactorySuppressorOn(itemId) && Weapons.Active() is { } pw && pw.fireParticlesEffect?.Pointer == __instance.Pointer && !_noFlash.Contains(pw.Pointer))
+                    itemId = loud;
+                if (_noFlash.Count == 0) return;
+                var dw = Weapons.Active();
+                // ほかの人の武器（co-op の見た目やボット）の火は別の物なので、そのまま
+                if (dw == null || !_noFlash.Contains(dw.Pointer) || dw.fireParticlesEffect?.Pointer != __instance.Pointer) return;
+                itemId = SuppressedFlashId;
             }
-            else
-            {
-                if (orig != null && cur != null && cur.name == Mount.Prefix + "noflash") dw.fireParticlesEffect = orig;
-                // 火が無い（空・消えた・控えが無いまま空の物だった）と OnFire が途中で止まり撃てない。ゲームが装備のときに入れる物を探す
-                var now = dw.fireParticlesEffect;
-                if (now == null || now.name == Mount.Prefix + "noflash") dw.fireParticlesEffect = GameObject.Find(GameFlash);
-                if (have != null) { have.SetParent(null, false); UnityEngine.Object.Destroy(have.gameObject); }   // 消えるのはフレームの終わりなので、先に武器から外す
-            }
+            catch { }
+        }
+
+        // テスト用：撃ったときと同じ呼び方をして、火が出るか
+        public static bool FlashShownForTest(DemoWeapon dw)
+        {
+            var f = dw.fireParticlesEffect;
+            if (f == null) return false;
+            f.Replay(Weapons.IdOf(dw));
+            return f.gameObject.activeSelf && !f.suppressed;   // 火の部品を出したか（弱めた火は出していない扱い）
         }
 
         static void OnEquip_Post(DemoWeapon __instance)
@@ -408,8 +421,8 @@ namespace FPCustom
             catch (Exception e) { Main.Log("[effect] flash on equip failed: " + e.Message); }
         }
 
-        static readonly Dictionary<IntPtr, GameObject> _flash = new();
-        const string GameFlash = "MuzzleFlash10";   // Weapon.OnEquip が GameObject.Find で入れる銃口の火（全武器共通）
+        static readonly HashSet<IntPtr> _noFlash = new();
+        public static bool FlashPatched;
 
         // 反動の倍率の範囲（レアリティmod と同じ）
         const float MinRecoilScale = 0f;
@@ -760,10 +773,15 @@ namespace FPCustom
         static Il2CppBallistics.LivingEntityCollider _hit;
         static float _hitMult;
 
-        static void BulletHit_Pre(Il2CppBallistics.Weapon weapon, Il2CppBallistics.LivingEntityCollider hitEntity, Rigidbody hitRigid)
+        // build 27479962 から最初の引数は武器ではなく弾（BulletData）。撃った武器は弾が持っている
+        static void BulletHit_Pre(Il2CppBallistics.BulletData bullet, Il2CppBallistics.LivingEntityCollider hitEntity)
         {
             _hit = null;
-            try
+            try { HitScale(bullet?.parentWeapon, hitEntity); } catch { }
+        }
+
+        static void HitScale(Il2CppBallistics.Weapon weapon, Il2CppBallistics.LivingEntityCollider hitEntity)
+        {
             {
                 if (hitEntity == null || weapon == null) return;
                 float mult = PartMult(hitEntity, weapon);
@@ -773,7 +791,6 @@ namespace FPCustom
                 hitEntity.DamageMultiplier = _hitMult * mult;
                 if (IsChest(hitEntity)) ChestHitsForTest++;
             }
-            catch { }
         }
 
         // 手に持っている武器の弾が当たった部位にかける倍率（1 なら何もしない）
@@ -811,37 +828,50 @@ namespace FPCustom
         public static float ChestTargetForTest(Il2CppBallistics.LivingEntityCollider c) => IsChest(c) ? c.DamageMultiplier * ChestMult : -1f;
         public static void BulletHitForTest(Il2CppBallistics.Weapon w, Il2CppBallistics.LivingEntityCollider c, out float during)
         {
-            BulletHit_Pre(w, c, null);
+            _hit = null; HitScale(w, c);
             during = c.DamageMultiplier;
             BulletHit_Post();
         }
 
         // ---------- 拡張マガジン・ファストマグ：ラン中のボタンでの弾込めが遅い ----------
-        // コルーチンが入れた全体の時間を延ばす（同じ値を 2 度延ばさないよう、延ばした値を覚えておく）
+        // ゲームは毎フレーム経過時間を足し、次の 1 発の時刻になったら 1 発入れる（build 27479962 から。最初の 5 発は 0.12 秒、その後は 0.16 秒ずつ）。
+        // 足された分だけを遅くする。コルーチンの型と中の変数の名前はビルドごとに変わるので、名前の頭だけで探す
 
-        static readonly Dictionary<IntPtr, float> _loadScaled = new();
+        static Type _loaderType;
+        static System.Reflection.PropertyInfo _loadMag, _loadElapsed;
+        static readonly Dictionary<IntPtr, float> _loadAt = new();
+
+        static bool FindLoader()
+        {
+            const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            _loaderType = typeof(Il2Cpp.AmmoButtonLoader).GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).FirstOrDefault(t => t.Name.StartsWith("_LoadMagsSequentially_d__"));
+            _loadMag = _loaderType?.GetProperties(F).FirstOrDefault(p => p.Name.StartsWith("_mag_5__"));
+            _loadElapsed = _loaderType?.GetProperties(F).FirstOrDefault(p => p.Name.StartsWith("_elapsedTime_5__"));
+            if (_loadMag != null && _loadElapsed != null) return true;
+            Main.Log("[effect] button loader not found: loading speed stays vanilla");
+            return false;
+        }
 
         static bool SlowLoad(string weaponName) => Has(IdByName(weaponName), "ext_mag", "p_ext_mag", "fast_mag", "p_fast_mag");
-
-        static float Stretch(IntPtr it, float total, float speed = LoadSpeed)
-        {
-            if (_loadScaled.TryGetValue(it, out var v) && Mathf.Approximately(v, total)) return total;
-            if (_loadScaled.Count > 64) _loadScaled.Clear();
-            return _loadScaled[it] = total / speed;
-        }
 
         public static float ButtonLoadScaleForTest(string weaponName) => 1f / ButtonSpeed(weaponName);
         // 弾込めのキーの速さ（1 = ゲームのまま）：拡張マガジン・ファストマグと、MCX・MOE のストックを掛ける。インベントリはゲームのまま
         static float ButtonSpeed(string weaponName) => (SlowLoad(weaponName) ? LoadSpeed : 1f) * (Has(IdByName(weaponName), SlowLoadStocks) ? StockLoadSpeed : 1f);
 
-        static void ButtonLoad_Post(Il2Cpp.AmmoButtonLoader._LoadMagsSequentially_d__23 __instance)
+        static void ButtonLoad_Post(Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase __instance, bool __result)
         {
             try
             {
-                var mag = __instance._mag_5__4;
-                float sp = mag != null ? ButtonSpeed(mag.WeaponName) : 1f;
-                if (sp < 1f && __instance._totalLoadTime_5__6 > 0f)
-                    __instance._totalLoadTime_5__6 = Stretch(__instance.Pointer, __instance._totalLoadTime_5__6, sp);
+                var p = __instance.Pointer;
+                if (!__result) { _loadAt.Remove(p); return; }
+                if (_loadMag.GetValue(__instance) is not Il2Cpp.Mag mag) return;
+                float sp = ButtonSpeed(mag.WeaponName);
+                if (sp >= 1f) return;
+                float now = (float)_loadElapsed.GetValue(__instance);
+                if (!_loadAt.TryGetValue(p, out var last) || now < last) last = 0f;   // 次のマガジンに移ると 0 から
+                if (now > last) { now = last + (now - last) * sp; _loadElapsed.SetValue(__instance, now); }
+                if (_loadAt.Count > 64) _loadAt.Clear();
+                _loadAt[p] = now;
             }
             catch { }
         }

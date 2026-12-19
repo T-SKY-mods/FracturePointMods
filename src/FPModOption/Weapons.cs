@@ -79,7 +79,7 @@ namespace FPModOption
 
         // ゲームで手に入る武器か。データだけ先に入っていてまだ手に入らない武器（build 26773098 の PKP = id 30 など）は Mod の一覧に出さない。
         //   確かめた武器（KnownMaxId まで）か、プレイヤーが手持ち・保管庫に持っている武器。武器アップデートで確かめたら KnownMaxId を上げる
-        public const int KnownMaxId = 29;
+        public const int KnownMaxId = 37;   // Update 23 の 8 種（30 PK-Prime ～ 37 F-57）まで確かめた
         static readonly HashSet<int> _owned = new();
         public static bool Released(int id)
         {
@@ -89,6 +89,8 @@ namespace FPModOption
             return false;
         }
 
+        // レアリティと熟練度で、連射速度の代わりにリロード速度を使う武器：ハンドガン、ボルト操作の SR-20S（35）、2 発ごとに弾込めする Double-12（31）
+        public static bool RollsReload(int weaponId) => weaponId is 31 or 35 || IsHandgun(weaponId);
         public static bool IsHandgun(int weaponId) => ItemById(weaponId) is { } wi && wi.Type == WeaponItem.SlotType.Small;
 
         static string PrefabName(GameObject go) => go == null ? null : go.name.Replace("(Clone)", "").Trim();

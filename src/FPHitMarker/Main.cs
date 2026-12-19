@@ -57,11 +57,12 @@ namespace FPHitMarker
             return true;
         }
 
-        static void Pre(Il2CppBallistics.Weapon weapon, Il2CppBallistics.LivingEntityCollider hitEntity)
+        static void Pre(Il2CppBallistics.BulletData bullet, Il2CppBallistics.LivingEntityCollider hitEntity)
         {
             _target = null;
             try
             {
+                var weapon = bullet?.parentWeapon;   // build 27479962 から、渡されるのは武器ではなく弾
                 if (weapon == null || hitEntity == null) return;
                 var le = hitEntity.ParentLivingEntity;
                 if (le == null || le.PlayerHealthManager != null || le.EnemyHealth == null) return;   // 敵に当たったときだけ

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 
 using FPModOption;
@@ -60,7 +60,8 @@ namespace FPRarity
         // 13: 個別調整。Eagle はコントロール、TT はリロードとエルゴ、G-18C はコントロールとダメージ、Hunter 2種はリロード
         // 14: VAL のダメージの上乗せを 1.3 倍から 1.15 倍に下げる（短い撃ち合いで他の武器を引き離しすぎた）
         // 15: G-18C のコントロールの上乗せを +25 から +10 に下げ、ダメージを 1.25 倍から 1.3 倍に上げる
-        public const int BalanceVersion = 15;
+        // 16: ゲームの Update 23（build 27479962）。元のダメージが変わった武器の換算と、新しい武器の個別調整
+        public const int BalanceVersion = 16;
         public const int RpgId = 26;       // ロケットランチャーは補正対象外
         const int ValId = 14;
         const float ValDamageBonus = 1.15f; const float ValDamageBonusV13 = 1.3f; // VAL は 20 発をすぐ撃ち切るので、コントロールの上乗せに加えてダメージも上げる
@@ -84,6 +85,19 @@ namespace FPRarity
         static readonly float[] Hunter12Reload = {    2.0f,  2.0f,   2.2f, 2.5f,  2.5f };
         const int TtErgo = 12, G18Control = 10, G18ControlV14 = 25;
         const float G18Damage = 1.3f, G18DamageV14 = 1.25f;
+        // Update 23 の新しい武器
+        //   PD-90 はバニラで最強クラス（195 ダメージ・毎分 900 発）。基準どおりだとレジェンダリーでもバニラの 0.68 倍になるので、ほかのレジェンダリーの強い方に合わせる
+        //   SR-20S（ボルト操作）と Double-12（2 発同時・2 発ごとに弾込め）は 1 発ごとの武器なので、DPS ではなく元の 1 発のダメージを基準にする（アンコモン＝バニラと同じ）
+        public const int DoubleId = 31, Pd90Id = 34, Sr20Id = 35;
+        const float Pd90Damage = 1.25f;
+        static readonly float[] Sr20Shot       = {    0.8f,    1f,   1.2f, 1.45f, 1.75f };
+        static readonly float[] DoubleShot     = {    0.8f,    1f,   1.2f,  1.4f,  1.6f };
+        // 1 発のダメージで強さを決める武器の倍率（無ければ null）
+        public static float[] ShotTable(int weaponId) => weaponId == Sr20Id ? Sr20Shot : weaponId == DoubleId ? DoubleShot : null;
+
+        // Update 23 でゲームが変えた元のダメージ（前 / 後）。持っている武器の実際のダメージが変わらないように掛ける
+        static float VanillaChangeV16(int weaponId) => weaponId switch { Hunter32Id => 250f / 280f, Hunter12Id => 180f / 120f, 28 => 90f / 77f, _ => 1f };
+
         public const float MaxShotDamage = 250f;  // 1発のダメージの中心値の上限（バニラの最高 Hunter-32 と同じ）。抽選の上振れで少し超えるのはよい
         static readonly float[] Control   = {           20,    40,     65,   85,   100 };
         const float DpsJitter = 0.12f;     // ダメージのばらつき ±12%（厳選の幅）
@@ -137,7 +151,7 @@ namespace FPRarity
             var wi = Tracker.ItemById(r.WeaponId);
             if (wi == null) return;
             var old = r.ToString();
-            if (r.Bal >= 9 && r.Bal <= 14)
+            if (r.Bal >= 9 && r.Bal <= 15 && ShotTable(r.WeaponId) == null && r.WeaponId <= 29)   // 新しい武器（30〜）は今の計算で作り直す
             {
                 // 版9 → 10 は連射速度の個体差が増えただけ。ダメージ・コントロール・エルゴはそのままにして、連射速度だけ引く
                 if (r.Bal == 9)
@@ -160,6 +174,13 @@ namespace FPRarity
                 {
                     r.ControlDelta += G18Control - G18ControlV14;
                     r.DamageMult = Round2(r.DamageMult * G18Damage / G18DamageV14);
+                }
+                float ch = VanillaChangeV16(r.WeaponId);
+                if (ch != 1f && Average(wi, r.Tier) is { } avg)
+                {
+                    // もう新しいゲームで抽選した武器（換算すると抽選の幅から外れる）はそのまま
+                    float x = r.DamageMult * ch / avg.DamageMult;
+                    if (x > 1f - DpsJitter - 0.06f && x < 1f + DpsJitter + 0.06f) r.DamageMult = Round2(r.DamageMult * ch);
                 }
                 r.Bal = BalanceVersion;
                 Main.Log($"[balance] {Tracker.NameOf(r.WeaponId)}: {old} -> {r}");
@@ -189,6 +210,7 @@ namespace FPRarity
             EagleId => EagleDamage[(int)tier],
             Cv1Id => Cv1Damage[(int)tier],
             G18Id => G18Damage,
+            Pd90Id => Pd90Damage,
             Hunter32Id => Hunter32Damage[(int)tier],
             Hunter12Id => Hunter12Damage[(int)tier],
             _ => 1f,
@@ -203,7 +225,8 @@ namespace FPRarity
             _ => 1f,
         };
 
-        public static bool IsHandgun(Il2Cpp.WeaponItem wi) => wi != null && wi.Type == Il2Cpp.WeaponItem.SlotType.Small;
+        // 連射速度の代わりにリロード速度を抽選する武器（ハンドガンと、1 発ごとの SR-20S・Double-12）
+        public static bool IsHandgun(Il2Cpp.WeaponItem wi) => wi != null && FPModOption.Weapons.RollsReload(wi.Id);
 
         public static int MagSize(Il2Cpp.WeaponItem wi)
         {
@@ -269,7 +292,8 @@ namespace FPRarity
             rpm = IsHandgun(wi) ? 1f : Math.Clamp(MathF.Pow(k, 0.05f), 0.95f, 1.05f);
             float effGain = EffectiveRpm(dw, dw.fireRate * rpm) / EffectiveRpm(dw, dw.fireRate);
             // 上限はバニラの最高（250）。元から 250 を超える新しい武器（今後の武器アップデート）は、元のダメージより下げない
-            return Math.Min(k / effGain, Math.Max(MaxShotDamage, bw.MuzzleDamage) / bw.MuzzleDamage);
+            //   Hunter-32 は Update 23 で 280 になったが、個別調整で 300 まで上がるので以前と同じ 250 のまま
+            return Math.Min(k / effGain, (wi.Id == Hunter32Id ? MaxShotDamage : Math.Max(MaxShotDamage, bw.MuzzleDamage)) / bw.MuzzleDamage);
         }
 
         // a〜b の乱数を返す関数（抽選用）。平均の個体を求めるときは、常に真ん中を返す関数を使う
@@ -318,6 +342,7 @@ namespace FPRarity
             bool handgun = IsHandgun(wi);
             // ダメージの中心値はバニラの最高（250）まで。ばらつきはその後に掛ける（上振れで少し超えるのはよい）
             float center = Center(k, wi, bw, out float rpm);
+            if (ShotTable(roll.WeaponId) is { } shot) center = shot[t];
             roll.DamageMult = Round2(Math.Max(0.2f, center * R(1 - DpsJitter, 1 + DpsJitter)));
             roll.FireRateMult = Round2(rpm);
 
@@ -366,13 +391,8 @@ namespace FPRarity
             return t < min ? min : t;
         }
 
-        // 運：レアリティ t（0 Common 〜 4 Legendary）の重みに 運^(0.5t) を掛ける（運 1 ならそのまま）
-        public static float[] WeightsWithLuck(int floor, float luck)
-        {
-            var w = WeightsForFloor(floor);
-            if (luck > 1.001f) for (int t = 0; t < w.Length; t++) w[t] *= MathF.Pow(luck, t * 0.75f);   // エンドレス調節mod の Tuning.TiltPower と同じ
-            return w;
-        }
+        // 運：FPModOption.LuckCurve（戦利品と同じ式。運 1 ならそのまま、運 4 でほぼエピックかレジェンダリー）
+        public static float[] WeightsWithLuck(int floor, float luck) => luck <= 1.001f ? WeightsForFloor(floor) : LuckCurve.Apply(WeightsForFloor(floor), floor, luck);
 
         static Tier PickTierFor(int floor, float luck = 1f)
         {

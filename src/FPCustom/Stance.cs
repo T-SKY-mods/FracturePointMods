@@ -57,7 +57,7 @@ namespace FPCustom
                 h.Patch(AccessTools.Method(typeof(DemoWeapon), "OnEquip"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Equip_Pre)));
                 h.Patch(AccessTools.Method(typeof(AdsState), "OnGameThreadUpdate"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Ads_Pre)));
                 h.Patch(AccessTools.Method(typeof(AdsState), "InitializeState"), null, FPModOption.CoopGuard.Hm(typeof(Stance), nameof(AdsInit_Post)));
-                h.Patch(AccessTools.Method(typeof(Il2Cpp.FPSFireManager), "Fire"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Pre)), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Post)));
+                h.Patch(AccessTools.Method(typeof(Il2Cpp.FPSFireManager), "Fire", new[] { typeof(UnityEngine.Transform) }), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Pre)), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Post)));
                 Patched = true;
             }
             catch (Exception e) { Main.Log("[stance] patch failed: " + e.Message); }

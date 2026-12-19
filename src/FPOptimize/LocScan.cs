@@ -35,8 +35,12 @@ namespace FPOptimize
         static double _cheapTotalMs, _cheapMaxMs;
         static int _fontPatchCalls;
 
+        // この軽量化が要るゲームのビルド。build 27479962 でゲーム側が 2 秒ごとの全体スキャンをやめた（階や画面ができたときだけ登録する作りになった）ので不要
+        static readonly string[] NeededBuildGuids = { "4f260e57b1bf43b3b51f9793578eb875", "376d62b744084373ac30ebd93e920272" };
+
         public static void Install(HarmonyLib.Harmony _)
         {
+            if (Array.IndexOf(NeededBuildGuids, Main.BuildGuid) < 0) { Main.Log("[loc] not needed in this game build (the game no longer scans every 2 seconds): OFF"); return; }
             var h = new HarmonyLib.Harmony("FPOptimize.LocScan");
             var t = typeof(LocScan);
             // 表示時の登録と 2 秒ごとの処理の置き換えは、両方そろったときだけ使う（片方だけでは翻訳漏れになる）

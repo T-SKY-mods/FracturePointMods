@@ -18,6 +18,7 @@ namespace FPCustom
             public string[] Hide;         // 元のストックの描画物（武器の根元からの道）
             public float Thick = 1f;      // 太さ・高さの倍率（長さはそのまま）。機関部の後ろの大きさに合わせて、チューブが細すぎ・太すぎに見えないように
             public StockCut.Spec Cut;     // ストックが本体とひとつのメッシュの武器：除く三角形
+            public int[] Bones;           // ストックが動くメッシュの骨ごとの部品の武器（PK-Prime）：消す骨（MuzzleCut.HideBones）
         }
 
         public const string Name = "rstock";
@@ -47,8 +48,73 @@ namespace FPCustom
                 Cut = new StockCut.Spec { Renderer = "mp5/Magazine_release_button_1", Src = "mps5", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), Skinned = true } },   // MPS-5
             [28] = new Fit { At = new(0f, -0.047f, -0.113f), Hide = Array.Empty<string>(),
                 Cut = new StockCut.Spec { Renderer = "mp5 custom/Magazine_release_button_1", Src = "viper", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), Skinned = true } },   // Viper M5A3
+            // MP-9C（Mount.YForward の座標。折りたたみストック weapon/Stock は動くメッシュの別の描画物。機関部の後ろの端 根元の y 0.078）
+            //   y -0.050 では上面が照準線（y -0.025）と同じ高さで構えた目の前に出た（2026-12-18 レビュー・ゲームの構えの絵）。18mm 下げる（純正の上面は -0.060）
+            [32] = new Fit { At = new(0.0602f, -0.0680f, 0.1000f), Hide = new[] { "weapon/Stock", "weapon/Rope" },   // 2026-12-19 ユーザー指示：機関部を z 0.100（溜め込みのハンドルのすぐ後ろ）で切り、純正ストックの付け根の金具を消して、ストックをその切り口に
+                Cut = new StockCut.Spec { Renderer = "weapon/Body.001", Src = "mp9", Min = new(-0.3f, -0.4f, -0.5f), Max = new(0.4f, 0.3f, 0.1000f), Skinned = true, Canon = true } },   // 2026-12-19 2回目：付け根の板と機関部の後ろの面に約 11mm の隙間 → 前へ 11mm。板と重なる吊り輪（Rope）は消す
+            // PK-Prime：動くメッシュ。ストックの骨（1 stock.base・2 stock・3 cheek.rise）を消す（仮の位置。cust23 の骨ごとの範囲で合わせる）
+            [30] = new Fit { At = new(0f, 0.025f, -0.066f), Thick = 1.15f, Hide = Array.Empty<string>(), Bones = new[] { 1, 2, 3 } },
+            // M16 Tactical：固定ストックは WPN_M16_Exchangeables（グリップ・ハンドガードとひとつのメッシュ）の別の島。ストックの島を除いた形 m16t_nostock.fpm（tools/build_custom_assets.ps1）に替える（箱は何にも当たらない）。
+            //   機関部の後ろの端 z -0.122、ストックの前の面の中心 y 約 0.001〜0.004（2026-12-19 fitexport3 で測定）
+            [36] = new Fit { At = new(0.0006f, 0.004f, -0.122f), Hide = Array.Empty<string>(),
+                Cut = new StockCut.Spec { Renderer = "WPN_M16/WPN_M16_Exchangeables", Src = "m16t_nostock", SrcAlways = true, Min = new(9f, 9f, 9f), Max = new(9f, 9f, 9f) } },
             [21] = new Fit { At = new(0f, 0.0082f, -0.118f), Hide = new[] { "ar15 long/Reciever/Stock_BufferTube", "ar15 long/Reciever/Stock_BufferTube/ButtStock" } },   // ER-15S
         };
+
+        // 金具の模型から除く島（模型の座標の箱にすっぽり入る、つながった部品）。
+        //   MP-9C：機関部の後ろが AR の形ではないので、AR 用のエンドプレート（下へ張り出す板）と MCX の下の留め金が機関部の下に浮いて見える（2026-12-19 ユーザー指摘）
+        static readonly Dictionary<(int, string), Bounds[]> HwDrop = new()
+        {
+            [(32, "rstock_prs")] = new[] { Box(-0.0212f, 0.0212f, -0.0355f, 0.0205f, -0.0045f, 0.0002f) },
+            [(32, "rstock_sba3")] = new[] { Box(-0.0185f, 0.0185f, -0.0280f, 0.0210f, -0.0045f, 0.0002f) },
+            [(32, "rstock_mcx")] = new[] { Box(-0.0085f, 0.0085f, -0.0255f, 0.0255f, -0.0030f, 0.0005f), Box(-0.0175f, -0.0095f, -0.0275f, -0.0115f, -0.0175f, -0.0025f), Box(-0.0225f, -0.0145f, -0.0185f, -0.0160f, -0.0130f, -0.0050f) },
+        };
+        // 島の一部だけ除く（3 頂点とも箱の中の三角形）：MCX のヒンジの、下へ張り出す左の耳
+        static readonly Dictionary<(int, string), Bounds[]> HwTriDrop = new()
+        {
+            [(32, "rstock_mcx")] = new[] { Box(-0.0245f, -0.0125f, -0.0225f, -0.0120f, -0.0200f, -0.0030f) },
+        };
+        static Bounds Box(float x0, float x1, float y0, float y1, float z0, float z1) { var b = new Bounds(); b.SetMinMax(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)); return b; }
+        static readonly Dictionary<string, Mesh> _dropped = new();
+        static (int, string) _dropKey;
+        public static int LastDroppedForTest;
+
+        static void DropIslands(GameObject hw, Bounds[] boxes)
+        {
+            var mf = hw.GetComponent<MeshFilter>(); var src = mf?.sharedMesh;
+            if (src == null || !src.isReadable) return;
+            string key = src.name + "|" + hw.transform.parent.name + "|" + boxes.Length + "|" + boxes[0].min;
+            if (_dropped.TryGetValue(key, out var have) && have != null) { mf.sharedMesh = have; return; }
+            var v = src.vertices; int n = v.Length;
+            // 同じ位置の頂点をまとめて、三角形でつながった島に分ける
+            var rep = new int[n]; var seen = new Dictionary<Vector3Int, int>();
+            for (int i = 0; i < n; i++) { var k = new Vector3Int(Mathf.RoundToInt(v[i].x * 1e5f), Mathf.RoundToInt(v[i].y * 1e5f), Mathf.RoundToInt(v[i].z * 1e5f)); if (!seen.TryGetValue(k, out var r)) seen[k] = r = i; rep[i] = r; }
+            var par = new int[n]; for (int i = 0; i < n; i++) par[i] = i;
+            int F(int a) { while (par[a] != a) { par[a] = par[par[a]]; a = par[a]; } return a; }
+            var subs = new List<int[]>();
+            for (int sm = 0; sm < src.subMeshCount; sm++)
+            {
+                var t = src.GetTriangles(sm); subs.Add(t);
+                for (int i = 0; i < t.Length; i += 3) { int a = F(rep[t[i]]); par[F(rep[t[i + 1]])] = a; par[F(rep[t[i + 2]])] = a; }
+            }
+            var mn = new Dictionary<int, Vector3>(); var mx = new Dictionary<int, Vector3>();
+            for (int i = 0; i < n; i++) { int r = F(rep[i]); mn[r] = mn.TryGetValue(r, out var a) ? Vector3.Min(a, v[i]) : v[i]; mx[r] = mx.TryGetValue(r, out var b) ? Vector3.Max(b, v[i]) : v[i]; }
+            var drop = new HashSet<int>();
+            foreach (var r in mn.Keys) foreach (var b in boxes) if (b.Contains(mn[r]) && b.Contains(mx[r])) { drop.Add(r); break; }
+            var tb = HwTriDrop.TryGetValue(_dropKey, out var tbx) ? tbx : null;
+            bool InTb(Vector3 p) { if (tb == null) return false; foreach (var b in tb) if (b.Contains(p)) return true; return false; }
+            if (drop.Count == 0 && tb == null) { Main.Log($"[rstock] drop: nothing in {src.name}"); return; }
+            var m = UnityEngine.Object.Instantiate(src); m.name = src.name + "_drop";
+            int removed = 0;
+            for (int sm = 0; sm < subs.Count; sm++)
+            {
+                var t = subs[sm]; var keep = new List<int>(t.Length);
+                for (int i = 0; i < t.Length; i += 3) { if (drop.Contains(F(rep[t[i]])) || (InTb(v[t[i]]) && InTb(v[t[i + 1]]) && InTb(v[t[i + 2]]))) { removed++; continue; } keep.Add(t[i]); keep.Add(t[i + 1]); keep.Add(t[i + 2]); }
+                m.SetTriangles(keep.ToArray(), sm);
+            }
+            _dropped[key] = m; mf.sharedMesh = m; LastDroppedForTest = removed;
+            Main.Log($"[rstock] drop: {src.name} {drop.Count} islands, {removed} triangles");
+        }
 
         public static string ModelFor(string att) => att switch
         {
@@ -73,23 +139,31 @@ namespace FPCustom
             }
         }
 
+        // 2026-12-18 Unity の計測：PK-Prime の機関部の後ろの面は平らでないので、付け根の板の形で前後が変わる（MCX 3.1mm・MOE 2.1mm 浮き）
+        static readonly Dictionary<(int, string), float> ModelZ = new() { [(30, "stock_mcx")] = 0.0030f, [(30, "stock_moe")] = 0.0020f };
+        // 付け根の向きの補正（武器の根元の z 軸まわり。度）。MP-9C は機関部の後ろの面が斜め（2026-12-19 ユーザー指摘：付け根が斜め）
+        static readonly Dictionary<int, float> StockTurn = new() { [32] = 4.6f };
         public static GameObject Attach(Transform root, Transform prefab, int id, Att a)
         {
             if (!Fits.TryGetValue(id, out var f) || ModelFor(a.Id) is not { } model) return null;
             var go = new GameObject(Mount.Prefix + Name) { layer = root.gameObject.layer };
             go.transform.SetParent(root, false);
-            go.transform.localPosition = f.At;
+            go.transform.localPosition = f.At + new Vector3(0f, 0f, ModelZ.TryGetValue((id, a.Id), out var mz) ? mz : 0f);
             go.transform.localScale = new Vector3(f.Thick, f.Thick, 1f);
+            // 機関部が傾いている武器（MP-9C）は付け根を同じだけ傾ける（2026-12-19 ユーザー指摘：付け根が斜め）
+            if (StockTurn.TryGetValue(id, out var roll)) go.transform.localRotation = Quaternion.AngleAxis(roll, Vector3.forward);
             GameObject body, hw = null;
             try
             {
                 body = ModelLoader.Spawn(Path.Combine(Guards.ModelDir, model), go.transform, go.layer);
                 if (AssetParts.Has(model + "_hw")) hw = ModelLoader.Spawn(Path.Combine(Guards.ModelDir, model + "_hw"), go.transform, go.layer);
+                if (hw != null && HwDrop.TryGetValue((id, model), out var drop)) { _dropKey = (id, model); DropIslands(hw, drop); }
             }
             catch (Exception e) { Main.Log($"[rstock] model {model} failed: {e.Message}"); UnityEngine.Object.Destroy(go); return null; }
             Skin.ProfMs.Clear();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             ShowVanilla(root, prefab, id, false);
+            if (f.Bones != null) MuzzleCut.HideBones(root.gameObject, prefab.gameObject, id, f.Bones);
             double t1 = sw.Elapsed.TotalMilliseconds;
             StockCut.Apply(root, id);
             double t2 = sw.Elapsed.TotalMilliseconds;

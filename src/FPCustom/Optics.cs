@@ -19,8 +19,14 @@ namespace FPCustom
             public int ReticleSub = -1;
             public string[] Exclude = Array.Empty<string>();   // 複製しない子（サイトの下にまとめられている銃の部品）
             public float Bottom;               // 計算上の底面から見た目の底面までの高さ
+            public string[] Extra = Array.Empty<string>();   // 一緒に複製する、複製元の武器の根元からの道（サイトの子ではない部品：M16 Tactical の ACOG のレンズ・模様・画面のレンズのガラス）
+            public string ReticlePath;         // 照準の模様（複製元の武器の根元からの道。Reticle の代わり）
+            public string LensGlass;           // 画面のレンズ（ScreenSpaceLens）のガラスの名前。付けた武器にゲームの拡大のレンズを付ける（Lens.Attach）
+            public HashSet<int> NotOn = new(); // 付けない武器
             // 読み込み時に求める（複製元の武器の根元の座標）
             public GameObject Go; public Bounds Bounds; public Vector3 Ret, Pivot, Scale; public Quaternion Rot;
+            public List<(GameObject go, Vector3 pos, Quaternion rot, Vector3 scale)> Extras = new();   // サイトに対する位置
+            public Material LensMat;
         }
 
         public sealed class Part { public string Model; public Vector3 Pos, Euler; public Vector3 Scale = Vector3.one; }
@@ -50,6 +56,8 @@ namespace FPCustom
         public sealed class Borrow
         {
             public int WeaponId; public string Path, Child, From, To, Ref, RefCenter, RefAtt; public bool Ready; public Matrix4x4 Pose; public float RefBase;
+            // 台座の上面の補正：描画の範囲（骨で動く模型）は実際の歯の上面より高く出る。MPS-5 は 6mm（2026-12-19 横からの近写しで、ACE・ACOG・Burris が浮いていた。他の武器と同じく留め具がレールの溝に入る高さへ）
+            public float TopFix;
             // 部品の名前に「/」が入っているもの（Viper の "other/rail.smd"）は Find で探せないので、親の子から名前で探す
             public Transform Find(Transform src)
             {
@@ -66,6 +74,14 @@ namespace FPCustom
             new Optic { Att = "ace_sight", WeaponId = 16, Path = "sk_ace32/SightLP", Reticle = "Cube" },               // ACE-31
             // ハンドガン（SP-320 以外）：熟練度の Mod（FPRarity）のサイトと同じ、ゲームの Trijicon RMR をスライドに直に載せる（同じ位置・大きさ）
             new Optic { Att = "p_dot", WeaponId = 0, Path = "Trijicon/RMRMount/Reddot", Reticle = "Plane", Bottom = 0.0042f },
+            // M16 Tactical の ACOG・SR-20S の Burris XTR（ユーザー指定 2026-12-19：サイトを載せられる武器すべてに）。ゲームの画面のレンズ（拡大）ごと付ける。
+            //   照準の模様＝レンズのガラスの中心（構えた目の線。M16 Tactical の照準点の高さと同じ）
+            new Optic { Att = "m16t_scope", WeaponId = 36, Path = "WPN_M16/WPN_Optic_Scope", LensGlass = "scope pro glass (1) (Pro Glass)",
+                        Extra = new[] { "WPN_M16/WPN_Optic_Scope_lenses", "WPN_M16/WPN_Optic_Scope_reticle", "WPN_M16/scope pro glass (1) (Pro Glass)" },
+                        ReticlePath = "WPN_M16/scope pro glass (1) (Pro Glass)",
+                        NotOn = new() { 35, 28 } },   // Viper M5A3：ポイントエイムしかできない（のぞけない）。SR-20S：照準点が無く目の線が決まっている（Burris の筒の中心。レールの上 21mm）。ACOG の目の線は 43mm 上で、のぞけない
+            new Optic { Att = "sr20_scope", WeaponId = 35, Path = "Model Alignment/SR20 Mechanism/Source/WeaponRig.001/Root/scopes_sr20/Burris_XTR_14", LensGlass = "scope pro glass (1) (Pro Glass)",
+                        Reticle = "scope pro glass (1) (Pro Glass)", NotOn = new() { 28, 11, 18, 19 } },   // Viper M5A3：ポイントエイムだけ。AKSU(11)・Hunter-32(18)・Hunter-12(19)：付けない（ユーザー指定 2026-12-19 2回目）
         };
 
         const string PistolSlide = "W_Mk23Mod0_Skeleton/Mk23Mod0Rig/Root/Slider";   // ハンドガン共通のスライドの骨
@@ -94,7 +110,7 @@ namespace FPCustom
             // サイトは Viper の最初のホロと同じ前後の中心・照準の模様の左右に置く。高さはホロだけ Viper と同じ（台座を下から抱える）、ほかは台座の上面
             [27] = new Spot { Body = "mp5/Armature/Root",
                               Borrow = new Borrow { WeaponId = 28, Path = "mp5 custom/Armature/sight", Child = "other/rail.smd", From = "mp5 custom/Armature", To = "mp5/Armature",
-                                                  Ref = "mp5 custom/Armature/sight/holo", RefCenter = "mp5 custom/Armature/sight/cobra-glass", RefAtt = "holo" } },
+                                                  Ref = "mp5 custom/Armature/sight/holo", RefCenter = "mp5 custom/Armature/sight/cobra-glass", RefAtt = "holo", TopFix = -0.006f } },
             // MPS-5 系：MP5 用のクローマウント
             // Viper M5A3：MPS-5 と同じ模型。最初のホロの台座の高さでは低すぎるので、MPS-5 と同じクローマウントに
             [28] = new Spot { Z = 0.030f, BaseY = -0.002f, Body = "mp5 custom/Armature/Root",
@@ -111,11 +127,28 @@ namespace FPCustom
             [23] = new Spot { Body = PistolSlide, Z = 0.012f, BaseY = 0.056f },
             [25] = new Spot { Body = PistolSlide, Z = 0.017f, BaseY = 0.067f },
             [24] = new Spot { Body = PistolSlide + "/slider", Z = 0.007f, BaseY = 0.056f },
+            [37] = new Spot { Body = PistolSlide, Z = 0.015f, BaseY = 0.0646f },   // F-57：リアサイト（z -0.027〜-0.011）の前、スライドの上面
+            // 銃身が +Y を向いている武器（Mount.YForward）：前＝銃身・上＝-Z の座標
+            [32] = new Spot { Z = 0.208f, BaseY = -0.0337f },   // 2026-12-19 ユーザー確認済み：後ろの端がリアサイトの耳に乗り中央が 3.2mm 浮いていた → 前へ 8mm・下へ 3.7mm（0.5mm 埋め込み）    // MP-9C：機関部の上のレール（z 0.15〜0.30。リアサイトはその後ろ）。-0.020 では 10mm 浮いていた（2026-12-18 Unity の絵）
+            [34] = new Spot { Z = 0.2588f, BaseY = -0.0031f },   // PD-90：最初のリフレックスサイトの底面の中心（custsurvey23 の Sight Body の範囲から）
+            // PK-Prime：最初のホロ（上のカバーの高いレールの上、カバーと一緒に動く）と同じ所
+            // Double-12：銃身（折れて動く前の部分の骨）の上のリブ（上面 -0.0287、z 0.126〜）にライザーのレールを付ける（Mount.YForward の座標）
+            [31] = new Spot { Body = "weapon/Rig_ST12SL/root/body front rotation", Z = 0.190f, BaseY = -0.0360f,   // 銃身の上面 -0.041（cust23 の TOP、z 0.10〜0.32）
+                              Parts = new[] { new Part { Model = "rail_riser", Pos = new Vector3(0f, -0.0410f, 0.190f), Scale = new Vector3(0.53f, 0.53f, 0.55f) } } },
+            // PP-41：照門（z 0.15〜0.17）の前、放熱筒の上（上面 -0.0331、z 0.20〜0.49）にライザーのレール
+            [33] = new Spot { Z = 0.250f, BaseY = -0.0281f, X = 0.0020f,   // X：サイトがライザー・放熱筒の中心から 2mm 左だった（2026-12-19 ユーザー指摘）
+                             
+                              Parts = new[] { new Part { Model = "rail_riser", Pos = new Vector3(0f, -0.0331f, 0.250f), Scale = new Vector3(0.53f, 0.53f, 0.55f) } } },
+            // SR-20S：最初のスコープの下のレール（Cube。上面 -0.0288、z 0.221〜0.367）に直に
+            [35] = new Spot { Z = 0.294f, BaseY = -0.0288f, X = 0.0592f },
+            [30] = new Spot { Body = "pkpanim-edited/zenitco_pkp_rig/root/top.cover", Z = 0.1175f, BaseY = 0.1122f },
         };
 
         // AR 系：低いサイトをレールに直に載せると、機関部（チャージングハンドル・たたんだ照門）が目の前をふさぐ。
         // 照準の模様がこの高さ（武器の根元の座標）より低いときは、ライザー（かさ上げの台）に載せる（実銃でも AR には高さを合わせる台を使う）
-        static readonly Dictionary<int, float> MinReticle = new() { [10] = 0.070f, [15] = 0.082f, [21] = 0.070f };   // R-15 はたたんだ照門（上端 0.061）より十分上に
+        static readonly Dictionary<int, float> MinReticle = new() { [10] = 0.070f, [15] = 0.082f, [21] = 0.070f, [36] = 0.070f, [35] = EyeLine35 };
+        // 照準点（スコープの枠）の無い武器（SR-20S）：構えたときの目の線はゲームの決まった位置（最初のスコープの筒の中心の線）。照準の模様をその高さに置く（仮。cust23 で確かめる）
+        const float EyeLine35 = -0.0076f;   // R-15 はたたんだ照門（上端 0.061）より十分上に
         const string RiserModel = "rail_riser";
 
         public static Optic Get(Att a) => a == null ? null : All.Find(o => o.Att == a.Id);
@@ -160,7 +193,7 @@ namespace FPCustom
         {
             if (NoOptic.Contains(id)) return false;
             var o = Get(a);
-            if (o == null) return false;
+            if (o == null || o.NotOn.Contains(id)) return false;
             var sp = SpotFor(id);
             if (sp == null || !EnsureOptic(o)) return false;
             foreach (var sw in sp.Swaps) if (!ModelLoader.Exists(sw.Mesh)) return false;
@@ -201,14 +234,58 @@ namespace FPCustom
             {
                 var rb = Mapped(refT);
                 float cx = refC != null ? Mapped(refC).center.x : rb.center.x;
-                sp.X = cx - apX; sp.BaseY = rail.max.y; sp.Z = rb.center.z; b.RefBase = rb.min.y;
+                sp.X = cx - apX; sp.BaseY = rail.max.y + b.TopFix; sp.Z = rb.center.z; b.RefBase = rb.min.y;
             }
-            else { sp.X = rail.center.x - apX; sp.BaseY = rail.max.y; sp.Z = rail.center.z; }
+            else { sp.X = rail.center.x - apX; sp.BaseY = rail.max.y + b.TopFix; sp.Z = rail.center.z; }
             Main.Log($"[optic] borrow {b.Child}: rail top={rail.max.y:F4} center=({rail.center.x:F4},{rail.center.z:F4}); sight base=({sp.X:F4},{sp.BaseY:F4},{sp.Z:F4}) ref={refT != null}/{refC != null}");
             b.Ready = true;
             return true;
         }
 
+        static readonly HashSet<int> NoRoll = new();   // Double-12 はサイト無しになった
+        // 模型の機関部がゲームの上（-Z）から傾いている武器：サイトを銃と同じだけ傾ける（照準の模様の位置を中心に回す）。度。正＝上が左（-x）へ
+        //   MP-9C：機関部の左右の中心が下へ行くほど右へずれる（-0.080/m、4.6°）。まっすぐ載せると台座の片側が浮き、銃の中心からずれて見えた（2026-12-19 ユーザー指摘）
+        public static readonly Dictionary<int, float> GunRoll = new();
+        // 爪の埋め込み（m）。かさ上げの台に載せたときだけ
+        //   2026-12-19 断面の絵で測った値（爪がライザーの上面から Burris 1.3〜1.5mm・ACE 1.1mm 上）。docs/attach_fix.md
+        static readonly Dictionary<(int, string), float> SightDrop = new() { [(33, "holo")] = 0.0017f, [(33, "ace_sight")] = 0.0055f, [(32, "ace_sight")] = 0.0029f,   // ACE：中央のすき間（2.4・3.0mm）＋0.5mm（2026-12-19 ユーザー OK）
+             [(33, "sr20_scope")] = -0.0012f };
+        static readonly Dictionary<string, float> ClawEmbed = new() { ["sr20_scope"] = 0.0018f, ["ace_sight"] = 0.0014f };
+        // サイトを銃身にまっすぐ載せる武器 → 銃身まわりの傾き（度。正＝上が左）
+        //   傾きは構えたときに画面で水平になる値（構えたカメラは銃に対して MP-9C 2.7°・PP-41 2.2° 傾いている。custads23 の roll sight が 0 になるように）
+        static readonly Dictionary<int, float> Straight = new() { [32] = 4.66f, [33] = 4.30f, [37] = 0f };   // 32・33：模型のレールの面に合わせる（模型が Canon から左へ 4.66°・4.30° 傾いて作られている。research/symfit、2026-12-19）   // 32・33：2026-12-19 ユーザー指示で傾き（2.7°・2.25°）をやめ、銃と同じ向きに
+        // サイトを銃の左右の中心（Fits.Muzzles の X）に載せ、構えたときのカメラの傾きを銃に合わせる武器（2026-12-19 ユーザー指示：銃が傾いて見え、サイトが銃の中心にない）
+        public static float ApRollTest = 0f;   // 測定用（tiltprobe）：照準点に足す傾き。NaN なら照準点の向きを変えない
+        // 構えたときにレールが画面で水平になる照準点の傾き（railfix で測る）・サイトをレールの面に合わせる傾き（Canon、°）
+        // 構えたとき模型（左右対称の面）が画面で水平になる照準点の傾き。サイトを載せたとき：模型の傾き＋測った残り（0.68・0.75）。
+        //   バニラ（アイアンサイト）：構えた傾き +2.66°・+2.33° を模型の傾きまで回す分（2026-12-19 ユーザー OK）
+        public static readonly Dictionary<int, float> ApRoll = new() { [32] = 4.66f + 0.68f, [33] = 4.30f + 0.75f };
+        public static readonly Dictionary<int, float> VanillaApRoll = new() { [32] = 4.66f - 2.66f, [33] = 4.30f - 2.33f + 0.16f };   // PP-41：levelcheck で -0.16° 残った分
+        public static readonly Dictionary<int, float> ModelRoll = new() { [32] = 4.66f, [33] = 4.30f };
+        // 模型の左右対称の面（Canon）：法線 (cos a, -sin a, 0)、a = -ModelRoll、原点からの距離 d（research/symfit/sym.py）。照準の模様をこの面の上に
+        static readonly Dictionary<int, float> PlaneD = new() { [32] = 0.0559f, [33] = 0.0465f };
+        static float PlaneX(int id, float y)
+        {
+            float a = -ModelRoll[id] * Mathf.Deg2Rad;
+            return (PlaneD[id] + Mathf.Sin(a) * y) / Mathf.Cos(a);
+        }
+        // バニラの照準点を、構えたカメラの向きのまま傾きだけ回す（Sights.Apply から。照準点をゲームのままに戻した後）
+        public static void LevelVanilla(GameObject inst, int id, Transform ap)
+        {
+            if (!FitTable.On || ap == null || !VanillaApRoll.TryGetValue(id, out var dv)) return;
+            var root = inst.transform; var fq = Mount.Frame(id);
+            var apRot = Quaternion.Inverse(root.rotation) * ap.rotation * fq;
+            var camC = Quaternion.Inverse(apRot) * Quaternion.AngleAxis(dv, Vector3.forward);
+            ap.rotation = root.rotation * Quaternion.Inverse(camC) * Quaternion.Inverse(fq);
+        }   // railfix（2026-12-19）：構えたときの銃の傾き 0.0±0.05°（バニラは 2.66°・2.33°）
+        public static readonly Dictionary<int, float> RailRoll = new();
+        public static readonly HashSet<int> CentreOnBody = new() { 32, 33 };
+        static float BodyXFix(int id) { var e = Environment.GetEnvironmentVariable($"FP_BODYX_{id}"); return e != null && float.TryParse(e, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0f; }
+        // 銃の左右の中心（Canon x）：後ろからの絵（fix_b）で、サイトの下の機関部・放熱筒の左右の端の中央を測った値（MP-9C 0.4mm・PP-41 0.8mm 右）
+        static readonly Dictionary<int, float> BodyMid = new() { [32] = 0.0606f, [33] = 0.0506f };
+        static float BodyX(int id) => BodyMid.TryGetValue(id, out var v) ? v : Fits.Muzzles.TryGetValue(id, out var m) ? m.X : 0f;   // 37：照準点が銃身から下へ 0.63° 向く（ゼロイン）。サイトの体は銃身に平行、照準点はカメラの向きの線上（attach_fix D9）
+
+        public static Transform AimPointOf(DemoWeapon dw) => AimPoint(dw);
         static Transform AimPoint(DemoWeapon dw)
         {
             var g = dw?.scopeGroups;
@@ -222,12 +299,13 @@ namespace FPCustom
             return sp == null ? null : prefab.transform.InverseTransformPoint(sp.position).x;
         }
 
-        static Il2CppBallistics.Weapon Ballistic(GameObject go) => go.GetComponentInChildren<Il2CppBallistics.Weapon>(true);
+        internal static Il2CppBallistics.Weapon Ballistic(GameObject go) => go.GetComponentInChildren<Il2CppBallistics.Weapon>(true);
 
         // 毎回ゲームのままに戻してから付け直す（形の差し替え・隠した部品・弾の発射点）
         public static void Restore(GameObject inst, GameObject prefab, int id)
         {
             var root = inst.transform;
+            Lens.Detach(inst, prefab);
             var sp = Spots.TryGetValue(id, out var s) ? s : FactorySwaps.ContainsKey(id) ? SpotFromFactory(id) : null;
             if (sp != null)
             {
@@ -292,6 +370,8 @@ namespace FPCustom
             if (o == null || spot == null || !Supported(id, a)) { Main.Log($"[optic] {a?.Id} not supported on {Tracker.NameOf(id)}"); return false; }
             var root = inst.transform;
             int layer = inst.layer;
+            // 銃身が +Y を向いている武器（Mount.YForward）：「前＝銃身・上＝-Z」の座標（Canon）で計算して、最後にその向きに回す
+            var fq = Mount.Frame(id); var fi = Quaternion.Inverse(fq);
             var mount = new GameObject(Mount.Prefix + "sight");
             mount.layer = layer;
             mount.transform.SetParent(root, false);
@@ -305,6 +385,12 @@ namespace FPCustom
             var sight = UnityEngine.Object.Instantiate(o.Go, mount.transform, false);
             sight.name = Mount.Prefix + "optic_" + o.Att;
             foreach (var ex in o.Exclude) { var c = sight.transform.Find(ex); if (c != null) UnityEngine.Object.DestroyImmediate(c.gameObject); }
+            foreach (var (ego, epos, erot, esc) in o.Extras)
+            {
+                var e = UnityEngine.Object.Instantiate(ego, sight.transform, false);
+                e.name = ego.name;
+                e.transform.localPosition = epos; e.transform.localRotation = erot; e.transform.localScale = esc;
+            }
             foreach (var mb in sight.GetComponentsInChildren<MonoBehaviour>(true)) UnityEngine.Object.DestroyImmediate(mb);
             sight.SetActive(true);
             SetLayer(sight.transform, layer);
@@ -327,6 +413,19 @@ namespace FPCustom
                 riser.transform.localPosition = new Vector3(-rb.center.x * sc.x, baseY + lift / 2f - rb.center.y * sc.y, spot.Z - rb.center.z * sc.z);
                 Skin.Apply(riser, root, Skin.Role.Body);
             }
+            // 爪（クランプ）で挟む台座のサイト：かさ上げの台（レールより幅が広い）に載せると爪が台の上に乗るだけで噛み合わない。
+            //   爪を少しだけ台に埋め込む（ユーザー指定 2026-12-19：噛み合わないものは爪部分を少しだけ埋め込む）
+            // 2026-12-19 ユーザー確認済み：PP-41 の台の上のサイトは、測った中央のすき間＋0.5mm 下げる（爪の埋め込みの代わり）
+            if (FitTable.On && SightDrop.TryGetValue((id, o.Att), out var drop)) shift.y -= drop;
+            else if (lift > 0.001f && FitTable.On && !FitTable.NoSightFix.Contains(id) && ClawEmbed.TryGetValue(o.Att, out var emb))
+            {
+                var envE = Environment.GetEnvironmentVariable("FP_CLAW_EMBED");
+                if (envE != null && float.TryParse(envE, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ee)) emb = ee;
+                shift.y -= emb;
+            }
+            // 測って計算した補正（FitTable、docs/attach_fix.md）：上下
+            var fit = FitTable.Sight(id, o.Att);
+            shift.y += fit.y;
             sight.transform.localPosition = o.Pivot + shift;
             var reticle = S(o.Ret) + shift;
 
@@ -339,12 +438,27 @@ namespace FPCustom
 
             // 構えたときのカメラの向き（照準点の向きの逆）に合わせる
             var gunRot = Quaternion.identity; var gunPos = Vector3.zero;
+            Vector3? camLook = null;   // 構えたときのカメラの向き（Canon）。サイトを銃身にまっすぐ載せる武器でも、照準点はこの向きの線上に置く（模様が画面の中央）
             var pap = AimPoint(prefab.GetComponent<DemoWeapon>());
             if (pap != null)
             {
-                var apPos = prefab.transform.InverseTransformPoint(pap.position);
-                var apRot = Quaternion.Inverse(prefab.transform.rotation) * pap.rotation;
+                var apPos = fi * prefab.transform.InverseTransformPoint(pap.position);
+                // 照準点の向き A（武器の根元の座標）：構えたカメラの向きは A の逆（Mount.YForward の武器は A の前が -Y・上が +Z）。
+                //   Canon でのカメラの向き＝fi・A⁻¹ なので、ここでの apRot は A・fq（YForward でない武器は A のまま）
+                var apRot = (Quaternion.Inverse(prefab.transform.rotation) * pap.rotation) * fq;
                 gunRot = Quaternion.Angle(apRot, Quaternion.identity) > 0.05f ? Quaternion.Inverse(apRot) : Quaternion.identity;
+                if (FitTable.On) camLook = gunRot * Vector3.forward;
+                // 銃身のリブに載せる武器：照準点の傾き（ロール）は付けない。銃にまっすぐ載せる（Double-12 は約 6° 傾いて見えた。ユーザー指摘 2026-12-18）
+                if (NoRoll.Contains(id)) gunRot = Quaternion.LookRotation(gunRot * Vector3.forward, Vector3.up);
+                // 照準点が銃身から横に約 3.3° 向いている武器（MP-9C・PP-41）：照準点の向きに合わせるとサイトが斜めに付き、傾いて・ずれて見えた。
+                //   構えたときのカメラは銃身の向き（Canon の +Z）を見ているので、サイトは銃身にまっすぐ・銃の上に垂直に載せる（2026-12-19 ユーザー指摘 2 回目）
+                if ((id != 37 || FitTable.On) && Straight.TryGetValue(id, out var sroll))
+                {
+                    if (FitTable.On && RailRoll.TryGetValue(id, out var rr)) sroll = rr;
+                    var env = Environment.GetEnvironmentVariable($"FP_SIGHT_ROLL_{id}");
+                    if (env != null && float.TryParse(env, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var er)) sroll = er;
+                    gunRot = Quaternion.AngleAxis(sroll, Vector3.forward);
+                }
                 // MPS-5・Viper も熟練度のサイト（FPRarity.SightMount）と同じ置き方：照準点の向き（模型のわずかな傾きの補正）のまま、
                 // 左右は最初の照準の線を中心に（台座が受けにまっすぐ載る）
                 gunPos = apPos + gunRot * (new Vector3(apPos.x + spot.X, 0f, 0f) - apPos);
@@ -352,21 +466,30 @@ namespace FPCustom
             // 照準の模様を銃の中心の線（最初の照準点の左右＋ X）にそろえる（照準点の向きで回した分のずれを直す）
             if (pap != null)
             {
-                var want = prefab.transform.InverseTransformPoint(pap.position).x + spot.X;
+                var want = FitTable.On && PlaneD.ContainsKey(id) ? PlaneX(id, (gunPos + gunRot * reticle).y) + BodyXFix(id) : FitTable.On && CentreOnBody.Contains(id) ? BodyX(id) + BodyXFix(id) : (fi * prefab.transform.InverseTransformPoint(pap.position)).x + spot.X + fit.x;
                 gunPos.x += want - (gunPos + gunRot * reticle).x;
             }
+            else gunPos.x = spot.X + fit.x;   // 照準点の無い武器：模様を X（銃身の中心の線）に
+            if (GunRoll.TryGetValue(id, out var roll))
+            {
+                var ret0 = gunPos + gunRot * reticle;
+                gunRot = Quaternion.AngleAxis(roll, Vector3.forward) * gunRot;
+                gunPos = ret0 - gunRot * reticle;
+            }
+            if (pap == null && MinReticle.TryGetValue(id, out var line) && (gunPos + reticle).y > line + 0.001f)
+                Main.Log($"[optic] {o.Att} on {Tracker.NameOf(id)}: reticle {(gunPos + reticle).y - line:F4} above the eye line");
             Transform body = spot.Body != null ? root.Find(spot.Body) : null;
             Transform pBody = spot.Body != null ? prefab.transform.Find(spot.Body) : null;
             if (body != null && pBody != null)
             {
                 var p = prefab.transform;
                 mount.transform.SetParent(body, false);
-                mount.transform.localPosition = pBody.InverseTransformPoint(p.TransformPoint(gunPos));
-                mount.transform.localRotation = Quaternion.Inverse(pBody.rotation) * (p.rotation * gunRot);
+                mount.transform.localPosition = pBody.InverseTransformPoint(p.TransformPoint(fq * gunPos));
+                mount.transform.localRotation = Quaternion.Inverse(pBody.rotation) * (p.rotation * fq * gunRot);
                 var ls = pBody.lossyScale; var ps = p.lossyScale;
                 mount.transform.localScale = new Vector3(ps.x / ls.x, ps.y / ls.y, ps.z / ls.z);
             }
-            else { mount.transform.localPosition = gunPos; mount.transform.localRotation = gunRot; }
+            else { mount.transform.localPosition = fq * gunPos; mount.transform.localRotation = fq * gunRot; }
             if (spot.Borrow is { Ready: true } bw && bw.Find(Tracker.ItemById(bw.WeaponId)?.Weapon?.transform) is { } bsrc)
             {
                 var rail = UnityEngine.Object.Instantiate(bsrc.gameObject, mount.transform, false);
@@ -380,27 +503,42 @@ namespace FPCustom
                 rail.transform.localScale = L.lossyScale;
             }
             var retRoot = gunPos + gunRot * reticle;
-            var camFwd = gunRot * Vector3.forward;
-            LastReticle = retRoot;
-            ReticleById[id] = retRoot;
+            var camFwd = camLook ?? gunRot * Vector3.forward;
+            LastReticle = fq * retRoot;   // テスト用は武器の根元の座標
+            ReticleById[id] = fq * retRoot;
 
             // 照準点を照準の模様の中心の線上へ（前後の位置は元のまま）
             var ap = AimPoint(inst.GetComponent<DemoWeapon>());
             if (ap != null)
             {
-                var local = pap != null ? prefab.transform.InverseTransformPoint(pap.position) : root.InverseTransformPoint(ap.position);
+                var local = fi * (pap != null ? prefab.transform.InverseTransformPoint(pap.position) : root.InverseTransformPoint(ap.position));
                 float len = Mathf.Abs(camFwd.z) > 0.1f ? (retRoot.z - local.z) / camFwd.z : 0f;
                 var newAp = retRoot - camFwd * len;
-                LastAim = new Vector3(newAp.x, newAp.y, local.z);
-                ap.position = root.TransformPoint(LastAim);
-                AlignBullet(inst, prefab, LastAim, camFwd);
+                var aimCanon = new Vector3(newAp.x, newAp.y, local.z);
+                LastAim = fq * aimCanon;
+                // 構えたときゲームのカメラは照準点から少しずれる（武器ごとにほぼ一定。attads の CAMOFF）。その分だけ照準点を逆へ置き、カメラを模様の中心の線に乗せる
+                ap.position = root.TransformPoint(LastAim - fq * FitTable.Aim(id, o.Att));
+                // カメラの傾き（ロール）を銃に合わせる：向きはそのまま（模様は画面の中央）、上を銃の上に
+                if (FitTable.On && CentreOnBody.Contains(id) && !float.IsNaN(ApRollTest))
+                {
+                    var camC = Quaternion.LookRotation(camFwd, Vector3.up) * Quaternion.AngleAxis(ApRollTest + (ApRoll.TryGetValue(id, out var apr) ? apr : 0f), Vector3.forward);
+                    ap.rotation = root.rotation * Quaternion.Inverse(camC) * Quaternion.Inverse(fq);
+                }
+                AlignBullet(inst, prefab, LastAim, fq * camFwd, fq * Vector3.forward);
+            }
+            if (o.LensGlass != null && o.LensMat != null)
+            {
+                MeshRenderer glass = null;
+                foreach (var r in sight.GetComponentsInChildren<MeshRenderer>(true)) if (r.gameObject.name == o.LensGlass) { glass = r; break; }
+                if (glass != null) Lens.Attach(inst, glass, o.LensMat);
+                else Main.Log($"[optic] {o.Att}: lens glass not found in the copy");
             }
             Main.Log($"[optic] {o.Att} on {Tracker.NameOf(id)}: base=({spot.X:F4},{baseY:F4},{spot.Z:F4}) reticle=({retRoot.x:F4},{retRoot.y:F4},{retRoot.z:F4})");
             return true;
         }
 
         // 弾は発射点から前へ飛ぶ。発射点を「銃口と同じ前後位置の、照準の線の上」に移し、向きを照準の線と同じにする（距離に関係なく照準の位置に当たる）
-        static void AlignBullet(GameObject inst, GameObject prefab, Vector3 aim, Vector3 camFwd)
+        static void AlignBullet(GameObject inst, GameObject prefab, Vector3 aim, Vector3 camFwd, Vector3 gunFwd)
         {
             var sp = Ballistic(inst)?.PhysicalBulletSpawnPoint;
             var psp = Ballistic(prefab)?.PhysicalBulletSpawnPoint;
@@ -408,7 +546,8 @@ namespace FPCustom
             var p = prefab.transform;
             var pos = p.InverseTransformPoint(psp.position);
             var fwd = p.InverseTransformDirection(psp.forward);
-            float len = Mathf.Abs(camFwd.z) > 0.1f ? (pos.z - aim.z) / camFwd.z : 0f;
+            float cf = Vector3.Dot(camFwd, gunFwd);   // 銃身の向き（ふつうは +Z。Mount.YForward の武器は +Y）の成分
+            float len = Mathf.Abs(cf) > 0.1f ? Vector3.Dot(pos - aim, gunFwd) / cf : 0f;
             var newPos = aim + camFwd * len;
             var parent = psp.parent != null ? psp.parent : p;
             var parentRot = Quaternion.Inverse(p.rotation) * parent.rotation;
@@ -423,29 +562,46 @@ namespace FPCustom
             var srcRoot = Tracker.ItemById(o.WeaponId)?.Weapon?.transform;
             var t = srcRoot?.Find(o.Path);
             if (t == null) return false;
+            // 複製元の武器の根元の座標を Canon（前＝+Z・上＝+Y）に（銃身が +Y を向いている SR-20S などから複製するとき）
+            var sfi = Quaternion.Inverse(Mount.Frame(o.WeaponId));
+            var toCanon = Matrix4x4.Rotate(sfi) * srcRoot.worldToLocalMatrix;
+            o.Extras.Clear();
+            foreach (var ep in o.Extra)
+            {
+                var e = srcRoot.Find(ep);
+                if (e == null) { Main.Log($"[optic] source {o.Att}: {ep} not found"); return false; }
+                var ts0 = t.lossyScale; var es = e.lossyScale;
+                o.Extras.Add((e.gameObject, t.InverseTransformPoint(e.position), Quaternion.Inverse(t.rotation) * e.rotation, new Vector3(es.x / ts0.x, es.y / ts0.y, es.z / ts0.z)));
+            }
+            if (o.LensGlass != null)
+            {
+                o.LensMat = srcRoot.GetComponent<DemoWeapon>()?.screenLensMaterial;
+                if (o.LensMat == null) { Main.Log($"[optic] source {o.Att}: no lens material"); return false; }
+            }
             o.Go = t.gameObject;
-            o.Bounds = Bounds(t, srcRoot, o.Exclude);
-            var ret = o.Reticle != null ? t.Find(o.Reticle) : null;
-            if (ret != null) o.Ret = Bounds(ret, srcRoot, null).center;
+            o.Bounds = Bounds(t, toCanon, o.Exclude);
+            var ret = o.ReticlePath != null ? srcRoot.Find(o.ReticlePath) : o.Reticle != null ? t.Find(o.Reticle) : null;
+            if (ret != null) o.Ret = Bounds(ret, toCanon, null).center;
             else if (o.ReticleSub >= 0 && t.GetComponent<MeshFilter>()?.sharedMesh is { } mesh && o.ReticleSub < mesh.subMeshCount)
-                o.Ret = (srcRoot.worldToLocalMatrix * t.localToWorldMatrix).MultiplyPoint3x4(mesh.GetSubMesh(o.ReticleSub).bounds.center);
+                o.Ret = (toCanon * t.localToWorldMatrix).MultiplyPoint3x4(mesh.GetSubMesh(o.ReticleSub).bounds.center);
             else o.Ret = o.Bounds.center;
-            o.Pivot = srcRoot.InverseTransformPoint(t.position);
-            o.Rot = Quaternion.Inverse(srcRoot.rotation) * t.rotation;
+            o.Pivot = toCanon.MultiplyPoint3x4(t.position);
+            o.Rot = sfi * (Quaternion.Inverse(srcRoot.rotation) * t.rotation);
             var rs = srcRoot.lossyScale; var ts = t.lossyScale;
             o.Scale = new Vector3(ts.x / rs.x, ts.y / rs.y, ts.z / rs.z);
             Main.Log($"[optic] source {o.Att}: bounds min=({o.Bounds.min.x:F4},{o.Bounds.min.y:F4},{o.Bounds.min.z:F4}) max=({o.Bounds.max.x:F4},{o.Bounds.max.y:F4},{o.Bounds.max.z:F4}) reticle=({o.Ret.x:F4},{o.Ret.y:F4},{o.Ret.z:F4})");
             return true;
         }
 
-        static Bounds Bounds(Transform obj, Transform root, string[] exclude)
+        static Bounds Bounds(Transform obj, Transform root, string[] exclude) => Bounds(obj, root.worldToLocalMatrix, exclude);
+        static Bounds Bounds(Transform obj, Matrix4x4 toRoot, string[] exclude)
         {
             bool first = true; var all = new Bounds();
             foreach (var mf in obj.GetComponentsInChildren<MeshFilter>(true))
             {
                 var mesh = mf.sharedMesh;
                 if (mesh == null || (exclude != null && Excluded(mf.transform, obj, exclude))) continue;
-                var m = root.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                var m = toRoot * mf.transform.localToWorldMatrix;
                 var mb = mesh.bounds;
                 for (int i = 0; i < 8; i++)
                 {

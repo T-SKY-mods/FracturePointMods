@@ -21,12 +21,16 @@ namespace FPCustom
         public static void Register()
         {
             TestMode.ExternalScenarios["custlaserads"] = () => Steps();
+            TestMode.ExternalScenarios["custlaser23"] = () => Steps(new HashSet<int> { 30, 31, 32, 33, 34, 35, 36, 37 }, withGrip: true);   // Update 23 の武器（グリップと一緒にも）
             TestMode.ExternalScenarios["custlaserqbz"] = () => Steps(new HashSet<int> { 3 });
         }
 
         static void ResetAll(int id) { foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null); }
 
-        public static List<(string, Action)> Steps(HashSet<int> only = null)
+        // 動きの確認（AnimLab）のポイントエイム中に、付けたレーザーの光線と先の点を測る
+        public static void MeasureForAnim(int id, string name, string cfg) => Measure(id, name, cfg, "wheel", false);
+
+        public static List<(string, Action)> Steps(HashSet<int> only = null, bool withGrip = false)
         {
             var s = new List<(string, Action)>();
             s.Add(("setup", () => { Directory.CreateDirectory(ShotDir); foreach (var f in Directory.GetFiles(ShotDir, "wheel_*.png")) File.Delete(f); }));
@@ -39,11 +43,14 @@ namespace FPCustom
                 if (lasers.Count == 0) continue;
                 var factory = lasers.FirstOrDefault(a => Catalog.IsFactory(a, id));
                 var name = Tracker.NameOf(id);
-                string cfg = factory != null ? "vanilla" : "added";
+                foreach (var grip in withGrip ? new string[] { null }.Concat(Catalog.For(id, Cat.Grip).Where(a => !Catalog.IsFactory(a, id) && a.Source != Source.StatsOnly).Select(a => a.Id)).ToArray() : new string[] { null })
+                {
+                string cfg = (factory != null ? "vanilla" : "added") + (grip != null ? "+" + grip : "");
                 s.Add(($"add {id}", () =>
                 {
                     ResetAll(id);
                     if (factory == null) Store.SetForTest(id, Cat.SideRail, lasers[0].Id);
+                    if (grip != null) Store.SetForTest(id, Cat.Grip, grip);
                     if (!Tracker.Held.Any(h => h.Roll.WeaponId == id))
                     {
                         while (Tracker.Held.Count >= 3) Refs.Bag.MoveWeaponToStash(Tracker.ItemById(Tracker.Held.First(h => h.Roll.WeaponId != id).Roll.WeaponId));
@@ -74,6 +81,7 @@ namespace FPCustom
                 s.Add(("wait", () => { }));
                 s.Add(($"cleanup {id}", () => { ResetAll(id); Tracker.ApplyAll(); Refs.Bag.MoveWeaponToStash(Tracker.ItemById(id)); }));
                 s.Add(("wait", () => { }));
+                }
             }
             return s;
         }
@@ -100,9 +108,9 @@ namespace FPCustom
             else Main.Log($"[wheel] [{id}] {name}: no wheel aim in the game");
             if (ap != null) Check($"{name} {cfg}: camera on the wheel aim point", (camLocal - root.InverseTransformPoint(ap.position)).magnitude < 0.01f);
 
-            var lines = root.GetComponentsInChildren<LineRenderer>(true).Where(l => l.gameObject.name == "Lazer").ToList();
+            var lines = root.GetComponentsInChildren<LineRenderer>(true).Where(l => l.gameObject.name == "Lazer" && l.enabled).ToList();   // 隠した最初のレーザー（F-57 のライト）は数えない
             // SP-320 の最初のレーザーは形だけ（光線が無い）。付けたレーザーには光線が 1 本
-            if (cfg == "added") Check($"{name} {cfg}: one laser beam", lines.Count == 1);
+            if (cfg.StartsWith("added") || cfg.StartsWith("anim")) Check($"{name} {cfg}: one laser beam", lines.Count == 1);
             else Main.Log($"[wheel] [{id}] {name}: {lines.Count} beam(s) in the game");
             foreach (var l in lines)
             {
@@ -151,8 +159,15 @@ namespace FPCustom
                 }
                 Main.Log($"[wheel] [{id}] {cfg}: point '{SightLab.RelPath(lt, root)}' hit={hit} dist={(tip - cam.transform.position).magnitude:F1}m dotScreen={S(st)} dots={dots.Length} dotActive={(dot != null && dot.gameObject.activeInHierarchy)} dotAt={(dot != null ? (dot.position - tip).magnitude.ToString("F3") : "-")} covered=[{string.Join(",", covered)}]");
                 // QBZ 191 はレーザーを付けたときだけ目の位置を上げて、照星の先の丸に点が隠れないようにしている（Mount.LiftWheelAim）
-                Check($"{name} {cfg}: laser dot not hidden by the gun or hands", !covered.Contains("dot"));
-                Check($"{name} {cfg}: end of the beam not hidden by the gun or hands", !covered.Contains("beam50%"));
+                // SR-20S はゲームにポイントエイムが無く、スコープを覗く構えだけ（点はスコープの中）。見えるかは測るだけ
+                if (sg == null || sg.Count < 2) Main.Log($"[wheel] [{id}] {name} {cfg}: no point aim in the game, laser seen beside the scope only");
+                else
+                {
+                    Check($"{name} {cfg}: laser dot not hidden by the gun or hands", !covered.Contains("dot"));
+                    // PP-41 のポイントエイムは銃身に沿って見る構えで、光線は銃の陰を通る（先の点は見える）
+                    if (id == 33) Main.Log($"[wheel] [{id}] {name} {cfg}: beam along the gun in this aim (dot checked only)");
+                    else Check($"{name} {cfg}: end of the beam not hidden by the gun or hands", !covered.Contains("beam50%"));
+                }
             }
         }
 
@@ -201,7 +216,10 @@ namespace FPCustom
                 if (offs.Count == 0) continue;
                 var mean = new Vector2(offs.Average(o => o.x), offs.Average(o => o.y));
                 Main.Log($"[wheel] [{id}] {cfg}: bullets vs laser dot at {tipD:F1}m (cm right,up): mean=({mean.x:F1},{mean.y:F1}) each=[{string.Join(" ", offs.Select(o => $"({o.x:F1},{o.y:F1})"))}]");
-                if (hit) Check($"{name} {cfg}: bullets land on the laser dot (mean {mean.magnitude:F1}cm at {tipD:F1}m)", mean.magnitude < 5f);
+                // レーザーは銃身と平行に近く、近い壁では銃身からの距離だけずれる（F-57 の最初からのライトも同じ）。その距離 +1cm まで
+                float railCm = sp != null ? Vector3.Cross(lt.position - sp.position, sp.forward).magnitude * 100f : 0f;
+                float limit = Mathf.Max(5f, railCm + 1f);
+                if (hit) Check($"{name} {cfg}: bullets land on the laser dot (mean {mean.magnitude:F1}cm at {tipD:F1}m, laser {railCm:F1}cm off the bore)", mean.magnitude < limit);
             }
         }
 

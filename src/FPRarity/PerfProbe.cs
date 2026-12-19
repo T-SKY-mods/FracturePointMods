@@ -160,6 +160,7 @@ namespace FPRarity
 
         static void TimerPost(long __state, System.Reflection.MethodBase __originalMethod)
         {
+            if (__state == 0) return;   // 前処理が走らなかった呼び出し（build 27479962 の GameLocalization・GamepadSupport で起きる。時間が起動からの値になる）
             double ms = (Stopwatch.GetTimestamp() - __state) * 1000.0 / Stopwatch.Frequency;
             var key = __originalMethod.DeclaringType.FullName.Replace("Il2Cpp", "") + "." + __originalMethod.Name;
             if (ms > (Real ? 3 : 8) && __originalMethod.DeclaringType != typeof(UnityEngine.Physics)) Main.Log($"[perf] slow {key} {ms:0.0}ms t={Time.time:0.00} bullets={Il2CppBallistics.BulletHandler.instance?.Bullets?.Count} raycast this frame max {_rayMaxFrame:0.0}ms mono gc {System.GC.CollectionCount(0)}/{System.GC.CollectionCount(1)}/{System.GC.CollectionCount(2)} il2cpp gc {Il2CppSystem.GC.CollectionCount(0)}");
@@ -293,6 +294,8 @@ namespace FPRarity
             for (int i = 0; i < 12; i++) steps.Add(("wait load", () => { }));
             steps.Add(("enter elevator + move", () => EndlessProbe.EnterAndMove()));
             for (int i = 0; i < 16; i++) steps.Add(("wait / pick card", EndlessProbe.PickCard));
+            // ボスの階：ボタンを押してボスを出す（build 27479962 から）
+            if (boss) for (int i = 0; i < 60; i++) steps.Add(("wait boss room (press the button)", EndlessBoss.PressBossButtonForTest));
             steps.Add(("run", () => { MelonCoroutines.Start(KillProbe ? RunKills() : _fight ? RunFight() : Run(boss)); }));
             for (int i = 0; i < 400; i++) steps.Add(("wait", () => { if (_done) TestMode.SkipWaitsForTest(); }));
             steps.Add(("cleanup", (Action)(() =>
@@ -357,7 +360,7 @@ namespace FPRarity
                     long t0 = Stopwatch.GetTimestamp();
                     dw.hitManager.Fire();
                     long t1 = Stopwatch.GetTimestamp();
-                    if (c != null) TestMode.Call(Il2CppBallistics.BulletHandler.instance, "BulletHit", bw, c, null, (c.transform.position - fps.transform.position).normalized, c.transform.position, bw.MaxBulletSpeed, 0f);
+                    if (c != null) TestMode.BulletHit(bw, c, (c.transform.position - fps.transform.position).normalized, bw.MaxBulletSpeed);
                     long t2 = Stopwatch.GetTimestamp();
                     bw.MuzzleDamage = dmg;
                     _fireMs += (t1 - t0) * 1000.0 / Stopwatch.Frequency; _hitMs += (t2 - t1) * 1000.0 / Stopwatch.Frequency; _fireN++;
@@ -557,7 +560,7 @@ namespace FPRarity
                 long t0 = Stopwatch.GetTimestamp();
                 try
                 {
-                    if (bullet) { bw.MuzzleDamage = 1e6f; TestMode.Call(Il2CppBallistics.BulletHandler.instance, "BulletHit", bw, part, null, (part.transform.position - fps.transform.position).normalized, part.transform.position, bw.MaxBulletSpeed, 0f); }
+                    if (bullet) { bw.MuzzleDamage = 1e6f; TestMode.BulletHit(bw, part, (part.transform.position - fps.transform.position).normalized, bw.MaxBulletSpeed); }
                     else e.TakeDamage(1e6f);
                 }
                 catch (Exception ex) { Main.Log("[kill] failed: " + ex.Message); }

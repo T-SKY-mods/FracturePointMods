@@ -134,6 +134,9 @@ namespace FPRarity
             for (int i = 0; i < 12; i++) steps.Add(("wait load", () => { }));
             steps.Add(("enter elevator + move", () => EnterAndMove()));
             for (int i = 0; i < 15; i++) steps.Add(("wait", () => { }));
+            // ボス部屋の準備（雑魚・ボスを増やす）ができるまで待つ（build 27479962 から階を作るのがエレベーターに乗った後になり、時間が読めない）
+            for (int i = 0; i < 60; i++) steps.Add(("wait boss room (press the button)", EndlessBoss.PressBossButtonForTest));
+            steps.Add(("wait", () => { })); steps.Add(("wait", () => { }));
             steps.Add(("hit every boss", () =>
             {
                 var bosses = AllBosses();
@@ -274,6 +277,7 @@ namespace FPRarity
             if (el == null || fps == null) { Main.Log($"[endless] elevator={el != null} fps={fps != null}"); return; }
             var col = el.EnterCollider;
             var pos = col != null ? col.bounds.center : el.transform.position;
+            foreach (var m in el.GetComponentsInChildren<MeshCollider>(true)) if (m.name == "Elevator" && (el.levelParent == null || !m.transform.IsChildOf(el.levelParent))) pos = new Vector3(m.bounds.center.x, el.transform.position.y + .05f, m.bounds.center.z);   // 箱の中央（EnterCollider は扉のすぐ外）
             var cc = fps.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
             fps.transform.position = pos;

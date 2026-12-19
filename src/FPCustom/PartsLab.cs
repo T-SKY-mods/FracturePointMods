@@ -38,7 +38,7 @@ namespace FPCustom
                 {
                     Main.Log($"[plab] [{w.Id}] {w.GetName()} grip={string.Join(",", Catalog.For(w.Id, Cat.Grip).Select(a => a.Id))} muzzle={string.Join(",", Catalog.For(w.Id, Cat.Muzzle).Select(a => a.Id))}");
                     var afg = Catalog.Get("angled_grip");
-                    if (!Catalog.IsPistol(w.Id) && Grips.Supported(w.Id, afg)) Shot(w, afg);
+                    if (!Catalog.IsPistol(w.Id) && Catalog.For(w.Id, Cat.Grip).Contains(afg)) Shot(w, afg);
                     if (Catalog.IsPistol(w.Id)) StockShot(w);
                     OpticBack(w);
                     foreach (var id in new[] { "suppressor", "p_compensator" })
@@ -201,7 +201,9 @@ namespace FPCustom
         {
             var prefab = wi.Weapon?.gameObject;
             var pap = prefab.GetComponent<Il2CppDemo.Scripts.Runtime.Item.Weapon>()?.scopeGroups;
-            float gunX = pap != null && pap.Count > 0 && pap[0].attachments.Count > 0 ? prefab.transform.InverseTransformPoint(pap[0].attachments[0].aimPoint.position).x : 0f;
+            // 銃身が +Y の武器（Mount.YForward）は、模型がわずかに傾いているので、サイトを置くときと同じ向き（Canon）で比べる
+            var fi = Quaternion.Inverse(Mount.Frame(wi.Id));
+            float gunX = pap != null && pap.Count > 0 && pap[0].attachments.Count > 0 ? (fi * prefab.transform.InverseTransformPoint(pap[0].attachments[0].aimPoint.position)).x : 0f;
             foreach (var a in Catalog.For(wi.Id, Cat.Sight))
             {
                 if (Catalog.IsFactory(a, wi.Id) || Optics.Get(a) == null) continue;
@@ -214,7 +216,7 @@ namespace FPCustom
                     if (!Optics.Apply(go, prefab, wi.Id, a)) continue;
                     var opt = go.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == Mount.Prefix + "optic_" + a.Id);
                     var ob = Lab.MeshBounds(opt, go.transform);
-                    var ret = Optics.LastReticle;
+                    var ret = fi * Optics.LastReticle;
                     // 銃の中心の線＝最初の照準点の左右（ハンドガンはスライドの中心のずれ X を足す）。サイトの本体の描画の範囲は横のつまみ等で左右非対称なので記録だけ
                     float center = gunX + (Optics.SpotFor(wi.Id)?.X ?? 0f), off = ret.x - center;
                     Main.Log($"[plab] OPTICX [{wi.Id}] {wi.GetName()} {a.Id}: body x={ob.min.x:F4}..{ob.max.x:F4} center={ob.center.x:F4} width={ob.size.x:F4} reticle x={ret.x:F4} gun x={center:F4} off={off:F4}");
@@ -359,9 +361,9 @@ namespace FPCustom
                     }
                 }
                 {
-                    // 付けられるストック：VP70 はハンマーの無いハンドガン（SP-320・G-18C・CV-1・GSH）だけ。木製・スケルトン・M93R は全部
+                    // 付けられるストック：VP70 はハンマーの無いハンドガン（SP-320・G-18C・CV-1・GSH・F-57）だけ。木製・スケルトン・M93R は全部
                     var ids = Catalog.For(wi.Id, Cat.Stock).Select(a => a.Id).ToList();
-                    bool hammerless = wi.Id is 9 or 13 or 23 or 24;
+                    bool hammerless = wi.Id is 9 or 13 or 23 or 24 or 37;
                     bool ok = ids.Contains("p_stock") && ids.Contains("p_wood_stock") && ids.Contains("p_frame_stock") && ids.Contains("p_poly_stock") == hammerless && ids.Count == (hammerless ? 4 : 3);
                     Main.Log($"[test] CHECK {wi.GetName()}: stocks offered [{string.Join(", ", ids)}]: {(ok ? "PASS" : "FAIL")}");
                 }

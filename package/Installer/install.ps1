@@ -14,12 +14,12 @@ $MlUrl     = 'https://github.com/LavaGang/MelonLoader/releases/download/v0.7.3/M
 $MlSha256  = '5B2B2F3D1CD42B59EC886C5BDC2663EDAE87A0097A4F4A8F58C0965A99DDA416'
 $SaveDir   = Join-Path $env:USERPROFILE 'AppData\LocalLow\Kyrylo Burlaka\Fracture Point Release'
 $RegKey    = 'HKCU\Software\Kyrylo Burlaka\Fracture Point Release'
-$Mods      = 'FPModOption', 'FPRarity', 'FPSurvival', 'FPCustom', 'FPOptimize', 'FPHitMarker', 'FPEndless'
-$Models    = 'FPRarity', 'FPCustom'
+$Mods      = 'FPModOption', 'FPRarity', 'FPSurvival', 'FPCustom', 'FPOptimize', 'FPHitMarker', 'FPEndless', 'FPExtraMaps'
+$Models    = 'FPRarity', 'FPCustom', 'FPExtraMaps'
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-Write-Host 'Fracture Point MODs 1.6.2 installer' -ForegroundColor White
+Write-Host 'Fracture Point MODs 1.7.0 installer' -ForegroundColor White
 
 # --- 1. game folder ---
 $GameDir = Resolve-GameDir $GameDir
@@ -79,6 +79,15 @@ else {
 # --- 4. mod files ---
 Step 'Installing the mods'
 New-Item -ItemType Directory -Force (Join-Path $GameDir 'Mods') | Out-Null
+# renamed mod: the mall map mod was FPMall, now FPExtraMaps. Remove the old DLL (both would run) and move its folder (settings).
+$old = Join-Path $GameDir 'Mods\FPMall.dll'
+if (Test-Path $old) { Remove-Item -Force $old; Ok 'Removed the old Mods\FPMall.dll (renamed to FPExtraMaps)' }
+$oldData = Join-Path $GameDir 'UserData\FPMall'; $newData = Join-Path $GameDir 'UserData\FPExtraMaps'
+if (Test-Path $oldData) {
+    if (-not (Test-Path $newData)) { Move-Item $oldData $newData }
+    else { foreach ($e in Get-ChildItem -Force $oldData) { $to = Join-Path $newData $e.Name; if (-not (Test-Path $to)) { Move-Item $e.FullName $to } } ; if (-not (Get-ChildItem -Force $oldData)) { Remove-Item $oldData } }
+    Ok 'Moved UserData\FPMall to UserData\FPExtraMaps'
+}
 foreach ($m in $Mods) {
     Copy-Item -Force (Join-Path $Pkg "Mods\$m.dll") (Join-Path $GameDir "Mods\$m.dll")
     Ok "Mods\$m.dll"

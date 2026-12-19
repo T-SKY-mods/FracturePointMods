@@ -178,7 +178,7 @@ namespace FPCustom
             s.Add(("page", () =>
             {
                 Check("customize page open, mastery page closed", CustomUi.IsOpen && !(Link.MasteryOpen?.Invoke() ?? false));
-                Check($"29 weapons listed (all but the RPG) ({CustomUi.CardCount})", CustomUi.CardCount == 29);
+                { int want = Tracker.Inv.WeaponData.Weapons.ToArray().Count(w => Catalog.Eligible(w)); Check($"{want} weapons listed (all that can take parts; not the RPG) ({CustomUi.CardCount})", CustomUi.CardCount == want); }
                 CustomUi.SelectForTest(_rifle);
                 for (int r = 0; r < Catalog.CatsFor(_rifle).Length; r++) Core.Log($"[test] AK-12 row {r}: {CustomUi.RowForTest(r)}");
                 Shot("cust_1_ak12");
@@ -213,6 +213,14 @@ namespace FPCustom
                 Store.SetForTest(_rifle, Cat.Stock, null);
                 Store.UnlockForTest(_rifle, "stock_prs", false);
             }));
+            // Update 23 の武器の見本：ほかの武器と同じく銃口が右（2026-12-19 ユーザー指摘：銃口が上になっていた）
+            foreach (var pid0 in new[] { 30, 32, 33, 34, 35, 36, 37 })
+            {
+                int pid = pid0;
+                s.Add(($"select {pid}", () => { if (Catalog.Eligible(Tracker.ItemById(pid))) CustomUi.SelectForTest(pid); }));
+                Wait(s);
+                s.Add(($"preview {pid}", () => { if (Catalog.Eligible(Tracker.ItemById(pid))) Preview.Save(Path.Combine(ShotDir, $"cust_prev_{pid}.png")); }));
+            }
             s.Add(("unlock + attach on AKMS", () =>
             {
                 CustomUi.SelectForTest(4);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using FPModOption;
 using Il2Cpp;
@@ -88,9 +88,7 @@ namespace FPEndless
         public static void ResetDepth() => _depth = 0;   // 途中で例外が出て後処理が呼ばれなかったときのため（毎フレーム）
 
         // ---------- 戦利品の運 ----------
-        //   ゲームの選び方（GetSingleLoot）で同じ種類の候補を何個か引き、レアリティが高いほど選ばれやすくする（運が 1 なら元のまま）。
         //   武器はレアリティmod があればそちらの抽選（Link.Luck）に任せる。弾薬・回復・防具・マガジン・お金は変えない
-        const int Candidates = 10;   // 候補が少ないと、運が高くても良い物が候補に入らない（2026-11-29 6 → 10）
         static bool _inLoot;
         static void Loot_Post(SpawnableLoot __instance, Il2CppSystem.Collections.Generic.List<LootDrop> __result)
         {
@@ -114,30 +112,55 @@ namespace FPEndless
             finally { _inLoot = false; LootMs += sw.Elapsed.TotalMilliseconds; }
         }
 
+        // play4（2026-12-13 ユーザー指定）：高レアが多く出るのは良いが、同じレアリティの中では偏らず「ランダム」に。
+        //   1) レアリティ：本編の引き（GetSingleLoot。階が上がるほど高レアが出やすい本編の重みがそのまま入る）で候補を引き、
+        //      運が高いほど高いレアリティの候補を選びやすくする → 選んだ候補の「レアリティ」だけを使う
+        //   2) 物：その場所の表（この SpawnableLoot の lootDrop ＝ その場所に合う物）の中の、同じレアリティの物から等確率に 1 つ
+        //      （表の中の重複・本編の重みで一部の物に偏らない）
+        static readonly Dictionary<IntPtr, (int n, Dictionary<int, List<LootDrop>> tiers)> _tiers = new();
+        public static void ClearTierCache() { _tiers.Clear(); _base.Clear(); LootIds.Clear(); }
+        static Dictionary<int, List<LootDrop>> TiersOf(SpawnableLoot t, LootDrop.DropType type)
+        {
+            var list = t.lootDrop; int n = list != null ? list.Count : 0;
+            if (_tiers.TryGetValue(t.Pointer, out var c) && c.n == n * 16 + (int)type) return c.tiers;
+            var tiers = new Dictionary<int, List<LootDrop>>(); var seen = new HashSet<int>();
+            for (int i = 0; i < n; i++)
+            {
+                var d = list[i]; if (d == null || d.dropType != type || !seen.Add(d.ItemIndex)) continue;
+                int r = RarityOf(t, d); if (!tiers.TryGetValue(r, out var l)) tiers[r] = l = new List<LootDrop>(); l.Add(d);
+            }
+            _tiers[t.Pointer] = (n * 16 + (int)type, tiers); return tiers;
+        }
+        public static int LastTier = -1;   // テスト用
+        // レアリティの決め方：本編の表のレアリティの割合（その表を本編のまま引いた割合、本編の階の重みが入る）を LuckCurve で運に合わせる
+        //   （2026-12-13 に弱めた 運^(0.5t) では運が最大でも低レアが多かった → 2026-12-15 ユーザー指定の割合にした）
+        static readonly Dictionary<(IntPtr, int, int), float[]> _base = new();
+        public static int Floor() { try { return Math.Max(1, PlayerPrefs.GetInt("currentFloor", 1)); } catch { return 1; } }
+        static int GenFloor() { try { var g = SpawnableLoot.GeneratingFloor; return g.HasValue ? g.Value : -1; } catch { return -1; } }
+        static float[] BaseShares(SpawnableLoot t, LootDrop.DropType type)
+        {
+            var key = (t.Pointer, (int)type, GenFloor());
+            if (_base.TryGetValue(key, out var p)) return p;
+            p = new float[5]; int n = 0;
+            for (int k = 0; k < 400 && n < 160; k++) { var d = t.GetSingleLoot(); if (d == null || d.dropType != type) continue; int r = RarityOf(t, d); if (r >= 0 && r < 5) { p[r]++; n++; } }
+            if (n > 0) for (int r = 0; r < 5; r++) p[r] /= n;
+            _base[key] = p; return p;
+        }
+        public static float[] TierChances(SpawnableLoot t, LootDrop.DropType type, int floor, float luck)
+        {
+            var tiers = TiersOf(t, type); return LuckCurve.Apply(BaseShares(t, type), floor, luck, tiers.ContainsKey);
+        }
         static LootDrop Reroll(SpawnableLoot t, LootDrop first)
         {
-            var cands = new List<LootDrop> { first };
-            for (int tries = 0; cands.Count < Candidates && tries < Candidates * 6; tries++)
-            {
-                var d = t.GetSingleLoot();
-                if (d != null && d.dropType == first.dropType) cands.Add(d);
-            }
-            float total = 0f; var w = new float[cands.Count];
-            for (int i = 0; i < cands.Count; i++) { w[i] = Tuning.Tilt(RarityOf(t, cands[i]), Tuning.Luck); total += w[i]; }
-            float r = (float)Rng.NextDouble() * total;
-            for (int i = 0; i < cands.Count; i++) { r -= w[i]; if (r <= 0f) return cands[i]; }
-            return cands[cands.Count - 1];
+            var tiers = TiersOf(t, first.dropType); if (tiers.Count == 0) return first;
+            var q = TierChances(t, first.dropType, Floor(), Tuning.Luck);
+            float r = (float)Rng.NextDouble(); int tier = -1;
+            for (int k = 0; k < 5; k++) { if (q[k] <= 0f) continue; tier = k; r -= q[k]; if (r <= 0f) break; }
+            if (tier < 0 || !tiers.TryGetValue(tier, out var same) || same.Count == 0) return first;
+            LastTier = tier;
+            return same[Rng.Next(same.Count)];
         }
 
-        public static int RarityOf(SpawnableLoot t, LootDrop d)
-        {
-            try
-            {
-                if (d.dropType == LootDrop.DropType.Item && t.LootData != null && d.ItemIndex >= 0 && d.ItemIndex < t.LootData.Loot.Count) return (int)t.LootData.Loot[d.ItemIndex].GetRarity();
-                if (d.dropType == LootDrop.DropType.Weapon && t.WeaponData != null && d.ItemIndex >= 0 && d.ItemIndex < t.WeaponData.Weapons.Count) return (int)t.WeaponData.Weapons[d.ItemIndex].GetRarity();
-            }
-            catch { }
-            return 0;
-        }
+        public static int RarityOf(SpawnableLoot t, LootDrop d) => LootIds.Rarity(t, d);   // 番号（Id）で引く
     }
 }

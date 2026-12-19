@@ -96,6 +96,7 @@ namespace FPRarity
             if (el == null || fps == null) { Main.Log("[legstat] no elevator / player"); return; }
             var col = el.EnterCollider;
             var pos = col != null ? col.bounds.center : el.transform.position;
+            foreach (var m in el.GetComponentsInChildren<MeshCollider>(true)) if (m.name == "Elevator" && (el.levelParent == null || !m.transform.IsChildOf(el.levelParent))) pos = new Vector3(m.bounds.center.x, el.transform.position.y + .05f, m.bounds.center.z);   // 箱の中央（EnterCollider は扉のすぐ外）
             var cc = fps.GetComponent<CharacterController>();
             if (cc != null) cc.enabled = false;
             fps.transform.position = pos;
