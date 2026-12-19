@@ -81,8 +81,34 @@ namespace FPCustom
                         ReticlePath = "WPN_M16/scope pro glass (1) (Pro Glass)",
                         NotOn = new() { 35, 28 } },   // Viper M5A3：ポイントエイムしかできない（のぞけない）。SR-20S：照準点が無く目の線が決まっている（Burris の筒の中心。レールの上 21mm）。ACOG の目の線は 43mm 上で、のぞけない
             new Optic { Att = "sr20_scope", WeaponId = 35, Path = "Model Alignment/SR20 Mechanism/Source/WeaponRig.001/Root/scopes_sr20/Burris_XTR_14", LensGlass = "scope pro glass (1) (Pro Glass)",
-                        Reticle = "scope pro glass (1) (Pro Glass)", NotOn = new() { 28, 11, 18, 19 } },   // Viper M5A3：ポイントエイムだけ。AKSU(11)・Hunter-32(18)・Hunter-12(19)：付けない（ユーザー指定 2026-12-19 2回目）
+                        Reticle = "scope pro glass (1) (Pro Glass)", NotOn = new() { 28, 11, 18, 19, 36 } },   // M16 Tactical(36)：付けない（2026-12-19 3 回目）   // Viper M5A3：ポイントエイムだけ。AKSU(11)・Hunter-32(18)・Hunter-12(19)：付けない（ユーザー指定 2026-12-19 2回目）
         };
+
+        // スコープを前へずらす量（m）。構えるとき・撃った反動で銃が目に寄ると、目がスコープの中に入って筒の中が見えた（2026-12-19 ユーザー指摘：PK-Prime・M16 Tactical）。
+        //   カメラ（照準点）は動かさず、スコープを台座の上で前へ（目と接眼レンズの間をあける）。FP_SCOPE_FWD はテスト用の上書き
+        public static readonly Dictionary<(int, string), float> ScopeFwd = new() { [(30, "sr20_scope")] = 0.04f, [(0, "sr20_scope")] = 0.06f, [(12, "sr20_scope")] = 0.06f };   // scopekick（2026-12-19）：PK-Prime はレールの前の端まで 4cm、AK-74・AKM はサイドマウントの上で 6cm
+        static float ScopeFwdOf(int id, string att)
+        {
+            var env = Environment.GetEnvironmentVariable("FP_SCOPE_FWD");
+            if (env != null && float.TryParse(env, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var e)) return e;
+            return ScopeFwd.TryGetValue((id, att), out var f) ? f : 0f;
+        }
+
+        // 構えたときのカメラの左右・上下の手直し（m、Canon）。FitTable.Aim（測って計算した表）に足す。
+        //   PK-Prime の Burris：前へ 4cm ずらした後、レンズがカメラの 1.3mm 右に見えた（構えた画面の画像で、0 で右・-1.9mm で左。-1.3mm で中央）（scopekick の ads ログ、2026-12-19 ユーザー指摘）。FP_AIM_EXTRA="x,y" はテスト用
+        public static readonly Dictionary<(int, string), Vector3> AimExtra = new() { [(30, "sr20_scope")] = new Vector3(-0.0013f, 0f, 0f), [(0, "sr20_scope")] = new Vector3(0.0011f, 0f, 0f), [(12, "sr20_scope")] = new Vector3(0.0014f, 0.0005f, 0f) };
+        static Vector3 AimExtraOf(int id, string att)
+        {
+            var env = Environment.GetEnvironmentVariable("FP_AIM_EXTRA");
+            if (env != null)
+            {
+                var p = env.Split(',');
+                float.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x);
+                float y = 0f; if (p.Length > 1) float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out y);
+                return new Vector3(x, y, 0f);
+            }
+            return AimExtra.TryGetValue((id, att), out var v) ? v : Vector3.zero;
+        }
 
         const string PistolSlide = "W_Mk23Mod0_Skeleton/Mk23Mod0Rig/Root/Slider";   // ハンドガン共通のスライドの骨
 
@@ -401,6 +427,7 @@ namespace FPCustom
             sight.transform.localScale = o.Scale * k;
             float baseY = spot.Borrow is { Ready: true } sb && sb.RefAtt == o.Att ? sb.RefBase : spot.BaseY;
             var shift = new Vector3(-S(o.Ret).x, baseY - S(o.Bounds.min).y - o.Bottom * k, spot.Z - S(o.Bounds.center).z);
+            shift.z += ScopeFwdOf(id, o.Att);
             float lift = MinReticle.TryGetValue(id, out var minRet) ? Mathf.Max(0f, minRet - (S(o.Ret) + shift).y) : 0f;
             if (lift > 0.001f)
             {
@@ -517,7 +544,7 @@ namespace FPCustom
                 var aimCanon = new Vector3(newAp.x, newAp.y, local.z);
                 LastAim = fq * aimCanon;
                 // 構えたときゲームのカメラは照準点から少しずれる（武器ごとにほぼ一定。attads の CAMOFF）。その分だけ照準点を逆へ置き、カメラを模様の中心の線に乗せる
-                ap.position = root.TransformPoint(LastAim - fq * FitTable.Aim(id, o.Att));
+                ap.position = root.TransformPoint(LastAim - fq * (FitTable.Aim(id, o.Att) + AimExtraOf(id, o.Att)));
                 // カメラの傾き（ロール）を銃に合わせる：向きはそのまま（模様は画面の中央）、上を銃の上に
                 if (FitTable.On && CentreOnBody.Contains(id) && !float.IsNaN(ApRollTest))
                 {

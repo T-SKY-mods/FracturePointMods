@@ -73,7 +73,7 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
-                Probe23.Register();
+                Probe23.Register(); ScopeKick.Register();
                 AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");
@@ -96,6 +96,7 @@ namespace FPCustom
             DebugMode.Tick();
             HandLab.Tick();
             AnimLab.Tick();
+            ScopeKick.Tick();
             StanceLab.Tick();
             StatLab.Tick();
         }

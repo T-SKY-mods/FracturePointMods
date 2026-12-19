@@ -246,7 +246,7 @@ namespace FPCustom
             return s;
         }
 
-        static void ScopeShots(int id, string att)
+        internal static void ScopeShots(int id, string att, string tag = "")
         {
             var dw = Active(); if (dw == null) { Main.Log($"[scope23] [{id}] no weapon"); return; }
             var root = dw.transform;
@@ -281,15 +281,15 @@ namespace FPCustom
             }
             var center = root.position + fr * ((mn + mx) / 2f);
             float size = Mathf.Max(0.06f, (mx.z - mn.z) * 0.75f);
-            Rig(root, center, fr * Vector3.right, fr * Vector3.up, size, $"scope23_{id:00}_{att}_side.png");
-            Rig(root, center, fr * Vector3.forward, fr * Vector3.up, 0.06f, $"scope23_{id:00}_{att}_front.png");
-            Rig(root, center, fr * -Vector3.forward, fr * Vector3.up, 0.06f, $"scope23_{id:00}_{att}_rear.png");
+            Rig(root, center, fr * Vector3.right, fr * Vector3.up, size, $"scope23_{id:00}_{att}{tag}_side.png");
+            Rig(root, center, fr * Vector3.forward, fr * Vector3.up, 0.06f, $"scope23_{id:00}_{att}{tag}_front.png");
+            Rig(root, center, fr * -Vector3.forward, fr * Vector3.up, 0.06f, $"scope23_{id:00}_{att}{tag}_rear.png");
             // 台座（爪）とレールの近写し：横（前半・後半）と斜め前下から
             var baseC = root.position + fr * new Vector3((mn.x + mx.x) / 2f, mn.y + 0.006f, (mn.z + mx.z) / 2f);
             var half = fr * Vector3.forward * ((mx.z - mn.z) * 0.25f);
-            Rig(root, baseC + half, fr * Vector3.right, fr * Vector3.up, 0.018f, $"scope23_{id:00}_{att}_baseF.png");
-            Rig(root, baseC - half, fr * Vector3.right, fr * Vector3.up, 0.018f, $"scope23_{id:00}_{att}_baseR.png");
-            Rig(root, baseC, (fr * (Vector3.forward + Vector3.right * 0.6f - Vector3.up * 0.35f)).normalized, fr * Vector3.up, 0.03f, $"scope23_{id:00}_{att}_baseO.png");
+            Rig(root, baseC + half, fr * Vector3.right, fr * Vector3.up, 0.018f, $"scope23_{id:00}_{att}{tag}_baseF.png");
+            Rig(root, baseC - half, fr * Vector3.right, fr * Vector3.up, 0.018f, $"scope23_{id:00}_{att}{tag}_baseR.png");
+            Rig(root, baseC, (fr * (Vector3.forward + Vector3.right * 0.6f - Vector3.up * 0.35f)).normalized, fr * Vector3.up, 0.03f, $"scope23_{id:00}_{att}{tag}_baseO.png");
             // 色分け（かさ上げの台＝赤、サイト＝緑）。断面で爪とレールの噛み合いを見分ける
             var tinted = new List<Renderer>();
             void Tint(Renderer r, Color col) { var mpb = new MaterialPropertyBlock(); mpb.SetColor("_BaseColor", col); mpb.SetColor("_Color", col); r.SetPropertyBlock(mpb); tinted.Add(r); }
@@ -301,9 +301,9 @@ namespace FPCustom
             for (int k = -2; k <= 2; k++)
             {
                 var cc = baseC + fr * Vector3.forward * ((mx.z - mn.z) * 0.12f * k);
-                Rig(root, cc, fr * Vector3.forward, fr * Vector3.up, 0.016f, $"scope23_{id:00}_{att}_cut{k + 2}.png", 2.0f);
+                Rig(root, cc, fr * Vector3.forward, fr * Vector3.up, 0.016f, $"scope23_{id:00}_{att}{tag}_cut{k + 2}.png", 2.0f);
             }
-            Rig(root, baseC + half, fr * Vector3.right, fr * Vector3.up, 0.018f, $"scope23_{id:00}_{att}_tintF.png");
+            Rig(root, baseC + half, fr * Vector3.right, fr * Vector3.up, 0.018f, $"scope23_{id:00}_{att}{tag}_tintF.png");
             foreach (var r in tinted) if (r != null) r.SetPropertyBlock(null);
         }
 
