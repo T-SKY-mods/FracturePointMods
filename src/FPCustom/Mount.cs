@@ -287,6 +287,8 @@ namespace FPCustom
             LaserLab.Tint(inst, sr?.Beam);
             LiftWheelAim(inst, prefab, id, root.Find(Prefix + "laser") != null);
             T("laser");
+            // 本体が骨ごと動く武器（PD-90）：部品を毎フレーム骨に合わせる
+            BodyFollow.Bind(inst, prefab, id);
             Main.Log($"[mount] {inst.name} (id {id}): {Store.Describe(id)} added=[{string.Join(",", added)}]");
             if (sw.Elapsed.TotalMilliseconds > 30) Main.Log($"[mount] slow {sw.Elapsed.TotalMilliseconds:0}ms: {marks}");
         }

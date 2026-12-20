@@ -30,7 +30,7 @@ namespace FPCustom
             TestMode.ExternalScenarios["custanim3"] = () => Steps(new HashSet<int> { 0, 1, 10, 16, 28 });   // 2026-11-01 追加の部品（スタビー・KAC・バイポッド・ブースター・アローヘッド・レーザーの色）
             // 2026-11-02 残りの武器全部（新しい銃口の部品・銃口の位置の見直し・AKM のスラントブレーキの除去）
             // Update 23 の武器（グリップ・サイト・ストック・サイドレール等を全部。構え・ポイントエイムの画面も撮る）
-            TestMode.ExternalScenarios["custanim23"] = () => { _shots = true; var only = Environment.GetEnvironmentVariable("FP_ANIM23"); return Steps(string.IsNullOrEmpty(only) ? new HashSet<int> { 30, 31, 32, 33, 34, 35, 36, 37 } : new HashSet<int>(only.Split(',').Select(int.Parse))); };
+            TestMode.ExternalScenarios["custanim23"] = () => { _shots = true; if (Environment.GetEnvironmentVariable("FP_ANIM_FRAMES") == "1") Frames = true; var only = Environment.GetEnvironmentVariable("FP_ANIM23"); return Steps(string.IsNullOrEmpty(only) ? new HashSet<int> { 30, 31, 32, 33, 34, 35, 36, 37 } : new HashSet<int>(only.Split(',').Select(int.Parse))); };
             TestMode.ExternalScenarios["custanim4"] = () => Steps(new HashSet<int>(Enumerable.Range(0, 64).Except(new[] { 0, 1, 10, 16 })));
         }
 
@@ -109,6 +109,8 @@ namespace FPCustom
                     while (Tracker.Held.Count >= 3) Refs.Bag.MoveWeaponToStash(Tracker.ItemById(Tracker.Held.First(h => h.Roll.WeaponId != id).Roll.WeaponId));
                     Main.Log($"[anim] AddWeapon {name} -> {Tracker.Inv.AddWeapon(Tracker.ItemById(id))}");
                 }));
+                // 予備のマガジン（無いとゲームはリロードしない。2026-12-20 まではリロードの動きを測れていなかった武器があった）
+                s.Add(($"mags {id}", () => { for (int m = 0; m < 3; m++) Tracker.Inv.AddMag(id); ReloadProbe.FillMags(); }));
                 s.Add(("wait", () => { }));
                 s.Add(($"equip {id}", () =>
                 {
@@ -261,6 +263,15 @@ namespace FPCustom
             readonly Dictionary<string, HashSet<string>> _seen = new();
             readonly int _mask;
             int _frames;
+            // 本体（いちばん大きい描画物）に対する部品のずれ。部品は名前で毎フレーム探し直す（途中で付け直されても測れる）
+            string _bodyPath;
+            readonly Dictionary<string, (Vector3[] local, Vector3[] rest)> _bodyRest = new();
+            readonly Dictionary<string, (float max, string phase)> _bodyDrift = new();
+            float _bodyMove; string _bodyMovePhase = "";
+            Vector3[] _bodyRestR;
+            // 武器の描画物ごとの動き（根元に対する、箱の中心と向き）
+            readonly Dictionary<string, (Vector3 c, Quaternion q)> _hostRest = new();
+            readonly Dictionary<string, (float mm, float deg, string phase)> _hostMove = new();
 
             public Sampler(DemoWeapon dw, int id, string name, string label, int k)
             {
@@ -344,6 +355,20 @@ namespace FPCustom
                         }
                     }
                 }
+                // 本体：付けた部品を除いた描画物のうち、いちばん大きい物
+                Renderer body = null; float vol = 0f;
+                foreach (var h in hosts) { var e = h.bounds.extents; float v = e.x * e.y * e.z; if (v > vol) { vol = v; body = h; } }
+                if (body != null)
+                {
+                    _bodyPath = SightLab.RelPath(body.transform, root);
+                    _bodyRestR = Box8(body.bounds).Select(c => root.InverseTransformPoint(c)).ToArray();
+                    foreach (var p in _parts)
+                    {
+                        var c8 = Box8(p.Box);
+                        _bodyRest[p.Name] = (c8, c8.Select(c => body.transform.InverseTransformPoint(p.T.TransformPoint(c))).ToArray());
+                    }
+                    Main.Log($"[anim] [{_id}] body = '{_bodyPath}'");
+                }
                 // 手の指の骨
                 foreach (var t in Refs.Fps.GetComponentsInChildren<Transform>(true))
                 {
@@ -402,10 +427,56 @@ namespace FPCustom
                 UnityEngine.Object.Destroy(sheet);
             }
 
+            static Vector3[] Box8(Bounds b)
+            {
+                var r = new Vector3[8];
+                for (int i = 0; i < 8; i++) r[i] = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                return r;
+            }
+
+            void SampleBody(Transform root)
+            {
+                foreach (var r in root.GetComponentsInChildren<Renderer>(false))
+                {
+                    var t = r.transform; bool mod = false;
+                    for (var x = t; x != null && x != root; x = x.parent) if (x.name.StartsWith(Mount.Prefix)) { mod = true; break; }
+                    if (mod || !r.enabled) continue;
+                    var key = SightLab.RelPath(t, root);
+                    var c = root.InverseTransformPoint(r.bounds.center); var q = Quaternion.Inverse(root.rotation) * t.rotation;
+                    if (!_hostRest.TryGetValue(key, out var rest)) { _hostRest[key] = (c, q); continue; }
+                    float mm = (c - rest.c).magnitude, deg = Quaternion.Angle(q, rest.q);
+                    if (!_hostMove.TryGetValue(key, out var cur) || mm > cur.mm) _hostMove[key] = (mm, Mathf.Max(deg, cur.deg), _phase);
+                }
+                if (_bodyPath == null) return;
+                var body = root.Find(_bodyPath);
+                if (body == null) return;
+                if (_bodyRestR != null)
+                {
+                    var br = body.GetComponent<Renderer>();
+                    if (br != null)
+                    {
+                        // 本体自身が武器の根元に対してどれだけ動いたか（箱の角の最大）
+                        var now = Box8(br.bounds); float m = 0f;
+                        for (int i = 0; i < 8; i++) m = Mathf.Max(m, (root.InverseTransformPoint(now[i]) - _bodyRestR[i]).magnitude);
+                        if (m > _bodyMove) { _bodyMove = m; _bodyMovePhase = _phase; }
+                    }
+                }
+                foreach (var t in root.GetComponentsInChildren<Transform>(false))
+                {
+                    if (!t.name.StartsWith(Mount.Prefix)) continue;
+                    var key = t.name.Substring(Mount.Prefix.Length);
+                    if (!_bodyRest.TryGetValue(key, out var rr)) continue;
+                    float d = 0f;
+                    for (int i = 0; i < 8; i++) d = Mathf.Max(d, (body.InverseTransformPoint(t.TransformPoint(rr.local[i])) - rr.rest[i]).magnitude * body.lossyScale.x);
+                    if (!_bodyDrift.TryGetValue(key, out var cur) || d > cur.max) _bodyDrift[key] = (d, _phase);
+                }
+            }
+
             public void Sample()
             {
                 if (_dw == null || Active() != _dw || !_dw.gameObject.activeInHierarchy) return;   // しまっている間は測らない
                 _frames++;
+                try { SampleBody(_dw.transform); } catch (Exception e) { Main.Log("[anim] body sample failed " + e.Message); _bodyPath = null; }
                 if (Refs.Fps?._movementComponent is { } mv)
                 {
                     var st = $"{mv.MovementState}/{mv.PoseState}";
@@ -479,6 +550,15 @@ namespace FPCustom
             {
                 Main.Log($"[anim] [{_id}] {_name} [{_label}]: {_frames} frames; states: {string.Join(" ", _seen.Select(kv => $"{kv.Key}={string.Join(",", kv.Value)}"))}");
                 Check($"{_name} [{_label}]: sampled the animations", _frames > 200);
+                // 本体に対するずれ（部品が本体についていくか）
+                Main.Log($"[anim] [{_id}] {_name} body '{_bodyPath}' moves {_bodyMove * 1000f:F1}mm vs the weapon root (during {_bodyMovePhase})");
+                foreach (var kv in _hostMove.Where(kv => kv.Value.mm > 0.002f || kv.Value.deg > 0.5f).OrderByDescending(kv => kv.Value.mm).Take(12))
+                    Main.Log($"[anim] [{_id}] {_name} host '{kv.Key}' moves {kv.Value.mm * 1000f:F1}mm {kv.Value.deg:F1}deg vs root (max during {kv.Value.phase})");
+                foreach (var kv in _bodyDrift)
+                {
+                    Main.Log($"[anim] [{_id}] {_name} {kv.Key}: {kv.Value.max * 1000f:F1}mm off the body during {kv.Value.phase}");
+                    Check($"{_name} {kv.Key}: follows the gun body ({kv.Value.max * 1000f:F1}mm during {kv.Value.phase})", kv.Value.max <= 0.002f);
+                }
                 foreach (var p in _parts)
                 {
                     var stat = p.Contacts.Where(c => !c.Moving).OrderByDescending(c => c.Max).ToList();
@@ -494,6 +574,7 @@ namespace FPCustom
                     foreach (var c in clip) Main.Log($"[anim]   CLIP [{_id}] {_name} {p.Name}: '{c.Host}' goes {c.Pen * 1000f:F1}mm into it during {c.PenPhase}");
                     if (floats) Main.Log($"[anim]   FLOAT [{_id}] {_name} {p.Name}: everything behind it moves away ({string.Join(", ", sup.Select(c => $"'{c.Host}' {c.Max * 1000f:F0}mm during {c.MaxPhase}"))})");
                     // ハンドガンのスライドに載せた部品（ドットサイト）はスライドと一緒に動くのが正しい
+                    if (p.T == null) continue;   // 途中で付け直された（上の「本体に対するずれ」で測っている）
                     bool onSlide = false; for (var x = p.T.parent; x != null; x = x.parent) if (x.name == "Slider") { onSlide = true; break; }
                     if (onSlide && drift.Count > 0) Main.Log($"[anim]   [{_id}] {_name} {p.Name}: on the pistol slide, moves with it (by design)");
                     Check($"{_name} {p.Name}: stays on the gun during the animations", drift.Count == 0 || onSlide);

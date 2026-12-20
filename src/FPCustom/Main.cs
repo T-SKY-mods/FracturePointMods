@@ -73,7 +73,7 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
-                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register();
+                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register();
                 AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");
@@ -95,10 +95,16 @@ namespace FPCustom
             Parts.Release();
             DebugMode.Tick();
             HandLab.Tick();
-            AnimLab.Tick();
+            AnimLab.Tick(); ReloadProbe.Tick();
             ScopeKick.Tick();
             StanceLab.Tick();
             StatLab.Tick();
+        }
+
+        public override void OnLateUpdate()
+        {
+            if (Pure || !Enabled || GameVersion.Disabled || CoopGuard.Off) return;
+            try { BodyFollow.LateTick(); } catch (Exception e) { Log("[follow] tick failed: " + e.Message); }
         }
 
         public static void Log(string msg) => Core.Log("[cust] " + msg);
