@@ -17,7 +17,7 @@ namespace FPOptimize
     // 画質・操作・表示内容は変えない。差し替えに失敗した機能や、未検証のゲームバージョンでは何もしない（バニラのまま）。
     public class Main : MelonMod
     {
-        public const string TestedBuildGuid = "9c62e8aedd92467fb6c97ec4a1cc3504";
+        public const string TestedBuildGuid = "a136d2b452624005aababb5106893e48";
         public static string Dir;
         static StreamWriter _log;
 

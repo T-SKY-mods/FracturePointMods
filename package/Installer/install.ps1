@@ -19,7 +19,7 @@ $Models    = 'FPRarity', 'FPCustom', 'FPExtraMaps'
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-Write-Host 'Fracture Point MODs 1.7.1 installer' -ForegroundColor White
+Write-Host 'Fracture Point MODs 1.7.2 installer' -ForegroundColor White
 
 # --- 1. game folder ---
 $GameDir = Resolve-GameDir $GameDir

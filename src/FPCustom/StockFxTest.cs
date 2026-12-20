@@ -53,7 +53,10 @@ namespace FPCustom
         // インベントリの弾込め（MagUI）に Mod の差し替えが無い
         static bool InvLoadFree()
         {
-            var info = HarmonyLib.Harmony.GetPatchInfo(HarmonyLib.AccessTools.Method(typeof(Il2Cpp.MagUI._LoadAmmoProgressively_d__21), "MoveNext"));
+            // コルーチンの型の名前（_d__21 など）はビルドごとに変わるので、名前の頭で探す
+            var t = typeof(Il2Cpp.MagUI).GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).FirstOrDefault(n => n.Name.StartsWith("_LoadAmmoProgressively_d__"));
+            if (t == null) return true;
+            var info = HarmonyLib.Harmony.GetPatchInfo(HarmonyLib.AccessTools.Method(t, "MoveNext"));
             return info == null || (info.Prefixes.Count == 0 && info.Postfixes.Count == 0);
         }
 

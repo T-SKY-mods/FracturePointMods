@@ -73,7 +73,7 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
-                Probe23.Register(); ScopeKick.Register();
+                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register();
                 AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");

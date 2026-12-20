@@ -1,7 +1,7 @@
-﻿Fracture Point fan MOD set 1.7.1
+﻿Fracture Point fan MOD set 1.7.2
 =====================================
 
-Game : Steam build 27491034 (Update 23) / Mod loader: MelonLoader 0.7.3
+Game : Steam build 27537539 (Update 26) / Mod loader: MelonLoader 0.7.3
 Co-op : the mods turn themselves off in co-op (restart the game to use them in solo again)
 Japanese: README_JA.txt
 

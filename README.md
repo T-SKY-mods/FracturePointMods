@@ -4,7 +4,7 @@ Unofficial fan mods for **Fracture Point** (Steam). / **Fracture Point**（Steam
 
 **[English](#english) | [日本語](#日本語)**
 
-For game Update 23 (Steam build 27491034). The mods turn themselves off in co-op. / ゲームのアップデート23（Steam ビルド 27491034）対応。co-op では MOD は自動で止まります。
+For game Update 26 (Steam build 27537539). The mods turn themselves off in co-op. / ゲームのアップデート26（Steam ビルド 27537539）対応。co-op では MOD は自動で止まります。
 
 > Not affiliated with the game's developer. Do not send bug reports from a modded game to the developer
 > (only report bugs you can reproduce without mods).

@@ -1,7 +1,7 @@
-﻿Fracture Point ファン MOD セット 1.7.1
+﻿Fracture Point ファン MOD セット 1.7.2
 ==========================================
 
-対応ゲーム : Steam ビルド 27491034（アップデート23）／ MOD ローダー: MelonLoader 0.7.3
+対応ゲーム : Steam ビルド 27537539（アップデート26）／ MOD ローダー: MelonLoader 0.7.3
 co-op      : co-op では MOD は自動で止まります（ソロで使うにはゲームを再起動）
 英語版     : README.txt
 

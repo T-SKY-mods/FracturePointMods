@@ -7,7 +7,7 @@ using UnityEngine;
 namespace FPCustom
 {
     // 無料モデルで足したアタッチメント（ゲームに無いもの）。モデルは Guards.ModelDir（CC BY 4.0。assets\custom_src と CREDITS 参照）
-    //   サプレッサー：KAC QDSS（1 種類）。ハンドガンのコンペンセイター：1911 用
+    //   サプレッサー：KK Models の MuzzleDevice_25（1 種類）。ハンドガンのコンペンセイター：1911 用
     public static class AssetParts
     {
         public sealed class Model { public string Name; public bool Flip, Part; public float Scale = 1f; }   // Flip：模型の前が -Z のもの（Y で 180 度回す）。Part：ほかのアタッチメントと同じ質感（銃身の続きでない部品）。Scale：大きさの倍率
@@ -17,7 +17,9 @@ namespace FPCustom
         public static Model MuzzleModel(int id, Att a) => a?.Id switch
         {
             "suppressor" when NoSuppressor.Contains(id) => null,
-            "suppressor" => new Model { Name = "qdss", Flip = true, Scale = RifleScale(id) },   // 模型は前が -Z（銃身の穴の小さい端）
+            // メイン武器のサプレッサー：KK Models（PACK ALPHA）の MuzzleDevice_25（2026-12-20 ユーザー指定。前は自作の KAC QDSS）。模型は前が +Z、原点は後ろの端の中心。
+            //   質感はほかのアタッチメントと同じゲームの黒い金属（Part）。ハンドガンは p_suppressor（ゲームの部品）のまま
+            "suppressor" => new Model { Name = "rsupp_kk", Part = true, Scale = RifleScale(id) },
             "p_compensator" => new Model { Name = "pcomp" },
             // アローヘッドブレーキ：Firearms Kit（CC0）の muzzle.005（先が矢じり形の 2 ポートのブレーキ）。模型は前が -Z
             "arrowhead" => new Model { Name = "arrowhead", Flip = true, Part = true, Scale = RifleScale(id) },
@@ -206,7 +208,18 @@ namespace FPCustom
         //   ハンドガン：銃口の面に 0.5mm 食い込ませる（銃口の面の測り誤差で細い隙間が見えないように）
         const float MinOut = 0.012f, PistolSink = 0.0005f;
         //   武器の銃口の部品を外す武器（Fits.Devices：AKSU・Hunter-32・R-15・ACE-31、MuzzleCut：AK-74・QBZ・M16）は外した後ろの端に付けるので、ずらさない
+        // サプレッサー（rsupp_kk）を後ろへずらす量（m）：銃口の先の細い所（ねじ・切った残り）が後ろの端の前に見えて、くびれのように見えた（2026-12-20 ユーザー指摘）。
+        //   SuppCheck（autotest -Scenario suppcheck）の銃身の太さの測り：ACE-31 は先の 24mm が細い（6.8mm、その後ろ 8.4mm）、Swiss 751 は 11mm（6.8mm、後ろ 8.0mm）、
+        //   PK-Prime は 12mm（10.0mm、後ろ 11.5mm）。その分だけ後ろへずらして、首で細い所を隠す
+        static readonly System.Collections.Generic.Dictionary<int, float> SuppBack = new() { [16] = 0.025f, [17] = 0.011f, [30] = 0.013f };
+
         public static float RearZ(int id, Model m, float tip, float back)
+        {
+            if (m.Name == "rsupp_kk" && SuppBack.TryGetValue(id, out var sb)) return RearZ0(id, m, tip, back) - sb;
+            return RearZ0(id, m, tip, back);
+        }
+
+        static float RearZ0(int id, Model m, float tip, float back)
         {
             if (Fits.Devices.ContainsKey(id) || MuzzleCut.Has(id)) return tip - back;   // 元の銃口の部品を外した後ろの端に付ける
             if (Catalog.IsPistol(id)) return tip - back - PistolSink;
