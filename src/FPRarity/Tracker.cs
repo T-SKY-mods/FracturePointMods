@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -37,6 +37,7 @@ namespace FPRarity
         public static Dest Outgoing = Dest.None;
         static readonly List<WeaponRoll> _incomingHeld = new();   // 手持ちに入ってくる予定のロール
         static readonly List<WeaponRoll> _toStash = new();        // 手持ちから倉庫へ移る途中のロール
+        public static int PendingToStash => _toStash.Count;
         static readonly Queue<WeaponRoll> _dropped = new();       // 捨てられて地面に出る途中のロール
         static WeaponRoll _stashTaken;                           // 倉庫から取り出し中のロール
         static (int lootId, WeaponRoll roll)? _pickup;           // 拾っている最中の地面の武器
@@ -155,6 +156,17 @@ namespace FPRarity
             for (int i = 0; i < entries.Count; i++) cur.Add(entries[i]?.weaponId ?? -1);
             var prev = Stash.Select(r => r.WeaponId).ToList();
             if (prev.SequenceEqual(cur)) { _stashBootstrapped = true; return; }
+
+            // 並び順だけが違う（StashSort で名前順にしたセーブなど）：同じ武器どうしを入れた順で対応させる
+            if (prev.Count == cur.Count && prev.OrderBy(x => x).SequenceEqual(cur.OrderBy(x => x)))
+            {
+                var byId = new Dictionary<int, Queue<WeaponRoll>>();
+                foreach (var r in Stash) { if (!byId.TryGetValue(r.WeaponId, out var q)) byId[r.WeaponId] = q = new Queue<WeaponRoll>(); q.Enqueue(r); }
+                Stash = cur.Select(id => byId[id].Dequeue()).ToList();
+                Main.Log($"[stash] reordered {cur.Count} records to match the stash ({reason})");
+                _stashBootstrapped = true;
+                return;
+            }
 
             var (prevMatched, curMatched) = Lcs(prev, cur);
             var next = new List<WeaponRoll>(cur.Count);

@@ -37,6 +37,7 @@ namespace FPRarity
             S["dumps"] = () => new() { ("dump balance data", WeaponDump.Balance), ("dump stat ranges", WeaponDump.Ranges) };
             S["safemode"] = () => SafeModeSteps();
             S["stashshot"] = () => StashShot.Steps();
+            S["stashfilter"] = () => StashFilterTest.Steps();
             S["unused"] = () => UnusedDump.Steps();
             S["masteryprobe"] = () => MasteryProbe.Steps();
             S["mastery"] = () => MasteryTest.Steps();
@@ -234,6 +235,8 @@ namespace FPRarity
         };
 
         // 保管庫画面の両方の一覧について、武器の枠がすべてロールの色になっているか
+        static List<string> _uidsBefore = new();
+
         static void CheckBagColors(SaveBag bag, string when)
         {
             int bad = 0, n = 0;
@@ -733,6 +736,7 @@ namespace FPRarity
 
                 ("move added weapon to stash", () =>
                 {
+                    _uidsBefore = Tracker.Stash.Select(r => r.Uid).ToList();
                     var h = Tracker.Held.FirstOrDefault(x => x.Roll.WeaponId == addedId);
                     moved = h?.Roll;
                     Main.Log($"[test] moving to stash: {moved}");
@@ -755,6 +759,17 @@ namespace FPRarity
                     Tracker.DumpState("test after stash");
                     var inStash = Tracker.Stash.Any(r => r.Uid == moved?.Uid);
                     Main.Log($"[test] CHECK roll {moved?.Uid} in stash: {(inStash ? "PASS" : "FAIL")}");
+                    // 保管庫は名前順。同じ武器では入れたばかりの武器が最後。記録は1つも失われない
+                    var prob = StashSort.Problems(bag);
+                    TestMode.Check($"stash sorted by name, records aligned ({(prob == "" ? "ok" : prob)})", prob == "");
+                    int at = Tracker.Stash.FindIndex(r => r.Uid == moved?.Uid);
+                    // 同じ名前・同じレアリティの中では、入れたばかりの武器が最後
+                    var mt = Features.View(moved).Tier;
+                    int lastSame = Tracker.Stash.FindLastIndex(r => r.WeaponId == moved?.WeaponId && Features.View(r).Tier == mt);
+                    TestMode.Check($"same name and rarity keep stash-in order (moved #{at}, last of its kind+rarity #{lastSame}, {Tracker.Stash.Count(r => r.WeaponId == moved?.WeaponId)} of that name)", at >= 0 && at == lastSame);
+                    var lost = _uidsBefore.Where(u => !Tracker.Stash.Any(r => r.Uid == u)).ToList();
+                    TestMode.Check($"no stash rarity record lost by sorting ({lost.Count} lost of {_uidsBefore.Count})", lost.Count == 0);
+                    Main.Log("[test] stash order: " + string.Join(", ", Tracker.Stash.Select(r => Tracker.NameOf(r.WeaponId))));
                 }),
                 ("bag colors +1.5s", () => CheckBagColors(bag, "+1.5s")),
                 ("bag colors +3s", () => CheckBagColors(bag, "+3s")),

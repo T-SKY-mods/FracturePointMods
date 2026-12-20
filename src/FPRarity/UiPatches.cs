@@ -28,6 +28,9 @@ namespace FPRarity
             SafePatcher.Patch(h, typeof(SaveBag), "UpdateUI", null, nameof(BagList_Pre), null, c);
             SafePatcher.Patch(h, typeof(SaveBag), "UpdateInventoryList", null, nameof(BagList_Pre), null, c);
             SafePatcher.Patch(h, typeof(SaveBag), "UpdateStashList", null, nameof(BagList_Pre), null, c);
+            // 保管庫の武器を名前順に並べる（一覧を作り直す直前）
+            SafePatcher.Patch(h, typeof(SaveBag), "UpdateUI", null, nameof(StashSort_Pre), null, c);
+            SafePatcher.Patch(h, typeof(SaveBag), "UpdateStashList", null, nameof(StashSort_Pre), null, c);
             // 武器を手に入れたときのゲームの通知「〇〇 added to your inventory」の色
             SafePatcher.Patch(h, typeof(Inventory), "AddWeapon", new[] { typeof(WeaponItem) }, nameof(AddWeaponItem_Pre), nameof(AddWeapon_Post), c);
             SafePatcher.Patch(h, typeof(Inventory), "AddWeapon", new[] { typeof(int) }, nameof(AddWeaponIndex_Pre), nameof(AddWeapon_Post), c);
@@ -229,6 +232,8 @@ namespace FPRarity
             var now = Time.realtimeSinceStartup;
             _repaintAt.Add(now + 0.5f); _repaintAt.Add(now + 1.5f); _repaintAt.Add(now + 3f);
         });
+
+        static void StashSort_Pre(SaveBag __instance) => Safe("stashsort", () => StashSort.Apply(__instance));
 
         static void SetupItemButton_Post(UiItemParams item) => Safe("bagitem", () =>
         {

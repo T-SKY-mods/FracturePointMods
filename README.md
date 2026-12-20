@@ -23,6 +23,7 @@ Seven mods in one package. Install once, then turn each mod on or off in **Setti
 - Control +1 = recoil about -3%, ergonomics +1 = aiming speed +2%
 - Weapon mastery (Lv1-100): kills level it up, and every 10 levels gives an upgrade point (free respec)
 - Endless mode floors sometimes become a boss room (stronger every 10 floors)
+- Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them. Filter buttons above the stash list: ALL, weapons, ammo, loot, armor, other
 - Stats are shown on the game's own stat cards and tooltips
 
 ### Survival mode mod (FPSurvival)
@@ -92,6 +93,7 @@ Details: `README.txt` in the zip.
 - コントロール +1 で反動 約 -3%、エルゴ +1 で構える速さ +2%
 - 武器熟練度（Lv1〜100）。キルで上がり、10 レベルごとの強化ポイントで武器を強くできます（振り直し自由）
 - エンドレスモードの階が、ときどきボス部屋になります（10 階ごとに強くなります）
+- 保管庫の武器は 名前 → レアリティ（低い順）→ 入れた順 に並びます。保管庫の一覧の上にフィルター（ALL・武器・弾薬・戦利品・防具・その他）があります
 - 性能はゲーム本来の性能カードやツールチップに出ます
 
 ### サバイバルモードmod（FPSurvival）
