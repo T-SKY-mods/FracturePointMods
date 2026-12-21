@@ -57,7 +57,6 @@ namespace FPRarity
                 Persistence.LoadFromDisk();
                 Mastery.Load();
                 UiPatches.Install(HarmonyInstance);
-                StashFilter.Install(HarmonyInstance);
                 if (Features.Mastery) MasteryUi.Install(HarmonyInstance);
                 if (Features.Boss) EndlessBoss.Install(HarmonyInstance);
                 if (Features.Rarity) LootPatch.Install(HarmonyInstance);
@@ -106,7 +105,6 @@ namespace FPRarity
             if (!Enabled) return;
             Mastery.OnSceneChanged();
             if (Features.Mastery) MasteryUi.OnSceneChanged();
-            StashFilter.OnSceneChanged();
         }
 
         public override void OnUpdate()
@@ -131,7 +129,7 @@ namespace FPRarity
             if (Features.Mastery) MasteryUi.Tick(); PerfProbe.Sub(3, ref t);
             if (Features.Boss) EndlessBoss.Tick(); PerfProbe.Sub(4, ref t);
             PerfProbe.Sub(5, ref t);   // スライディングは共通の土台が動かす
-            StashTooltip.Tick(); StashFilter.Tick(); PerfProbe.Sub(6, ref t);
+            StashTooltip.Tick(); PerfProbe.Sub(6, ref t);
             try
             {
                 var kb = UnityEngine.InputSystem.Keyboard.current;

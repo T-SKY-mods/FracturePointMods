@@ -14,7 +14,7 @@ namespace FPModOption
     public static class ReloadSound
     {
         static readonly Dictionary<(IntPtr, int), AudioClip> _cache = new();
-        const long VolumeRva = 0x45FD728;   // OnReload が PlayOneShot に渡す音量（build 27537539。27491034 は 0x45F1908、27479962 は 0x45E7828、以前の 26841316 は 0x453AA80、26773098 は 0x452C0CC、25787540 は 0x425ABA4）
+        const long VolumeRva = 0x46327C4;   // OnReload が PlayOneShot に渡す音量（build 27559293。27537539 は 0x45FD728、27491034 は 0x45F1908、27479962 は 0x45E7828、以前の 26841316 は 0x453AA80、26773098 は 0x452C0CC、25787540 は 0x425ABA4）
         static float _volume = -1f;
 
         public static (string clip, float origLen, float newLen, int sounds) LastForTest;

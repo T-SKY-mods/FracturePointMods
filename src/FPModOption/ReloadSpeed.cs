@@ -13,7 +13,7 @@ namespace FPModOption
     //   係数はゲームの本体（このビルド）の定数を読む。読めない・ビルドが違うときはリロード速度を変えない
     public static class ReloadSpeed
     {
-        const long DelayFactorRva = 0x45FD680;   // OnReload が使う係数（build 27537539。27491034 は 0x45F1860、27479962 は 0x45E7780、以前の 26841316 は 0x453A9DC、26773098 は 0x452C028、25787540 は 0x425AB08）
+        const long DelayFactorRva = 0x463271C;   // OnReload が使う係数（build 27559293。27537539 は 0x45FD680、27491034 は 0x45F1860、27479962 は 0x45E7780、以前の 26841316 は 0x453A9DC、26773098 は 0x452C028、25787540 は 0x425AB08）
         static float _factor = -1f;              // -1 = まだ読んでいない、0 = 使えない
 
         static DemoWeapon _active;               // 速さを変えてリロード中の武器

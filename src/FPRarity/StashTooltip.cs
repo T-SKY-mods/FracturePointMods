@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Il2Cpp;
 using Il2CppTMPro;
@@ -89,15 +89,8 @@ namespace FPRarity
                 {
                     var item = go.GetComponentInParent<UiItemParams>();
                     if (item == null) continue;
-                    var parent = item.transform.parent;
-                    int index = item.transform.GetSiblingIndex();
-                    WeaponRoll roll = null;
-                    if (parent != null && bag.StashList != null && parent.Pointer == bag.StashList.Pointer)
-                        roll = index < Tracker.Stash.Count ? Tracker.Stash[index] : null;
-                    else if (parent != null && bag.InventoryList != null && parent.Pointer == bag.InventoryList.Pointer)
-                        roll = index < Tracker.Held.Count ? Tracker.Held[index].Roll : null;
-                    var label = item.texts != null && item.texts.Length > 0 ? item.texts[0]?.text : null;
-                    return roll != null && UiPatches.LabelIs(label, roll.WeaponId) ? Features.View(roll) : null;   // 弾薬などの項目、並びの作り直し中は出さない
+                    var roll = UiPatches.CardRoll(item);
+                    return roll != null ? Features.View(roll) : null;   // 弾薬などの項目、並びの作り直し中は出さない
                 }
                 var slotRoll = InventorySlotRoll(go.transform);
                 if (slotRoll != null) return slotRoll;

@@ -73,7 +73,7 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
-                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register();
+                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); RapidHit.Register(); ArmorPen.Register();
                 AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");
@@ -95,7 +95,7 @@ namespace FPCustom
             Parts.Release();
             DebugMode.Tick();
             HandLab.Tick();
-            AnimLab.Tick(); ReloadProbe.Tick();
+            AnimLab.Tick(); ReloadProbe.Tick(); RapidHit.Tick(); ArmorPen.Tick();
             ScopeKick.Tick();
             StanceLab.Tick();
             StatLab.Tick();

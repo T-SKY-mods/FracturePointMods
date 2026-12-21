@@ -1,7 +1,7 @@
-﻿Fracture Point fan MOD set 1.7.4
+﻿Fracture Point fan MOD set 1.7.5
 =====================================
 
-Game : Steam build 27537539 (Update 26) / Mod loader: MelonLoader 0.7.3
+Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3
 Co-op : the mods turn themselves off in co-op (restart the game to use them in solo again)
 Japanese: README_JA.txt
 
@@ -35,8 +35,8 @@ Japanese: README_JA.txt
       Ergonomics and control are shown from the real aiming speed and recoil (same number = same performance)
     - Weapon mastery (Lv1-100): kills level it up; every 10 levels gives an upgrade point (free respec)
     - Endless mode floors sometimes become a boss room (stronger every 10 floors)
-    - Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them.
-      Filter buttons above the stash list: ALL, weapons, ammo, loot, armor, other
+    - Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them
+      (in the game's default sort)
     - Stats are shown on the game's own stat cards and tooltips. Stat table: Docs\Weapon_Stats.xlsx
 
   [Survival mode mod] (FPSurvival)

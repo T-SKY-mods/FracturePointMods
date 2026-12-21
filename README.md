@@ -4,7 +4,7 @@ Unofficial fan mods for **Fracture Point** (Steam). / **Fracture Point**（Steam
 
 **[English](#english) | [日本語](#日本語)**
 
-For game Update 26 (Steam build 27537539). The mods turn themselves off in co-op. / ゲームのアップデート26（Steam ビルド 27537539）対応。co-op では MOD は自動で止まります。
+For game Update 27 (Steam build 27559293). The mods turn themselves off in co-op. / ゲームのアップデート27（Steam ビルド 27559293）対応。co-op では MOD は自動で止まります。
 
 > Not affiliated with the game's developer. Do not send bug reports from a modded game to the developer
 > (only report bugs you can reproduce without mods).
@@ -23,7 +23,7 @@ Seven mods in one package. Install once, then turn each mod on or off in **Setti
 - Control +1 = recoil about -3%, ergonomics +1 = aiming speed +2%
 - Weapon mastery (Lv1-100): kills level it up, and every 10 levels gives an upgrade point (free respec)
 - Endless mode floors sometimes become a boss room (stronger every 10 floors)
-- Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them. Filter buttons above the stash list: ALL, weapons, ammo, loot, armor, other
+- Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them (in the game's default sort)
 - Stats are shown on the game's own stat cards and tooltips
 
 ### Survival mode mod (FPSurvival)
@@ -93,7 +93,7 @@ Details: `README.txt` in the zip.
 - コントロール +1 で反動 約 -3%、エルゴ +1 で構える速さ +2%
 - 武器熟練度（Lv1〜100）。キルで上がり、10 レベルごとの強化ポイントで武器を強くできます（振り直し自由）
 - エンドレスモードの階が、ときどきボス部屋になります（10 階ごとに強くなります）
-- 保管庫の武器は 名前 → レアリティ（低い順）→ 入れた順 に並びます。保管庫の一覧の上にフィルター（ALL・武器・弾薬・戦利品・防具・その他）があります
+- 保管庫の武器は 名前 → レアリティ（低い順）→ 入れた順 に並びます（ゲームの標準の並び順のとき）
 - 性能はゲーム本来の性能カードやツールチップに出ます
 
 ### サバイバルモードmod（FPSurvival）

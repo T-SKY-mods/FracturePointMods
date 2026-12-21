@@ -233,13 +233,17 @@ namespace FPRarity
             _repaintAt.Add(now + 0.5f); _repaintAt.Add(now + 1.5f); _repaintAt.Add(now + 3f);
         });
 
-        static void StashSort_Pre(SaveBag __instance) => Safe("stashsort", () => StashSort.Apply(__instance));
+        static void StashSort_Pre(SaveBag __instance) => Safe("stashsort", () => { StashSort.Apply(__instance); _idxFrame = -1; });
 
-        static void SetupItemButton_Post(UiItemParams item) => Safe("bagitem", () =>
+        static void SetupItemButton_Post(UiItemParams item, Il2CppSystem.Action onLeftClick) => Safe("bagitem", () =>
         {
             var parent = item?.transform.parent;
             if (parent == null || !_built.TryGetValue(parent.Pointer, out var n)) return;
             _built[parent.Pointer] = n + 1;
+            // 保管庫の武器：カードが運ぶ保存項目（WeaponStashEntry）を覚えておく（並び替えても対応がずれない）
+            var entry = StashEntryOf(onLeftClick);
+            if (entry != null) _cardEntry[item.Pointer] = entry.Pointer; else _cardEntry.Remove(item.Pointer);
+            _idxFrame = -1;
             ColorBagItem(item, n);
             // 一覧の作成が終わった直後にも全体を塗り直す（最後の項目から 0.3 秒後）
             _repaintAt.Add(Time.realtimeSinceStartup + 0.3f);
@@ -267,23 +271,78 @@ namespace FPRarity
                 ColorBagItem(list.GetChild(i).GetComponent<UiItemParams>(), i);
         }
 
-        // 一覧の先頭から武器が並び順どおりに表示される。index 番目の武器のロールで色を付ける（名前で照合）
         static void ColorBagItem(UiItemParams item, int index)
         {
-            var bag = Refs.Bag;
-            if (item == null || bag == null) return;
-            var parent = item.transform.parent;
-            WeaponRoll r = null;
-            if (parent != null && bag.StashList != null && parent.Pointer == bag.StashList.Pointer)
-                r = index < Tracker.Stash.Count ? Tracker.Stash[index] : null;
-            else if (parent != null && bag.InventoryList != null && parent.Pointer == bag.InventoryList.Pointer)
-                r = index < Tracker.Held.Count ? Tracker.Held[index].Roll : null;
-            r = Features.View(r);
+            var r = Features.View(CardRoll(item));
             if (r == null) return;
-
-            var label = item.texts != null && item.texts.Length > 0 ? item.texts[0]?.text : null;
-            if (!LabelIs(label, r.WeaponId)) return;
             Recolor(item.Background, r.Tier);
+        }
+
+        // 保管庫画面の一覧のカード → その武器のロール（武器でないカードは null）。
+        // ゲームが保管庫・手持ちを並び替える（アップデート27〜）ので、一覧の何番目かでは決めない：
+        //   保管庫：カードが運ぶ保存項目と同じ項目の位置（保存項目の並び＝Tracker.Stash の並び）
+        //   手持ち：同じ武器のカードのうち上から k 番目 → 同じ武器の手持ちのうち k 番目（ゲームの並び替えは同じ武器どうしの順を変えない）
+        public static WeaponRoll CardRoll(UiItemParams item)
+        {
+            var bag = Refs.Bag;
+            if (item == null || bag == null) return null;
+            var parent = item.transform.parent;
+            if (parent == null) return null;
+            var label = item.texts != null && item.texts.Length > 0 ? item.texts[0]?.text : null;
+            if (bag.StashList != null && parent.Pointer == bag.StashList.Pointer)
+            {
+                if (!_cardEntry.TryGetValue(item.Pointer, out var ep)) return null;
+                var list = bag.saveData?.Weapons;
+                if (list == null || list.Count != Tracker.Stash.Count) return null;   // 並びの作り直し中
+                if (_idxFrame != Time.frameCount)   // 保存項目 → 位置 の表はフレームごとに1回だけ作る
+                {
+                    _idxFrame = Time.frameCount; _entryIndex.Clear();
+                    for (int i = 0; i < list.Count; i++) if (list[i] != null) _entryIndex[list[i].Pointer] = i;
+                }
+                if (!_entryIndex.TryGetValue(ep, out var at) || at >= Tracker.Stash.Count) return null;
+                return LabelIs(label, Tracker.Stash[at].WeaponId) ? Tracker.Stash[at] : null;
+            }
+            if (bag.InventoryList != null && parent.Pointer == bag.InventoryList.Pointer)
+            {
+                var held = Tracker.Held;
+                int id = -1;
+                foreach (var h in held) if (h.Roll != null && LabelIs(label, h.Roll.WeaponId)) { id = h.Roll.WeaponId; break; }
+                if (id < 0) return null;
+                int k = 0, me = item.transform.GetSiblingIndex();
+                for (int i = 0; i < me; i++)
+                {
+                    var c = parent.GetChild(i);
+                    if (!c.gameObject.activeSelf) continue;
+                    var o = c.GetComponent<UiItemParams>();
+                    var l = o != null && o.texts != null && o.texts.Length > 0 ? o.texts[0]?.text : null;
+                    if (LabelIs(l, id)) k++;
+                }
+                foreach (var h in held)
+                    if (h.Roll != null && h.Roll.WeaponId == id && k-- == 0) return h.Roll;
+            }
+            return null;
+        }
+
+        static readonly Dictionary<IntPtr, IntPtr> _cardEntry = new();   // カード → 保存項目
+        static readonly Dictionary<IntPtr, int> _entryIndex = new();
+        static int _idxFrame = -1;
+
+        // ボタンの左クリックの処理が抱えている保存項目（WeaponStashEntry）。名前の決まらないクラスなので、型の一覧から探す
+        static readonly Dictionary<string, Il2CppSystem.Reflection.FieldInfo> _entryField = new();
+        static WeaponStashEntry StashEntryOf(Il2CppSystem.Action a)
+        {
+            var target = a?.Target;
+            if (target == null) return null;
+            var type = target.GetIl2CppType();
+            var key = type.FullName;
+            if (!_entryField.TryGetValue(key, out var f))
+            {
+                f = null;
+                foreach (var x in type.GetFields(Il2CppSystem.Reflection.BindingFlags.Instance | Il2CppSystem.Reflection.BindingFlags.Public | Il2CppSystem.Reflection.BindingFlags.NonPublic))
+                    if (x.FieldType.Name == nameof(WeaponStashEntry)) { f = x; break; }
+                _entryField[key] = f;
+            }
+            return f?.GetValue(target)?.TryCast<WeaponStashEntry>();
         }
 
         // 一覧の表示名が武器名か。ゲームは条件によって「SP-320 (last)」のように後ろへ文字を足すので、

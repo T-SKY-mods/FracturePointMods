@@ -37,7 +37,6 @@ namespace FPRarity
             S["dumps"] = () => new() { ("dump balance data", WeaponDump.Balance), ("dump stat ranges", WeaponDump.Ranges) };
             S["safemode"] = () => SafeModeSteps();
             S["stashshot"] = () => StashShot.Steps();
-            S["stashfilter"] = () => StashFilterTest.Steps();
             S["unused"] = () => UnusedDump.Steps();
             S["masteryprobe"] = () => MasteryProbe.Steps();
             S["mastery"] = () => MasteryTest.Steps();
@@ -237,31 +236,47 @@ namespace FPRarity
         // 保管庫画面の両方の一覧について、武器の枠がすべてロールの色になっているか
         static List<string> _uidsBefore = new();
 
-        static void CheckBagColors(SaveBag bag, string when)
+        // 保管庫画面の両方の一覧：武器のカードはどれも、そのカードの武器のロールの色。並び（ゲームの並び替え）に関係なく合うこと
+        static void CheckBagColors(SaveBag bag, string when, bool complete = false)
         {
-            int bad = 0, n = 0;
+            int bad = 0, n = 0, missing = 0;
             void Check(Transform list, IList<WeaponRoll> rolls, string side)
             {
-                for (int i = 0; i < list.childCount && i < rolls.Count; i++)
+                var ids = rolls.Select(r => r.WeaponId).Distinct().ToList();
+                var seen = new HashSet<string>();
+                for (int i = 0; i < list.childCount; i++)
                 {
-                    var p = list.GetChild(i).GetComponent<UiItemParams>();
-                    if (p == null) continue;
+                    var c = list.GetChild(i);
+                    if (!c.gameObject.activeSelf) continue;
+                    var p = c.GetComponent<UiItemParams>();
+                    if (p == null || p.texts == null || p.texts.Length == 0) continue;
+                    var label = p.texts[0].text;
+                    if (!ids.Any(id => UiPatches.LabelIs(label, id))) continue;   // 武器でないカード
                     n++;
-                    var want = RarityTable.ColorOf(rolls[i].Tier); var c = p.Background.color;
-                    bool nameOk = UiPatches.LabelIs(p.texts[0].text, rolls[i].WeaponId);
-                    bool colOk = Mathf.Abs(c.r - want.r) < 0.01f && Mathf.Abs(c.g - want.g) < 0.01f && Mathf.Abs(c.b - want.b) < 0.01f;
-                    if (!nameOk || !colOk)
-                    {
-                        bad++;
-                        Main.Log($"[test]   {side}[{i}] label='{p.texts[0].text}' expected '{Tracker.NameOf(rolls[i].WeaponId)}' {rolls[i].Tier} color={c}");
-                    }
+                    var r = UiPatches.CardRoll(p);
+                    var want = r != null ? RarityTable.ColorOf(Features.View(r).Tier) : default; var col = p.Background.color;
+                    bool ok = r != null && UiPatches.LabelIs(label, r.WeaponId) && Mathf.Abs(col.r - want.r) < 0.01f && Mathf.Abs(col.g - want.g) < 0.01f && Mathf.Abs(col.b - want.b) < 0.01f;
+                    if (r != null) seen.Add(r.Uid);
+                    if (!ok) { bad++; Main.Log($"[test]   {side}[{i}] label='{label}' roll={(r == null ? "none" : Tracker.NameOf(r.WeaponId) + " " + Features.View(r).Tier)} color={col}"); }
                 }
+                int miss = rolls.Count(r => !seen.Contains(r.Uid));
+                if (miss > 0) Main.Log($"[test]   {side}: {miss} of {rolls.Count} rolls have no card");
+                missing += miss;
             }
-            Check(bag.InventoryList, Tracker.Held.Select(h => h.Roll).ToList(), "inv");
+            Check(bag.InventoryList, Tracker.Held.Select(h => h.Roll).Where(r => r != null).ToList(), "inv");
             Check(bag.StashList, Tracker.Stash, "stash");
-            Main.Log($"[test] CHECK bag colors {when}: {(bad == 0 && n > 0 ? "PASS" : "FAIL")} (n={n} bad={bad} invChildren={bag.InventoryList.childCount} stashChildren={bag.StashList.childCount})");
+            // ゲームは一覧のカードを少しずつ作る（アップデート27〜）。作り終わりを待った確認だけ「全部の武器にカードがある」も見る
+            Main.Log($"[test] CHECK bag colors {when}: {(bad == 0 && (!complete || missing == 0) && n > 0 ? "PASS" : "FAIL")} (n={n} bad={bad} missing={missing} invChildren={bag.InventoryList.childCount} stashChildren={bag.StashList.childCount})");
         }
 
+        // ゲームの並び替え（アップデート27）を切り替える。値はゲームの設定に残るので、最後に元へ戻す
+        static void SetVanillaSort(InventorySortCategory cat, InventorySortMode mode)
+        {
+            for (int k = 0; k < 8 && InventorySort.GetMode(cat) != mode; k++) InventorySort.CycleMode(cat);
+            Main.Log($"[test] vanilla sort {cat} -> {InventorySort.GetMode(cat)}");
+        }
+        static InventorySortMode _sortInv0, _sortStash0;
+        static StashPriorityType _prioInv0, _prioStash0;
 
         // アップデートで差し替えに失敗した状況を模擬：Mod が全体を無効化し、バニラのまま拠点まで動くこと
         // 一部機能の停止を模擬：Mod 全体は動き続け、拠点で「一部機能が停止中」と通知されること
@@ -348,6 +363,7 @@ namespace FPRarity
                     {
                         var li = go.GetComponentInChildren<LootableItem>();
                         var roll = Tracker.GroundRoll(li);
+                        li.GetTooltipText();   // 初回の準備（JIT など）は測らない
                         Patches.TooltipPostTicks = 0; Patches.TooltipPostCalls = 0;
                         var sw = System.Diagnostics.Stopwatch.StartNew();
                         string tip = null;
@@ -773,6 +789,44 @@ namespace FPRarity
                 }),
                 ("bag colors +1.5s", () => CheckBagColors(bag, "+1.5s")),
                 ("bag colors +3s", () => CheckBagColors(bag, "+3s")),
+                ("vanilla sort: rarity, ammo first", () =>
+                {
+                    _sortInv0 = InventorySort.GetMode(InventorySortCategory.StashInventory); _sortStash0 = InventorySort.GetMode(InventorySortCategory.StashStorage);
+                    _prioInv0 = InventorySort.GetStashPriorityType(InventorySortCategory.StashInventory); _prioStash0 = InventorySort.GetStashPriorityType(InventorySortCategory.StashStorage);
+                    SetVanillaSort(InventorySortCategory.StashInventory, InventorySortMode.Rarity);
+                    SetVanillaSort(InventorySortCategory.StashStorage, InventorySortMode.Rarity);
+                    InventorySort.SetStashPriorityType(InventorySortCategory.StashStorage, StashPriorityType.Ammo);
+                    InventorySort.SetStashPriorityType(InventorySortCategory.StashInventory, StashPriorityType.Ammo);
+                    bag.UpdateUI();
+                }),
+                ("wait", () => { }),
+                ("wait", () => { }),
+                ("wait", () => { }),
+                ("colors with vanilla rarity sort +3s", () =>
+                {
+                    CheckBagColors(bag, "vanilla rarity sort", true);
+                    Main.Log("[test] stash cards: " + string.Join(", ", Enumerable.Range(0, Math.Min(12, bag.StashList.childCount)).Select(i => bag.StashList.GetChild(i).GetComponent<UiItemParams>()?.texts[0].text)));
+                    SetVanillaSort(InventorySortCategory.StashInventory, InventorySortMode.Count);
+                    SetVanillaSort(InventorySortCategory.StashStorage, InventorySortMode.Count);
+                    InventorySort.SetStashPriorityType(InventorySortCategory.StashStorage, StashPriorityType.Weapons);
+                    bag.UpdateUI();
+                }),
+                ("wait", () => { }),
+                ("wait", () => { }),
+                ("wait", () => { }),
+                ("colors with vanilla count sort +3s", () =>
+                {
+                    CheckBagColors(bag, "vanilla count sort", true);
+                    SetVanillaSort(InventorySortCategory.StashInventory, _sortInv0);
+                    SetVanillaSort(InventorySortCategory.StashStorage, _sortStash0);
+                    InventorySort.SetStashPriorityType(InventorySortCategory.StashInventory, _prioInv0);
+                    InventorySort.SetStashPriorityType(InventorySortCategory.StashStorage, _prioStash0);
+                    bag.UpdateUI();
+                }),
+                ("wait", () => { }),
+                ("wait", () => { }),
+                ("wait", () => { }),
+                ("colors after sort restored +6s", () => CheckBagColors(bag, "sort restored", true)),
                 ("suffixed label: force tier & rebuild", () =>
                 {
                     // 表示名に「(last)」などが付く項目でも、Mod のレアリティ色が付くことを確かめる

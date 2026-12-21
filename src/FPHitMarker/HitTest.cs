@@ -93,12 +93,18 @@ namespace FPHitMarker
                 float r = r0;
                 s.Add(($"place {r}m", () => { _enemy ??= Fresh(); Core.Log($"[hit] view at {r}m: placed={(_enemy != null && Place(_enemy, r))}"); }));
                 s.Add(("wait", () => { }));
-                foreach (var k in new[] { Kind.Normal, Kind.Head, Kind.Kill })
+                foreach (var k in new[] { Kind.Normal, Kind.Head, Kind.Kill, Kind.Armor, Kind.Weak })
                 {
                     var kind = k;
                     s.Add(($"show {kind}", () => Marker.Show(kind)));
                     s.Add(($"shot {kind}", () => Shot($"view_{r:0}m_{kind.ToString().ToLowerInvariant()}")));
                 }
+            }
+            foreach (var k in new[] { Kind.Normal, Kind.Weak })
+            {
+                var kind = k;
+                s.Add(($"show {kind} pierced", () => Marker.Show(kind, true)));
+                s.Add(($"shot {kind} pierced", () => Shot($"view_15m_{kind.ToString().ToLowerInvariant()}_pierced")));
             }
             s.Add(("release", () => Marker.HoldForTest = false));
             return s;
@@ -217,6 +223,12 @@ namespace FPHitMarker
                 Check("no marker on a dead enemy", Marker.ShownForTest == n);
             }));
             s.Add(("shot", () => Shot("real_kill")));
+            foreach (var k in new[] { Kind.Normal, Kind.Weak })
+            {
+                var kind = k;
+                s.Add(($"show {kind} pierced", () => Marker.Show(kind, true)));
+                s.Add(($"shot {kind} pierced", () => Shot($"view_15m_{kind.ToString().ToLowerInvariant()}_pierced")));
+            }
             s.Add(("release", () => Marker.HoldForTest = false));
             return s;
         }
