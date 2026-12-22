@@ -13,7 +13,7 @@ namespace FPModOption
     //   音声を読めないときは元の音のまま（高さも速さも変えない）。速さの係数を読めたビルドでだけ動く
     public static class ReloadSound
     {
-        static readonly Dictionary<(IntPtr, int), AudioClip> _cache = new();
+        static readonly Dictionary<(IntPtr, int, int, int), AudioClip> _cache = new();
         const long VolumeRva = 0x46327C4;   // OnReload が PlayOneShot に渡す音量（build 27559293。27537539 は 0x45FD728、27491034 は 0x45F1908、27479962 は 0x45E7828、以前の 26841316 は 0x453AA80、26773098 は 0x452C0CC、25787540 は 0x425ABA4）
         static float _volume = -1f;
 
@@ -21,17 +21,19 @@ namespace FPModOption
 
         // リロードが始まった直後。ゲームは OnReload で武器のリロードの音（ReloadClip）を PlayOneShot で鳴らしている。
         //   それを止めて、詰めた音声を同じ音量で鳴らし直す
-        public static void Start(DemoWeapon w, float m, bool empty = false)
+        //   from・to を渡すと、その間（元の音声の秒）に始まる音だけを鳴らす（弾が残っているときのリロード）。鳴らし直せたら true
+        public static bool Start(DemoWeapon w, float m, bool empty = false, float from = 0f, float to = 0f)
         {
             LastForTest = default;
             var a = w.ReloadAudio;
             var clip = empty && w.ReloadChamberClip != null ? w.ReloadChamberClip : w.ReloadClip;   // 空からのリロードは別の音（ある武器だけ）
-            if (a == null || clip == null) return;
-            var fast = Get(clip, m);
+            if (a == null || clip == null) return true;
+            var fast = Get(clip, m, from, to);
             LastForTest = (clip.name, clip.length, fast != null ? fast.length : 0f, _lastSounds);
-            if (fast == null) return;
+            if (fast == null) return false;
             a.Stop();
             a.PlayOneShot(fast, Volume());
+            return true;
         }
 
         public static float Volume()
@@ -93,19 +95,20 @@ namespace FPModOption
             }
         }
 
-        static AudioClip Get(AudioClip clip, float m)
+        static AudioClip Get(AudioClip clip, float m, float from, float to)
         {
-            var key = (clip.Pointer, (int)MathF.Round(m * 20f));   // 音は 0.05 刻みで十分（作り直しを減らす）
+            var key = (clip.Pointer, (int)MathF.Round(m * 20f), (int)MathF.Round(from * 100f), (int)MathF.Round(to * 100f));   // 音は 0.05 刻みで十分（作り直しを減らす）
             m = key.Item2 / 20f;
             if (_cache.TryGetValue(key, out var c) && c != null) { _lastSounds = -1; LastBuildMs = 0; return c; }
-            c = Build(clip, m);
+            c = Build(clip, m, from, to);
             _cache[key] = c;
             return c;
         }
 
         public static double LastBuildMs, LastReadMs;
+        public static string LastOnsets = "";   // 確認用：元の音声の中の音の始まり（秒）と大きさ
 
-        static AudioClip Build(AudioClip clip, float m)
+        static AudioClip Build(AudioClip clip, float m, float from, float to)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
@@ -141,8 +144,18 @@ namespace FPModOption
                     bool rise = k == 0 || before < thr * 0.5f || env[k] > before * 3f;
                     if (rise && (on.Count == 0 || k - on[^1] >= 5)) on.Add(k);
                 }
+                LastOnsets = string.Join(" ", on.Select(k => $"{k * win / (float)hz:0.00}({env.Skip(k).Take(5).Max() / peak:0.00})"));
+                // 鳴らす区間より後の音は捨てる。最後に残した音は、捨てた音の頭の手前までで消える
+                int stop = n;
+                if (to > 0f)
+                {
+                    int cutAt = on.FindIndex(k => k * win >= to * hz);
+                    if (cutAt >= 0) { stop = Math.Max(0, on[cutAt] * win - win); on.RemoveRange(cutAt, on.Count - cutAt); }
+                    on.RemoveAll(k => k * win < from * hz);
+                }
                 _lastSounds = on.Count;
                 if (on.Count == 0) return null;
+                int off = to > 0f ? (int)(from * hz) : 0;
 
                 // 始まりを 1/m の時刻に置く。次の音と重なる所は短くフェードして切る
                 int pad = win;
@@ -153,10 +166,10 @@ namespace FPModOption
                 var place = new (int from, int len, int at)[on.Count];
                 for (int i = 0; i < on.Count; i++)
                 {
-                    int at = (int)(starts[i] / m);
-                    int len = (i + 1 < on.Count ? starts[i + 1] : n) - starts[i];
-                    if (i + 1 < on.Count) len = Math.Min(len, (int)(starts[i + 1] / m) - at);
-                    else len = n - starts[i];
+                    int at = Math.Max(0, (int)((starts[i] - off) / m));
+                    int len = (i + 1 < on.Count ? starts[i + 1] : stop) - starts[i];
+                    if (i + 1 < on.Count) len = Math.Min(len, (int)((starts[i + 1] - off) / m) - at);
+                    else len = stop - starts[i];
                     place[i] = (starts[i], Math.Max(0, len), at);
                     outLen = Math.Max(outLen, at + len);
                 }
@@ -164,20 +177,20 @@ namespace FPModOption
                 var dst = new float[Math.Max(1, outLen) * ch];
                 for (int i = 0; i < place.Length; i++)
                 {
-                    var (from, len, at) = place[i];
-                    bool cut = i + 1 < place.Length && len < starts[i + 1] - starts[i];
+                    var (src0, len, at) = place[i];
+                    bool cut = i + 1 < place.Length ? len < starts[i + 1] - starts[i] : stop < n;
                     for (int f = 0; f < len; f++)
                     {
                         float g = 1f;
                         if (i > 0 && f < fadeIn) g = (f + 1f) / fadeIn;
                         if (cut && f >= len - fade) g = MathF.Min(g, (len - f) / (float)fade);
-                        int si = (from + f) * ch, di = (at + f) * ch;
+                        int si = (src0 + f) * ch, di = (at + f) * ch;
                         for (int c = 0; c < ch; c++) dst[di + c] += src[si + c] * g;
                     }
                 }
 
                 AudioClip o = null;
-                try { o = Create(clip.name + "_x" + m.ToString("0.00"), Math.Max(1, outLen), ch, hz); }
+                try { o = Create(clip.name + "_x" + m.ToString("0.00") + (to > 0f ? "_t" : ""), Math.Max(1, outLen), ch, hz); }
                 catch (Exception e) { Core.Log("[reload] sound create: " + e); }
                 // 作れないときは元の音声を複製して、長さはそのまま（後ろは無音）で中身を書き換える
                 if (o == null)

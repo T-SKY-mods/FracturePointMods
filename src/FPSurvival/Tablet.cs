@@ -62,9 +62,11 @@ namespace FPSurvival
         public static bool ReopenBots;
         public static int Reopened;
         static float _reopenAt = -1f;
+        static bool _pageJa;   // 今の画面の文字を作ったときの言語
         public static void Tick()
         {
             if (Main.Scene != Core.HubScene) return;
+            if (_tab != null && _pageJa != Main.Ja) SetPage(Page);   // 言語が変わったら書き直す
             // ボット戦から戻った：少し待ってから端末を手に取り、ボット戦の画面（前と同じ設定）を出す
             if (ReopenBots && _tab != null && _tablet != null && Refs.Fps != null)
             {
@@ -216,7 +218,7 @@ namespace FPSurvival
                 if (t != null) _endlessOnly.Add(t.gameObject);
             }
             var button = _canvas.Find("Button (Panel)");
-            if (button != null) foreach (var t in button.GetComponentsInChildren<TMP_Text>(true)) _buttonTexts.Add((t, t.text));
+            if (button != null) foreach (var t in button.GetComponentsInChildren<TMP_Text>(true)) _buttonTexts.Add((t, Link.OriginalText(t)));
 
             var canvasRt = _canvas.GetComponent<RectTransform>();
             // ページ切り替えの案内（右上）
@@ -260,8 +262,8 @@ namespace FPSurvival
             // 行：敵の強さ・味方の強さ・敵の数・味方の数・勝利点・時間（行の名前は左）
             // 画面の下まで使う：行の間を広げ、文字を大きく。勝利報酬は行の下（ボタンの上）
             float[] rowY = { 0.31f, 0.21f, 0.11f, 0.01f, -0.09f, -0.19f };
-            for (int i = 0; i < _skills.Length; i++) _skills[i] = BotRowText(title, "FPSurvival skill " + i, canvasRt, -0.13f + 0.135f * i, rowY[0]);
-            for (int i = 0; i < _askills.Length; i++) _askills[i] = BotRowText(title, "FPSurvival askill " + i, canvasRt, -0.13f + 0.135f * i, rowY[1]);
+            for (int i = 0; i < _skills.Length; i++) _skills[i] = BotRowText(title, "FPSurvival skill " + i, canvasRt, -0.13f + 0.16f * i, rowY[0]);   // 英語の「▶ NORMAL」が隣の「HARD」に重なっていた（0.135）
+            for (int i = 0; i < _askills.Length; i++) _askills[i] = BotRowText(title, "FPSurvival askill " + i, canvasRt, -0.13f + 0.16f * i, rowY[1]);
             for (int i = 0; i < _enemies.Length; i++) _enemies[i] = BotRowText(title, "FPSurvival enemies " + i, canvasRt, -0.13f + 0.105f * i, rowY[2]);
             for (int i = 0; i < _allies.Length; i++) _allies[i] = BotRowText(title, "FPSurvival allies " + i, canvasRt, -0.13f + 0.105f * i, rowY[3]);
             // ボット戦の地図（強さの下に 5 つ）
@@ -322,7 +324,7 @@ namespace FPSurvival
         // 部品の範囲をまとめた四角（キャンバスの座標）
         public static void SetPage(int page)
         {
-            Page = page;
+            Page = page; _pageJa = Main.Ja;
             if (_tab == null) return;
             bool surv = page == 1, bots = page == 2, home = page == Home, mine = surv || bots || home;
             foreach (var g in _endlessOnly) if (g != null) g.SetActive(!mine);

@@ -54,7 +54,7 @@ namespace FPCustom
         static void ResetAll(int id) { foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null); }
 
         // 組み合わせ：カテゴリごとの選択肢（最初から付いている物・見た目の無い物は除く）を k 番目ずつ。全部の選択肢が 1 回は出る
-        static List<List<(Cat, string)>> Loadouts(int id)
+        internal static List<List<(Cat, string)>> Loadouts(int id)
         {
             var per = Catalog.CatsFor(id).Select(c => (c, Catalog.For(id, c).Where(a => !Catalog.IsFactory(a, id) && a.Source != Source.StatsOnly).Select(a => a.Id).ToList())).Where(x => x.Item2.Count > 0).ToList();
             int n = per.Count == 0 ? 0 : per.Max(x => x.Item2.Count);
@@ -101,6 +101,12 @@ namespace FPCustom
                 int id = w.Id;
                 var name = Tracker.NameOf(id);
                 var lds = Loadouts(id);
+                // FP_ANIM_ATT=angled_grip：その部品だけを付けた形 1 つ
+                if (Environment.GetEnvironmentVariable("FP_ANIM_ATT") is { Length: > 0 } oa)   // a+b：その武器に付けられる物を全部まとめて 1 つの形
+                {
+                    var one = oa.Split('+').Select(x => Catalog.Get(x)).Where(a => a != null && Catalog.CatsFor(id).Contains(a.Cat) && Catalog.For(id, a.Cat).Contains(a)).Select(a => (a.Cat, a.Id)).ToList();
+                    lds = one.Count > 0 ? new List<List<(Cat, string)>> { one } : new List<List<(Cat, string)>>();
+                }
                 if (lds.Count == 0) continue;
                 s.Add(($"add {id}", () =>
                 {
@@ -153,6 +159,8 @@ namespace FPCustom
             int fn = 0;
             void Frame(float t, string what) { if (Frames) At(t, what, () => ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"animseq_{id:00}_{Safe(label)}_{fn++:00}_{what}.png"))); }
             Frame(0.2f, "idle"); Frame(0.62f, "fire1"); Frame(1.06f, "fire2"); Frame(2.5f, "aim"); Frame(2.95f, "aimfire");
+            if (Environment.GetEnvironmentVariable("FP_ANIM_ATT") == "angled_grip")   // 左手とグリップを動きの途中で 4 方向から
+                foreach (var (ft, fp) in new[] { (1.05f, "fire"), (2.65f, "aim"), (4.45f, "reload0"), (5.0f, "reload1"), (5.8f, "reload2"), (6.6f, "reload3"), (8.4f, "after"), (11.5f, "walk"), (13.5f, "sprint"), (19.0f, "prone"), (28.5f, "drawn") }) { var fq = fp; _timed.Add((t0 + ft, () => AdsAudit.Hand(id, "mv_" + fq))); }
             At(2.0f, "aim", () => dw.OnAimPressed());
             for (int i = 0; i < 3; i++) { float t = 2.7f + 0.22f * i; At(t, "aimed fire", () => { TopUp(); dw.OnFirePressed(); }); At(t + 0.06f, "aimed fire", () => dw.OnFireReleased()); }
             if (_shots) At(2.6f, "aim", () => ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"animads_{id:00}_{Safe(label)}_aim.png")));
@@ -209,7 +217,7 @@ namespace FPCustom
             });
         }
 
-        static readonly string[] MuzzleParts = { "suppressor", "psup", "p_compensator", "akbrake", "arbrake" };
+        static readonly string[] MuzzleParts = { "suppressor", "pd90supp", "psup", "p_compensator", "akbrake", "arbrake" };
 
         sealed class Contact
         {

@@ -46,7 +46,7 @@ namespace FPCustom
             new Part { WeaponId = 30, Att = "pkp_holo", WholeObject = true,      Paths = new[] { "pkpanim-edited/zenitco_pkp_rig/root/top.cover/holo" } },
             new Part { WeaponId = 35, Att = "sr20_scope", WholeObject = true,    Paths = new[] { "Model Alignment/SR20 Mechanism/Source/WeaponRig.001/Root/scopes_sr20/Burris_XTR_14" } },   // 下のレール（Cube）は残す
             new Part { WeaponId = 34, Att = "pd90_dot", WholeObject = true,      Paths = new[] { "Model Alignment/weapon/root/Sight Body" } },
-            new Part { WeaponId = 34, Att = "suppressor", Paths = new[] { "Model Alignment/weapon/root/1q.001", "Model Alignment/weapon/root/2q.001", "Model Alignment/weapon/root/3q.001",
+            new Part { WeaponId = 34, Att = "pd90_supp", Paths = new[] { "Model Alignment/weapon/root/1q.001", "Model Alignment/weapon/root/2q.001", "Model Alignment/weapon/root/3q.001",
                        "Model Alignment/weapon/root/4q.001", "Model Alignment/weapon/root/5q.001", "Model Alignment/weapon/root/6q.001", "Model Alignment/weapon/root/7q.001",
                        "Model Alignment/weapon/root/8q.001", "Model Alignment/weapon/root/9q.001", "Model Alignment/weapon/root/10q.001",
                        "Model Alignment/weapon/root/Plane_00200.002", "Model Alignment/weapon/root/Plane_00200.003" } },   // PD-90 のサプレッサー（Suppressor の材質の部品）

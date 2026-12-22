@@ -89,16 +89,15 @@ namespace FPEndless
                     if (t == null) continue;
                     if (!tuned)
                     {
-                        if (_wasTuned) { t.text = _gameText[i]; t.ForceMeshUpdate(true, true); }
-                        else _gameText[i] = t.text;
+                        // 訳が長い言語（ドイツ語など）では、ボタンが左の「通常 / 調節」に重ならないように文字を小さく
+                        var plain = Fit(Translated(_gameText[i]));
+                        if (!plain.StartsWith("<size")) plain = _gameText[i];
+                        if (_wasTuned || (plain != _gameText[i] && t.text != plain) || (plain == _gameText[i] && t.text.StartsWith("<size"))) { t.text = plain; t.ForceMeshUpdate(true, true); }
                         continue;
                     }
                     var want = FeeText(_gameText[i]);
                     if (t.text != want)
                     {
-                        // 言語が切り替わってゲームが書き直したら、その文字を元にする
-                        if (_wasTuned && t.text != _lastSet[i]) _gameText[i] = t.text;
-                        want = FeeText(_gameText[i]);
                         t.text = want; t.ForceMeshUpdate(true, true);
                     }
                     _lastSet[i] = want;
@@ -136,10 +135,12 @@ namespace FPEndless
         static string FeeText(string orig)
         {
             int fee = Tuning.FeeSet;
-            try { var tr = Il2CppGameLocalization.LocManager.Translate(orig); if (!string.IsNullOrEmpty(tr)) orig = tr; } catch { }
-            if (orig.Contains("500")) return orig.Replace("500", fee.ToString("N0"));
-            return $"${fee:N0} - " + orig;
+            orig = Translated(orig);
+            return Fit(orig.Contains("500") ? orig.Replace("500", fee.ToString("N0")) : $"${fee:N0} - " + orig);
         }
+        static string Translated(string s) { try { var tr = Il2CppGameLocalization.LocManager.Translate(s); return string.IsNullOrEmpty(tr) ? s : tr; } catch { return s; } }
+        const int ButtonChars = 42;   // 英語の「$50,000 - START ENDLESS RUN - PRESS SPACE」が収まる長さ
+        static string Fit(string s) => s.Length <= ButtonChars ? s : $"<size={ButtonChars * 90 / s.Length}%>{s}</size>";
 
         static IEnumerable<TMP_Text> Rows() { foreach (var a in new[] { _label, _minus, _value, _plus }) foreach (var t in a) yield return t; }
 
@@ -175,7 +176,7 @@ namespace FPEndless
                 if (t != null) _endlessOnly.Add(t.gameObject);
             }
             var button = _canvas.Find("Button (Panel)");
-            if (button != null) foreach (var t in button.GetComponentsInChildren<TMP_Text>(true)) { _buttonTexts.Add(t); _gameText.Add(t.text); _lastSet.Add(null); }
+            if (button != null) foreach (var t in button.GetComponentsInChildren<TMP_Text>(true)) { _buttonTexts.Add(t); _gameText.Add(Link.OriginalText(t)); _lastSet.Add(null); }
 
             // 見出しの横に「通常 / 調整」（サバイバルのノーマル / ハードと同じ所）
             // 開始のボタンの左に縦に並べる（右上の下だとランキングが埋まったとき 1 位の行に重なる）

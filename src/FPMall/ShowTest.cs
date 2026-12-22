@@ -20,7 +20,8 @@ namespace FPMall
         static void Wait(List<(string, Action)> s, int n) { for (int i = 0; i < n; i++) s.Add(("wait", () => { })); }
         static void Try(string what, Action a) { try { a(); } catch (Exception e) { Log(what + " failed: " + e); } }
         static string _lang;
-        static bool Only => Environment.GetEnvironmentVariable("FP_SHOW_ONLY") == "atrium";   // 吹き抜けだけ撮り直す
+        static bool Only => Environment.GetEnvironmentVariable("FP_SHOW_ONLY") == "atrium" || Planters;   // 吹き抜けだけ撮り直す
+        static bool Planters => Environment.GetEnvironmentVariable("FP_SHOW_ONLY") == "planter";   // 植え込みの縁を近くから（2026-12-22）
 
         [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
         [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
@@ -52,6 +53,21 @@ namespace FPMall
         static void FindSpots()
         {
             _spots.Clear();
+            if (Planters)
+            {
+                foreach (var rm in QualTest.MallRooms().OrderByDescending(r => r.GetComponentsInChildren<Transform>(false).Any(t => t.name.StartsWith("escalator "))))
+                {
+                    int n = 0; var rn = rm.name.Replace("(Clone)", "");
+                    foreach (var t in rm.GetComponentsInChildren<Transform>(false))
+                    {
+                        if (!(t.name == "island" || t.name.StartsWith("island ~")) || n >= 2) continue; n++;
+                        _spots.Add(($"planter_{rn}_{n}_eye", t.TransformPoint(new Vector3(2.7f, 1.65f, -2.0f)), t.TransformPoint(new Vector3(0.5f, 0.85f, 0f))));
+                        _spots.Add(($"planter_{rn}_{n}_rim", t.TransformPoint(new Vector3(1.9f, 1.0f, 1.3f)), t.TransformPoint(new Vector3(0.9f, 0.93f, 0f))));
+                    }
+                    if (n > 0) Log($"islands in {rn}: {n}");
+                }
+                Log($"spots {_spots.Count}"); return;
+            }
             // エスカレーター：長い方向と横から、上の階・下の階の両方の高さで
             var esc = new List<Bounds>();
             foreach (var rm in QualTest.MallRooms()) foreach (var t in rm.GetComponentsInChildren<Transform>(false)) if (t.name.StartsWith("escalator ")) foreach (var r in t.GetComponentsInChildren<MeshRenderer>(false)) if (r.enabled) esc.Add(r.bounds);

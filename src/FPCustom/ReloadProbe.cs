@@ -39,7 +39,8 @@ namespace FPCustom
                 s.Add(($"add {id}", () =>
                 {
                     if (Tracker.Held.Any(h => h.Roll.WeaponId == id)) return;
-                    while (Tracker.Held.Count >= 3) Refs.Bag.MoveWeaponToStash(Tracker.ItemById(Tracker.Held.First(h => h.Roll.WeaponId != id).Roll.WeaponId));
+                    var type = Tracker.ItemById(id).Type; var same = Tracker.Held.Where(h => Tracker.ItemById(h.Roll.WeaponId).Type == type).ToList();   // 同じ枠（メイン 2・サブ 1）を空ける
+                    if (same.Count >= (type == Il2Cpp.WeaponItem.SlotType.Big ? 2 : 1)) Refs.Bag.MoveWeaponToStash(Tracker.ItemById(same[0].Roll.WeaponId));
                     Tracker.Inv.AddWeapon(Tracker.ItemById(id));
                 }));
                 s.Add(($"mags {id}", () => { for (int k = 0; k < 2; k++) Tracker.Inv.AddMag(id); FillMags(); }));   // 予備のマガジンが無いとリロードしない

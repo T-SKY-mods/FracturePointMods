@@ -7,6 +7,15 @@ namespace FPModOption
     // Mod どうしの連携。それぞれの Mod が自分の分を入れる。入っていなければ（その Mod が無い・オフ）バニラの値になる
     public static class Link
     {
+        // 拠点の端末の開始ボタンの、ゲームが出している元の文字。複数の Mod が同じ文字を書き換えるので、最初に見た文字をみんなで使う
+        static readonly System.Collections.Generic.Dictionary<int, string> _buttonText = new();
+        public static string OriginalText(Il2CppTMPro.TMP_Text t)
+        {
+            int id = t.GetInstanceID();
+            if (!_buttonText.TryGetValue(id, out var s)) { _buttonText[id] = s = t.text; Core.Log($"[link] button text '{s}'"); }
+            return s;
+        }
+
         // ---------- FPRarity が入れる ----------
 
         public static bool RarityActive;      // レアリティの機能が動いている（MOD タブで機能ごとにオフにできる）
@@ -79,6 +88,8 @@ namespace FPModOption
         public static Func<bool?> MobileOverride;
         // 移動速度の倍率（アタッチメント。PRS ストックは 0.9）。null なら 1
         public static Func<float> MoveSpeedMult;
+        // ダッシュの速さだけの倍率（アタッチメント。GL-COREストックは 1.05）。null なら 1
+        public static Func<float> SprintSpeedMult;
         // カスタマイズの画面が開いているか（開いている間は保管庫の性能のポップアップを出さない）
         public static Func<bool> CustomPageOpen;
         // サイトをアタッチメントで選ぶので、熟練度のサイトは載せない

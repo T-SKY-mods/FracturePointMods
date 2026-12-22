@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using DemoWeapon = Il2CppDemo.Scripts.Runtime.Item.Weapon;
+using FPSController = Il2CppDemo.Scripts.Runtime.Character.FPSController;
+using FPSCameraController = Il2CppKINEMATION.FPSAnimationFramework.Runtime.Camera.FPSCameraController;
 using FPSPlayablesController = Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSPlayablesController;
 
 namespace FPModOption
@@ -69,9 +72,17 @@ namespace FPModOption
 
         // OnReload の前：空のマガジンからのリロードか（ゲームは別のアニメーションを使う）
         static bool _empty;
+        static readonly Dictionary<IntPtr, (Vector3 pos, Quaternion rot)> _before = new();
         public static void Before(DemoWeapon w)
         {
             _empty = w?.SelectedMag != null && w.SelectedMag.AmmoCount <= 0;
+            // ゲームは OnReload の中で武器の形をいったん最初に戻す。留める部品がその前にあった位置を覚えておく
+            _before.Clear();
+            if (_empty || w == null || Factor <= 0f || Tactical == null || w._weaponAnimator == null) return;
+            var p = Tactical(w);
+            if (p == null || !p.EaseHold || p.Hold == null) return;
+            foreach (var t in w._weaponAnimator.GetComponentsInChildren<Transform>(true))
+                if (Array.IndexOf(p.Hold, t.name) >= 0) _before[t.Pointer] = (t.localPosition, t.localRotation);
         }
 
         public static void After(DemoWeapon w, bool started)
@@ -81,7 +92,13 @@ namespace FPModOption
             float m = 1f;
             try { m *= BaseMult?.Invoke(w) ?? 1f; } catch { }
             try { m *= ExtraMult?.Invoke(w) ?? 1f; } catch { }
-            if (MathF.Abs(m - 1f) < 0.005f || Factor <= 0f) return;
+            if (Factor <= 0f) return;
+            EndRun();
+            // 弾が残っているマガジンからのリロード：後半（薬室に弾を送る動作）を省く形が決まっている武器か（FPCustom）
+            TacticalPlan plan = null;
+            if (!_empty) try { plan = Tactical?.Invoke(w); } catch (Exception e) { Core.Log("[reload] tactical: " + e.Message); }
+            if (plan != null && StartTactical(w, plan, m)) return;
+            if (MathF.Abs(m - 1f) < 0.005f) return;
             // 終わりの時間は空のマガジンからでも通常のリロードの長さで決まる（ゲームの作り）。腕の動きは実際に流れている方
             var length = w.reloadClip?.clip;
             var played = _empty && Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSAnimationAsset.IsValid(w.reloadEmptyClip) ? w.reloadEmptyClip.clip : length;
@@ -113,6 +130,8 @@ namespace FPModOption
         public static void End(DemoWeapon w, bool actionEnded = false)
         {
             if (actionEnded) EndedAt = Time.time;
+            // 途中で武器をしまった等：残りの区切りの処理はしない。普通に終わったときは、戻る動きの続きだけ最後まで見る
+            if (_run != null && w != null && _run.W.Pointer == w.Pointer && (!actionEnded || !_run.CutDone)) EndRun();
             if (_active == null || w == null || _active.Pointer != w.Pointer) return;
             SetAnimSpeed(w, _activeClip, 1f);
             _active = null;
@@ -134,12 +153,12 @@ namespace FPModOption
             catch (Exception e) { Core.Log("[reload] arm animation: " + e.Message); }
         }
 
-        static int SetMixer(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSAnimatorMixer mixer, AnimationClip clip, float speed)
+        static int SetMixer(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSAnimatorMixer mixer, AnimationClip clip, float speed, bool lastOnly = false)
         {
             var list = mixer?._playables;
             if (list == null) return 0;
             int n = 0;
-            for (int i = 0; i < list.Count; i++)
+            for (int i = list.Count - 1; i >= 0; i--)
             {
                 var p = list[i].playable;
                 var h = p.GetHandle();
@@ -148,8 +167,151 @@ namespace FPModOption
                 if (clip == null || p.GetAnimationClip()?.Pointer != clip.Pointer) continue;
                 h.SetSpeed(speed);
                 n++;
+                if (lastOnly) break;
             }
             return n;
+        }
+
+        // ---- 弾が残っているときのリロード：マガジンを入れた所で切り上げて、構えに戻す ----
+        //   時刻はどれもリロードの動き（腕のアニメーション）の中の秒。速さの倍率で割った時刻に実行する
+        public sealed class TacticalPlan
+        {
+            public float Start;          // ここから始める（最初にボルトを引く武器だけ 0 より後）
+            public float Cut;            // マガジンが入った所。ここから構えに戻し始める
+            public float Tail;           // 0 より後なら、薬室に弾を送る動作を飛ばして、動きの終わり（手を戻して構え直す所）のここへつなぐ。0 なら構えの姿勢へ直接戻す
+            public float Blend = 0.3f;   // つなぐ・戻すのにかける時間
+            public float Done;           // リロードの終わり（撃てるようになる）
+            public float SoundEnd;       // これより後に始まる音は鳴らさない
+            public string[] Hold;        // 動かさない部品（ボルト・コッキングハンドル・スライド）の名前
+            public bool EaseHold;        // 始める前の位置から留める位置へなめらかに動かす（リロードの後の位置が違う武器）
+        }
+        public static Func<DemoWeapon, TacticalPlan> Tactical;
+        public static Action<DemoWeapon, TacticalPlan> OnReturn;   // マガジンを入れて戻り始めたとき
+
+        sealed class Run
+        {
+            public DemoWeapon W; public TacticalPlan P; public float CutAt, EndAt; public bool CutDone, Silence; public float Length, Speed;
+            public float T0 = Time.time;
+            public AnimationCurve Curve; public Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Keyframe> Keys;
+            // 留める部品：リロードの動きの最後（閉じた形）の位置と、始める前の位置
+            public readonly List<(Transform t, Vector3 pos, Quaternion rot, Vector3 from, Quaternion fromRot)> Hold = new();
+        }
+        static Run _run;
+        static void EndRun() { var r = _run; _run = null; if (r != null) FreeHand(r); }
+
+        // 構えへ直接戻す武器：左手をグリップに付ける強さは、リロードの動きに付いた曲線で決まる。止めた瞬間に曲線の最後の値（付ける）へ飛ぶので、
+        //   戻す間だけ曲線を「離す」のままにして、戻す重みと一緒になめらかに付くようにする（終わったら必ず元の曲線に戻す）
+        const string HandCurve = "MaskAttachHand";
+        static void HoldHand(Run r)
+        {
+            var list = r.W.reloadClip?.curves;
+            for (int i = 0; list != null && i < list.Count; i++)
+            {
+                var c = list[i];
+                if (c.name != HandCurve || c.curve == null) continue;
+                r.Curve = c.curve; r.Keys = c.curve.keys;
+                c.curve.keys = new Keyframe[] { new(0f, 1f), new(1f, 1f) };
+                return;
+            }
+        }
+        static void FreeHand(Run r)
+        {
+            if (r.Curve == null) return;
+            try { r.Curve.keys = r.Keys; } catch (Exception e) { Core.Log("[reload] hand curve: " + e.Message); }
+            r.Curve = null;
+        }
+        static readonly int ReloadState = Animator.StringToHash("Reload");
+        public static bool TacticalRunning => _run != null;
+
+        static bool StartTactical(DemoWeapon w, TacticalPlan p, float m)
+        {
+            var an = w._weaponAnimator;
+            var pc = w._playablesController?.TryCast<FPSPlayablesController>();
+            var clip = w.reloadClip?.clip;
+            if (an == null || pc == null || clip == null) return false;
+            var run = new Run { W = w, P = p, CutAt = Time.time + (p.Cut - p.Start) / m, EndAt = Time.time + (p.Cut + (p.Tail > 0f ? Mathf.Max(p.Blend, clip.length - p.Tail) : p.Blend) - p.Start) / m + 0.05f, Speed = m };
+            // 留める部品の、いまの位置と、リロードの動きの最後の位置（ボルト・スライドが閉じた形。始まりは開いたままの武器がある）
+            var held = new List<(Transform t, Vector3 pos, Quaternion rot)>();
+            if (p.Hold != null)
+                foreach (var t in an.GetComponentsInChildren<Transform>(true))
+                    if (Array.IndexOf(p.Hold, t.name) >= 0)
+                        held.Add(_before.TryGetValue(t.Pointer, out var b) ? (t, b.pos, b.rot) : (t, t.localPosition, t.localRotation));
+            an.Play(ReloadState, 0, 0.9999f); an.Update(0f);
+            foreach (var (t, pos, rot) in held) run.Hold.Add((t, t.localPosition, t.localRotation, pos, rot));
+            run.Length = an.GetCurrentAnimatorStateInfo(0).length;
+            an.Play(ReloadState, 0, run.Length > 0f ? p.Start / run.Length : 0f); an.Update(0f);
+            // 腕の動きを途中から：構えからのなめらかな入り方はゲームの再生の処理に任せる
+            if (p.Start > 0f) w._playablesController.PlayAnimation(w.reloadClip, p.Start);
+            float vanilla = p.Done - p.Start, delay = vanilla / m;
+            w.CancelInvoke("OnActionEnded"); w.Invoke("OnActionEnded", delay);
+            _active = w; _activeClip = clip; _run = run;
+            SetAnimSpeed(w, clip, m);
+            run.Silence = !SoundWindow(w, m, p);
+            LastForTest = (vanilla, delay, m);
+            Core.Log($"[reload] {w.name} reload with rounds left x{m:0.00}: {vanilla:0.00}s -> {delay:0.00}s (cut {p.Start:0.00}-{p.Cut:0.00}, hold {run.Hold.Count})");
+            return true;
+        }
+
+        static bool SoundWindow(DemoWeapon w, float m, TacticalPlan p)
+        {
+            try { return ReloadSound.Start(w, m, false, p.Start, p.SoundEnd); }
+            catch (Exception e) { Core.Log("[reload] audio: " + e.Message); return false; }
+        }
+
+        // 毎フレーム：マガジンが入った時刻になったら、腕も武器も構えの形へなめらかに戻す
+        public static void Tick()
+        {
+            var r = _run;
+            if (r == null) return;
+            if (r.W == null || !r.W.isActiveAndEnabled) { EndRun(); return; }
+            if (!r.CutDone && Time.time >= r.CutAt)
+            {
+                r.CutDone = true;
+                Return(r);
+                try { OnReturn?.Invoke(r.W, r.P); } catch (Exception e) { Core.LogOnce("reloadret", "[reload] return: " + e.Message); }
+                try { r.W.GetComponentInParent<FPSController>()?.GetComponentInChildren<FPSCameraController>()?.StopCameraAnimation(Mathf.Max(0.4f, r.P.Blend)); }
+                catch (Exception e) { Core.LogOnce("reloadcam", "[reload] camera: " + e.Message); }
+                if (r.Silence) r.W.ReloadAudio?.Stop();   // 音を作り直せなかったときだけ、元の音をここで止める
+            }
+            if (r.CutDone && Time.time >= r.EndAt) { EndRun(); return; }
+            // 戻る途中で撃った等：ボルト・スライドはその動きに任せる
+            if (r.CutDone && Time.time > r.CutAt + 0.05f)
+            {
+                var an = r.W._weaponAnimator;
+                if (an.GetCurrentAnimatorStateInfo(0).shortNameHash != ReloadState || an.IsInTransition(0) && an.GetNextAnimatorStateInfo(0).shortNameHash != ReloadState) EndRun();
+            }
+        }
+
+        // マガジンを入れた後：リロードの動きの終わりの部分につなぐ（無ければ構えの姿勢へ戻す）
+        static void Return(Run r)
+        {
+            var w = r.W; var p = r.P; var asset = w.reloadClip;
+            var pc = w._playablesController.TryCast<FPSPlayablesController>();
+            if (p.Tail > 0f && pc != null && asset != null)
+            {
+                var keep = asset.blendTime; var bt = keep; bt.blendInTime = p.Blend;
+                bool ok;
+                try { asset.blendTime = bt; ok = w._playablesController.PlayAnimation(asset, p.Tail); }
+                finally { asset.blendTime = keep; }
+                if (ok)
+                {
+                    SetMixer(pc._slotMixer, asset.clip, r.Speed, true); SetMixer(pc._overrideMixer, asset.clip, r.Speed, true);
+                    w._weaponAnimator.CrossFadeInFixedTime(ReloadState, p.Blend, 0, p.Tail);
+                    return;
+                }
+            }
+            HoldHand(r);
+            w._playablesController.StopAnimation(p.Blend);
+            w._weaponAnimator.CrossFadeInFixedTime(ReloadState, p.Blend, 0, r.Length * 0.9999f);   // リロードの動きの最後の形へ（終わった後の銃の状態はバニラと同じ）
+        }
+
+        // アニメーションの後：ボルトなどの部品を閉じた位置に留める
+        public static void LateTick()
+        {
+            if (_run == null) return;
+            float k = _run.P.EaseHold ? Mathf.Clamp01((Time.time - _run.T0) / 0.15f) : 1f;
+            foreach (var (t, pos, rot, from, fromRot) in _run.Hold)
+                if (t != null) { t.localPosition = k < 1f ? Vector3.Lerp(from, pos, k) : pos; t.localRotation = k < 1f ? Quaternion.Slerp(fromRot, rot, k) : rot; }
         }
 
         public static (float vanilla, float delay, float speed) LastForTest;

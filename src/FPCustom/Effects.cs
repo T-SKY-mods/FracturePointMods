@@ -39,6 +39,15 @@ namespace FPCustom
         public const float BipodControl = 15f;       // バイポッド：しゃがんでいる間のコントロール
         // ワイヤーストック：ポイントエイム（構えてからホイールのクリックで切り替える 2 つ目の照準＝Weapon._scopeIndex が 0 以外）と通常のエイム
         public const float PointControl = 20f, PointErgo = 25f, NormalControl = -15f, NormalErgo = -20f;
+        // PD-90 サプレッサー：防具（BallisticObject）で失う速さは、材質の値 × 厚み ÷ 弾のエネルギー（質量 × 速さ² ÷ 2）なので、貫ける深さは速さの 2 乗に比例する。
+        //   貫通力 +40% ＝ 弾速 √1.4 倍。ダメージは「当たったときの速さ ÷ MaxBulletSpeed」なので、そのままなら速さでは変わらないが、
+        //   体を突き抜けた弾は「体の中で失った速さ」だけがダメージになるので、速い弾ほど弱くなる（M16 で防具ごしのダメージが 53 → 35 に下がった。2026-12-22 測定）。PenHit で直す
+        public const float PenPower = 1.4f, PenDamage = -15f, PenControl = -5f;   // コントロール-5：ユーザー指定 2026-12-22
+        public static readonly float PenSpeed = MathF.Sqrt(PenPower);
+        public const float NoSightErgo = 6f;   // サイトを付けていないとき（ユーザー指定 2026-12-22）
+        public static bool IsPd90Supp(Att a) => a?.Id is "pd90_supp" or "p_pd90_supp";
+        // GL-COREストック：ダッシュの速さ
+        public const float GlCoreSprint = 1.05f;
         public const float BoosterRate = 1.15f;      // フラッシュコーン：連射速度
         public const float LinCompDamage = 15f;      // リニアコンペンセイター：ダメージ +15（固定値）
         public const float LegMult = 0.5f;   // アローヘッドブレーキ：敵の腕（肩〜手。ゲームは 0.1〜0.4 倍）は胴体と同じ 1 倍に（ArmFull）、脚（1 倍）は 0.5 倍に
@@ -74,6 +83,9 @@ namespace FPCustom
             var none = Array.Empty<(Stat, float)>();
             foreach (var id in new[] { "suppressor", "p_suppressor" })
                 D(id, new[] { (Stat.Ergo, -3f) }, ("発砲炎なし", "No muzzle flash", true), ("敵が気付く銃声音範囲半減", "Enemy hearing range halved", true));
+            foreach (var id in new[] { "pd90_supp", "p_pd90_supp" })
+                D(id, new[] { (Stat.Damage, PenDamage), (Stat.Control, PenControl) }, ($"防具貫通力+{(PenPower - 1f) * 100f:0}%", $"Armor penetration +{(PenPower - 1f) * 100f:0}%", true), ("発砲炎なし", "No muzzle flash", true));
+            D("stock_glcore", new[] { (Stat.Ergo, 5f), (Stat.Control, -8f) }, ($"ダッシュ時移動速度+{(GlCoreSprint - 1f) * 100f:0}%", $"Sprint speed +{(GlCoreSprint - 1f) * 100f:0}%", true));
             foreach (var id in new[] { "muzzle_brake", "p_compensator" })
                 D(id, new[] { (Stat.Control, Old(-10f)) }, ($"最初の{CompShots}発はコントロール+{CompBonus:0}", $"Control +{CompBonus:0} for the first {CompShots} shots", true));
             D("vertical_grip", new[] { (Stat.Control, Old(-8f)) }, ("連射中1発ごとに反動-2%", "Recoil -2% per shot while firing", true));
@@ -94,6 +106,7 @@ namespace FPCustom
                 D(id, new[] { (Stat.Control, Old(5f)) }, ("マガジン容量1.5倍", "Magazine capacity x1.5", true), ("弾込め速度-15%", "Loading speed -15%", false));
             foreach (var id in new[] { "fast_mag", "p_fast_mag" })
                 D(id, new[] { (Stat.Ergo, 8f) }, ("リロード速度+20%", "Reload speed +20%", true), ("弾込め速度-15%", "Loading speed -15%", false));
+            if (Catalog.NoSight.Effects.Count == 0) Catalog.NoSight.Effects.Add((Stat.Ergo, NoSightErgo));
             D("swiss_scope", new[] { (Stat.Ergo, -20f) }, ("胸の倍率アップ", "Chest multiplier up", true));
             D("bipod", new[] { (Stat.Control, -5f) }, ($"しゃがみ中コントロール+{BipodControl:0}", $"Control +{BipodControl:0} while crouching", true));
             D("stubby_grip", new[] { (Stat.Ergo, -5f) }, ($"移動中エルゴノミクス+{StubbyMoveErgo:0}", $"Ergonomics +{StubbyMoveErgo:0} while moving", true));
@@ -166,11 +179,12 @@ namespace FPCustom
             return d;
         }
 
+        internal static float PointsForTest(int id, Stat s) => Points(id, s);
         static float Points(int id, Stat s)
         {
             float v = 0f;
             foreach (var c in Catalog.CatsFor(id))
-                if (Store.Equipped(id, c) is { } a) v += Stats(a, id).Where(e => e.Stat == s).Sum(e => e.Value);
+                if ((Store.Equipped(id, c) ?? (c == Cat.Sight && Catalog.NoSightOk(id) ? Catalog.NoSight : null)) is { } a) v += Stats(a, id).Where(e => e.Stat == s).Sum(e => e.Value);
             return v;
         }
 
@@ -243,6 +257,7 @@ namespace FPCustom
                 return (Has(id, "fast_mag", "p_fast_mag") ? FastReload : 1f) * (Has(id, "stock_mcx") ? McxReload : 1f) * (Has(id, "stock_moe") ? MoeReload : 1f);
             };
             Link.MoveSpeedMult = () => { Active(out int id); return (Has(id, "stock_prs") ? PrsMoveSpeed : 1f) * (Has(id, "stock_sba3") ? Sba3MoveSpeed : 1f); };
+            Link.SprintSpeedMult = () => { Active(out int id); return Has(id, "stock_glcore") ? GlCoreSprint : 1f; };
             // MCX：ダッシュ中のリロードの間は走る構えにしない（リロードのアニメーションが見える。走る速さ・画面の揺れはそのまま）
             Slide.HoldPoseWhileSprinting = () => { Active(out int id); return Reloading() && Has(id, "stock_mcx"); };
             // MOE：リロードの終わり（武器の OnActionEnded。FPRarity のリロード速度もこれを呼び直す）から MoeTime 秒
@@ -314,7 +329,12 @@ namespace FPCustom
             else if (!dw.supportsBurst && dw._fireMode == FireMode.Burst) dw._fireMode = FireMode.Semi;
             if (Has(id, "flash_cone")) dw.fireRate *= BoosterRate;
             // ダメージ（リニアコンペンセイター）：レアリティmod が当てた値に掛ける
-            if (DamageAdd(id) != 0f && inst.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } bw) bw.MuzzleDamage += DamageAdd(id);
+            if (inst.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } bw)
+            {
+                if (DamageAdd(id) != 0f) bw.MuzzleDamage = Mathf.Max(1f, bw.MuzzleDamage + DamageAdd(id));
+                // PD-90 サプレッサー：弾速（いつもゲームの値から掛ける。外したら元の速さ）
+                if (prefab.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } pbw) bw.MaxBulletSpeed = pbw.MaxBulletSpeed * (Has(id, "pd90_supp", "p_pd90_supp") ? PenSpeed : 1f);
+            }
             // フルオートできない銃（M93R ストックを外した）はセミに戻す。前は上の「ダメージ」の else になっていて、
             //   リニアコンペンセイター以外の銃口だと M93R ストックのフルオートまでセミに戻していた（イーグルなどがフルオートにならない）
             if (!dw.supportsAuto && dw._fireMode == FireMode.Auto) dw._fireMode = FireMode.Semi;
@@ -354,10 +374,11 @@ namespace FPCustom
             bool sup = Has(id, "suppressor", "p_suppressor");
             // 最初から付いているサプレッサー（CV-1）は発砲炎も範囲もゲームのまま。付けていないときは Sound が決めた範囲（CV-1 から外したら G-18C と同じ）
             bool factorySup = sup && Catalog.IsFactory(Store.Equipped(id, Cat.Muzzle), id);
-            Flash(dw, (sup && !factorySup) || Has(id, "flash_hider", "p_flash_hider"));   // フラッシュハイダーも発砲炎なし
+            bool pd90 = Has(id, "pd90_supp", "p_pd90_supp") && id != 34;   // PD-90 サプレッサー（ほかの武器）：見た目の火は PD-90 と同じ弱い火。気付かれる範囲はその銃のまま
+            Flash(dw, (sup && !factorySup) || pd90 || Has(id, "flash_hider", "p_flash_hider"));   // フラッシュハイダーも発砲炎なし
             float alert = pdw.customAlertDistance != 0f ? pdw.customAlertDistance : DefaultAlert;
             if (sup && !factorySup) dw.customAlertDistance = alert * SuppressedAlert;
-            else if (factorySup) dw.customAlertDistance = pdw.customAlertDistance;
+            else if (factorySup || pd90) dw.customAlertDistance = pdw.customAlertDistance;
         }
 
         // 発砲炎を出さない武器（サプレッサー・フラッシュハイダー）。火の物そのものは全武器共通なので差し替えない
@@ -404,7 +425,7 @@ namespace FPCustom
             try
             {
                 int id = Weapons.IdOf(__instance);
-                if (id >= 0) Flash(__instance, (Has(id, "suppressor", "p_suppressor") && !Catalog.IsFactory(Store.Equipped(id, Cat.Muzzle), id)) || Has(id, "flash_hider", "p_flash_hider"));
+                if (id >= 0) Flash(__instance, (Has(id, "suppressor", "p_suppressor") && !Catalog.IsFactory(Store.Equipped(id, Cat.Muzzle), id)) || (Has(id, "pd90_supp", "p_pd90_supp") && id != 34) || Has(id, "flash_hider", "p_flash_hider"));
                 // 装備のときゲームは武器ごとに覚えた撃ち方（PlayerPrefs「名前+FireMode」）に戻す（CV-1 は "semi" が残っている）。
                 // M93R ストックならフルオートに。フルオートの無い武器に "auto" が残っていたらセミに
                 bool stock = id >= 0 && Has(id, "p_stock");
@@ -659,7 +680,7 @@ namespace FPCustom
             return dw != null && aid == id && dw._scopeIndex != 0;
         }
         public static bool? CrouchOverrideForTest;
-        public static float DamageAdd(int id) => Has(id, "p_linear_comp") ? LinCompDamage : 0f;
+        public static float DamageAdd(int id) => Has(id, "p_linear_comp") ? LinCompDamage : Has(id, "pd90_supp", "p_pd90_supp") ? PenDamage : 0f;
 
         // スタビーグリップ：移動中のエルゴ
         public const float StubbyMoveErgo = 15f;
@@ -774,10 +795,48 @@ namespace FPCustom
         static float _hitMult;
 
         // build 27479962 から最初の引数は武器ではなく弾（BulletData）。撃った武器は弾が持っている
-        static void BulletHit_Pre(Il2CppBallistics.BulletData bullet, Il2CppBallistics.LivingEntityCollider hitEntity)
+        static void BulletHit_Pre(Il2CppBallistics.BulletData bullet, Il2CppBallistics.LivingEntityCollider hitEntity, Vector3 hitPoint, ref float bSpeed)
         {
             _hit = null;
+            try { PenHit(bullet, hitEntity, hitPoint, ref bSpeed); } catch { }
             try { HitScale(bullet?.parentWeapon, hitEntity); } catch { }
+        }
+
+        // PD-90 サプレッサーの弾：弾速を上げた分だけ体を突き抜けやすくなってダメージが減るのを補う。
+        //   防具を抜けていない弾：体で失う速さ × 1.4（元の弾速で当たったときと同じ割合。基礎ダメージの -15 だけが効く）
+        //   防具を抜けた弾：× 2.4（もともと抜けていた武器も、防具ごしのダメージが上がる）。どちらも当たる前の速さが上限（止まった弾はそのまま）
+        const float PenBody = PenPower, PenBodyArmor = 2.4f;
+        static readonly Dictionary<IntPtr, float> _penArmor = new();   // 防具に当たった弾 → 時刻
+        static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider> _penBuf = new(8);
+        static void PenHit(Il2CppBallistics.BulletData bullet, Il2CppBallistics.LivingEntityCollider hitEntity, Vector3 hitPoint, ref float bSpeed)
+        {
+            var bw = bullet?.parentWeapon;
+            if (bw == null) return;
+            var dw = Active(out int id);
+            if (dw == null || !Has(id, "pd90_supp", "p_pd90_supp") || !bw.transform.IsChildOf(dw.transform)) return;
+            if (hitEntity == null)
+            {
+                if (IsArmorAt(hitPoint)) { if (_penArmor.Count > 64) _penArmor.Clear(); _penArmor[bullet.Pointer] = Time.time; }
+                return;
+            }
+            if (bullet.NormalizeDamage || hitEntity.ParentLivingEntity?.PlayerHealthManager != null) return;   // 散弾は失った速さで決まらない
+            float left = bullet.Speed;
+            if (Mathf.Abs(left - bSpeed) < 0.01f) return;   // 体の中で止まった弾：当たる前の速さが全部ダメージになっている
+            bool armor = _penArmor.TryGetValue(bullet.Pointer, out var at) && Time.time - at < 3f;
+            bSpeed = Mathf.Min(left + bSpeed, bSpeed * (armor ? PenBodyArmor : PenBody));
+        }
+        static bool IsArmorAt(Vector3 p)
+        {
+            var data = Il2CppBallistics.BulletHandler.instance?.Settings?.MaterialData;
+            if (data == null) return false;
+            int n = Physics.OverlapSphereNonAlloc(p, 0.03f, _penBuf, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
+            {
+                var bo = _penBuf[i]?.GetComponent<Il2CppBallistics.BallisticObject>();
+                if (bo == null || bo.MatID < 0 || bo.MatID >= data.Count) continue;
+                if (data[bo.MatID].Name is "III Class" or "IV Class" or "Helmet") return true;
+            }
+            return false;
         }
 
         static void HitScale(Il2CppBallistics.Weapon weapon, Il2CppBallistics.LivingEntityCollider hitEntity)

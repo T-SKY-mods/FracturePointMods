@@ -32,6 +32,8 @@ namespace FPCustom
                 if (Time.unscaledTime >= _timed[i].at) { var a = _timed[i].act; _timed.RemoveAt(i); try { a(); } catch (Exception e) { Main.Log("[apen] timed failed " + e); } }
         }
 
+        // FP_AP_SUPP=1：PD-90 サプレッサーの有無も比べる
+        static readonly bool Supp = Environment.GetEnvironmentVariable("FP_AP_SUPP") == "1";
         static List<(string, Action)> Steps()
         {
             var names = (Environment.GetEnvironmentVariable("FP_AP_NAMES") ?? "PD-90,1911 Works,Swiss 751").Split(',').Select(x => x.Trim()).ToList();
@@ -41,6 +43,7 @@ namespace FPCustom
                 ("weapons", () =>
                 {
                     for (int i = 0; i < 80; i++) { string n = null; try { n = Tracker.NameOf(i); } catch { } if (n != null && names.Contains(n.Trim())) ids.Add(i); }
+                    for (int i = 0; i < 80; i++) if (Tracker.ItemById(i)?.Weapon?.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } vb) Main.Log($"[speed] {i};{Tracker.NameOf(i)};{(Catalog.IsPistol(i) ? "sub" : "main")};{vb.MaxBulletSpeed:0};{vb.BulletMass};{vb.MuzzleDamage:0};{(vb.firePellets ? vb.pelletCount : 1)}");
                     Main.Log($"[apen] weapons {string.Join(", ", ids.Select(i => i + " " + Tracker.NameOf(i)))}");
                     foreach (var id in ids)
                     {
@@ -74,7 +77,7 @@ namespace FPCustom
                 }
                 if (st.MaterialData != null) for (int i = 0; i < st.MaterialData.Count; i++) Main.Log($"[apen] material {i} '{st.MaterialData[i].Name}' loss/unit={st.MaterialData[i].EnergylossPerUnit}");
             }));
-            for (int w = 0; w < 3; w++)
+            for (int w = 0; w < (Environment.GetEnvironmentVariable("FP_AP_NAMES") ?? "a,b,c").Split(',').Length; w++)
             {
                 int wi = w;
                 s.Add(($"equip {w}", () =>
@@ -86,13 +89,19 @@ namespace FPCustom
                 }));
                 s.Add(("wait", () => { }));
                 s.Add(("wait", () => { }));
-                foreach (var mode in new[] { "armor", "no armor" })
+                foreach (var mode in Supp ? new[] { "armor", "armor supp", "no armor", "no armor supp" } : new[] { "armor", "no armor" })
                 {
                     var md = mode;
                     s.Add(($"fire {w} {mode}", () =>
                     {
                         if (wi >= ids.Count) return;
-                        foreach (var c in Armor()) c.enabled = md == "armor";
+                        foreach (var c in Armor()) c.enabled = md.StartsWith("armor");
+                        if (Supp)
+                        {
+                            Store.SetForTest(ids[wi], Cat.Muzzle, md.EndsWith("supp") ? (Catalog.IsPistol(ids[wi]) ? "p_pd90_supp" : "pd90_supp") : ""); Tracker.ApplyAll();
+                            var abw = RapidHit.Active()?.GetComponentInChildren<Il2CppBallistics.Weapon>(true);
+                            Main.Log($"[apen] {Tracker.NameOf(ids[wi])} [{md}] max speed {abw?.MaxBulletSpeed:0.#} muzzle damage {abw?.MuzzleDamage:0.#} (vanilla speed {Tracker.ItemById(ids[wi]).Weapon.GetComponentInChildren<Il2CppBallistics.Weapon>(true).MaxBulletSpeed:0.#})");
+                        }
                         _weapon = Tracker.NameOf(ids[wi]); _mode = md;
                         var dw = RapidHit.Active(); if (dw == null) return;
                         float t0 = Time.unscaledTime;
@@ -184,9 +193,9 @@ namespace FPCustom
                 foreach (var x in l.Where(x => !x.Body)) Main.Log($"[apen]   {g.Key.Weapon} [{g.Key.Mode}] no body hit: armor={x.Armor} speed at armor {x.ArmorSpeed:0} end {x.End ?? "-"}");
             }
             TestMode.Check($"armor pen: shots recorded ({_shots.Count})", _shots.Count > 20);
-            var stp = _shots.Where(x => x.Mode == "armor" && x.Armor && !x.Body && x.MarkShield != null).ToList();
-            var pierced = _shots.Where(x => x.Mode == "armor" && x.Armor && x.Body && x.MarkShield != null).ToList();
-            var plain = _shots.Where(x => x.Mode == "no armor" && x.Body && x.MarkShield != null).ToList();
+            var stp = _shots.Where(x => x.Mode.StartsWith("armor") && x.Armor && !x.Body && x.MarkShield != null).ToList();
+            var pierced = _shots.Where(x => x.Mode.StartsWith("armor") && x.Armor && x.Body && x.MarkShield != null).ToList();
+            var plain = _shots.Where(x => x.Mode.StartsWith("no armor") && x.Body && x.MarkShield != null).ToList();
             TestMode.Check($"marker: stopped by armor = blue + shield, no slash ({stp.Count(x => x.MarkShield == true && x.MarkPierced == false && x.MarkKind == "Armor")} of {stp.Count})", stp.Count > 0 && stp.All(x => x.MarkShield == true && x.MarkPierced == false && x.MarkKind == "Armor"));
             TestMode.Check($"marker: through armor = body marker + slashed shield ({pierced.Count(x => x.MarkPierced == true && x.MarkKind != "Armor")} of {pierced.Count})", pierced.Count > 0 && pierced.All(x => x.MarkPierced == true && x.MarkKind != "Armor"));
             TestMode.Check($"marker: no armor = no shield ({plain.Count(x => x.MarkShield == false)} of {plain.Count})", plain.Count > 0 && plain.All(x => x.MarkShield == false));

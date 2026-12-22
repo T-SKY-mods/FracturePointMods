@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.7.5
+﻿Fracture Point fan MOD set 1.7.6
 =====================================
 
 Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3
@@ -60,12 +60,14 @@ Japanese: README_JA.txt
 
   [Weapon customization mod] (FPCustom)
     - Add and remove attachments on the "CUSTOMIZE" page of the stash
-      Rifles / SMGs / shotguns: 25 attachments (muzzle 5, grip 5, sight 6, laser 3, stock 4, magazine 2)
+      Rifles / SMGs / shotguns: 27 attachments (muzzle 6, grip 5, sight 6, laser 3, stock 5, magazine 2)
         Stocks fit weapons that come with a stock
       The Update 23 weapons take only the parts that would fit the real gun
-      Handguns: 15 attachments (muzzle 5, stock 4, sight 1, laser 3, magazine 2)
+      Handguns: 16 attachments (muzzle 6, stock 4, sight 1, laser 3, magazine 2)
     - Unlocking needs "Broken Weapon Parts" (per weapon type)
     - Each attachment changes stats such as recoil, ergonomics and reload
+    - Weapons whose sight can be removed get ergonomics +6 with no sight
+    - Reloading with rounds left in the magazine skips the final chambering (slide / bolt), so it ends sooner (35 weapons)
     - Slide changes
         All weapons : while sliding, 70% of enemy bullets miss you
         Main weapons: no aiming while sliding (hip fire works)

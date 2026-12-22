@@ -20,6 +20,7 @@ namespace FPCustom
             public bool SrcAlways;    // 削り済みの形（Src）をそのまま使う（ゲームの形が読めても。M16 Tactical：ストックは別の島で、箱では切れない）
             public Vector3 Min, Max;  // 除く箱（武器の根元の座標）
             public bool Skinned;
+            public int Bone = -1;     // 動くメッシュで、この番号の骨の形だけ削る（PK-Prime：0＝機関部。リロードで開く上のふたを削らない）。-1 なら全部
             public bool Canon;        // 箱・切り口を Canon（Mount.Frame）の座標で（MP-9C：根元の前が -Y の武器）
             // 残す付け根（元のストックの色のまま機関部に付いている所）：3 頂点とも Min〜RecolorMax の中の三角形は、
             //   UV を同じテクスチャの無地の金属の所（Skin.Window）に移して、機関部の金属の色にする。null なら無し
@@ -76,6 +77,7 @@ namespace FPCustom
                 {
                     var t = b.GetChild(i);
                     if (!t.name.StartsWith(Mount.Prefix + MuzzleCut.PartName)) continue;
+                    if (c.Bone >= 0 && t.name != Mount.Prefix + MuzzleCut.PartName + c.Bone) continue;
                     var mf = t.GetComponent<MeshFilter>();
                     if (mf?.sharedMesh == null || _orig.ContainsKey(mf.sharedMesh.Pointer)) continue;
                     var cur = mf.sharedMesh;

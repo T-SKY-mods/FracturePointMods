@@ -66,7 +66,7 @@ namespace FPCustom
             if (bag == null || !bag._stashOpened) { if (IsOpen) _page.SetActive(false); return; }
             if (Refs.Alive(_openButton) && _bag != null && _bag.Pointer == bag.Pointer)
             {
-                if (_builtJa == Ja || IsOpen) return;
+                if (IsOpen || (_builtJa == Ja && (!Link.MasteryActive || Refs.Alive(_masteryCustomTab)))) return;   // 言語が変わった・熟練度ページが作り直された
                 foreach (var go in _built) if (Refs.Alive(go)) UnityEngine.Object.Destroy(go);
                 _built.Clear(); _openButton = null; _page = null; _cards.Clear();
                 Main.Log($"[ui] language changed: rebuild ({(Ja ? "ja" : "en")})");
@@ -421,15 +421,16 @@ namespace FPCustom
             var eqSel = browsed != null && Store.Equipped(_selected, browsed.Cat) == browsed;
             _effHead.text = browsed != null
                 ? $"<color=#FFD966>{browsed.Name(Ja)}</color>" + (eqSel ? $"  <size=80%><color=#AAAAAA>{T("装着中", "Equipped")}</color></size>" : "")
-                : $"<color=#AAAAAA>{T("アタッチメントなし", "No attachment")}</color>";
-            var (plus, minus) = Split(new[] { browsed });
+                : $"<color=#AAAAAA>{(rowCat == Cat.Sight && Catalog.NoSightOk(_selected) ? Catalog.NoSight.Name(Ja) : T("アタッチメントなし", "No attachment"))}</color>";
+            var noSight = Catalog.NoSightOk(_selected) ? Catalog.NoSight : null;   // サイトなしの効果
+            var (plus, minus) = Split(new[] { browsed ?? (rowCat == Cat.Sight ? noSight : null) });
             _effPlus.text = Column(T("プラス効果", "Pros"), plus);
             _effMinus.text = Column(T("マイナス効果", "Cons"), minus);
             // 下：付けているアタッチメントすべての効果（同じ能力の数値はまとめる）
             var equipped = cats.Select(c => Store.Equipped(_selected, c)).Where(e => e != null).ToList();
             _eqHead.text = $"<color=#AAAAAA>{T("装着中", "Equipped")} ({equipped.Count})</color>  "
                 + (equipped.Count == 0 ? $"<color=#AAAAAA>{T("なし", "None")}</color>" : string.Join(" <color=#AAAAAA>/</color> ", equipped.Select(e => e.Name(Ja))));
-            var (ePlus, eMinus) = Split(equipped);
+            var (ePlus, eMinus) = Split(cats.Contains(Cat.Sight) && Store.Equipped(_selected, Cat.Sight) == null && noSight != null ? equipped.Append(noSight) : equipped);
             _eqPlus.text = ePlus.Count > 0 ? string.Join("\n", ePlus) : $"<color=#AAAAAA>{T("プラス効果なし", "No pros")}</color>";
             _eqMinus.text = eMinus.Count > 0 ? string.Join("\n", eMinus) : $"<color=#AAAAAA>{T("マイナス効果なし", "No cons")}</color>";
             _status.text = canEdit ? "" : T("ラン中は変更できません", "Can only be changed at home");

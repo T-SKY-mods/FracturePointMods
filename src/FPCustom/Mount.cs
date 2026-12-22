@@ -75,6 +75,46 @@ namespace FPCustom
             return g;
         }
 
+        // PD-90 のサプレッサー（12 個の描画物）をゲームの部品から複製して、後ろの端の中心（銃身の軸の上）を at に置く。前が +Z の座標で返す
+        static GameObject AttachPd90Supp(Transform root, Vector3 at, float scale)
+        {
+            const int Src = 34;
+            var src = Tracker.ItemById(Src)?.Weapon?.gameObject?.transform;
+            var part = Factory.All.FirstOrDefault(p => p.WeaponId == Src && p.Att == "pd90_supp");
+            if (src == null || part == null || !Fits.Muzzles.TryGetValue(Src, out var pm)) return null;
+            var inv = Quaternion.Inverse(Frame(Src));
+            var axis = pm.At(0f);   // PD-90 の銃身の軸（Canon の x・y）
+            var go = new GameObject(Prefix + "pd90supp") { layer = root.gameObject.layer };
+            go.transform.SetParent(root, false);
+            var list = new List<(Transform T, Vector3 P, Quaternion R, Vector3 S)>(); float rear = float.MaxValue;
+            foreach (var path in part.Paths)
+            {
+                var t = src.Find(path);
+                if (t == null) continue;
+                foreach (var mr in t.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var mesh = mr.GetComponent<MeshFilter>()?.sharedMesh;
+                    if (mesh == null || !mr.enabled) continue;
+                    var c = new GameObject(mr.name) { layer = go.layer };
+                    c.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var nr = c.AddComponent<MeshRenderer>(); nr.sharedMaterials = mr.sharedMaterials; nr.shadowCastingMode = mr.shadowCastingMode; nr.receiveShadows = mr.receiveShadows;
+                    c.transform.SetParent(go.transform, false);
+                    var rs = src.lossyScale; var ts = mr.transform.lossyScale;
+                    var rot = inv * (Quaternion.Inverse(src.rotation) * mr.transform.rotation);
+                    var pos = inv * src.InverseTransformPoint(mr.transform.position);
+                    var sc = new Vector3(ts.x / rs.x, ts.y / rs.y, ts.z / rs.z);
+                    c.transform.localPosition = pos - axis; c.transform.localRotation = rot; c.transform.localScale = sc;
+                    var b = mesh.bounds;
+                    for (int i = 0; i < 8; i++)
+                        rear = Mathf.Min(rear, (pos + rot * Vector3.Scale(sc, b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)))).z);
+                }
+            }
+            if (go.transform.childCount == 0) { UnityEngine.Object.DestroyImmediate(go); return null; }
+            go.transform.localScale = Vector3.one * scale;
+            go.transform.localPosition = at - new Vector3(0f, 0f, rear * scale);
+            return go;
+        }
+
         // 最初からある長い銃口の部品を外せる武器（PD-90・F-57 のサプレッサー）：外したら弾の発射点・火の位置（同じ物）を、銃身の先か付けた部品の先へ下げる
         //   発射点の前の向きに沿って動かすので、サイトが合わせた弾の通り道はそのまま
         static readonly Dictionary<int, string> MuzzlePoint = new() { [34] = "Model Alignment/weapon/root/Muzzle", [37] = "AimPoint (1)" };   // PD-90・F-57
@@ -240,6 +280,11 @@ namespace FPCustom
             else if (mz != null && !Catalog.IsFactory(mz, id) && AssetParts.MuzzleModel(id, mz) is { } pm && Fits.Muzzles.TryGetValue(id, out var f2))
             {
                 if ((mzGo = Reframe(AssetParts.AttachRear(root, pm, f2.At(AssetParts.RearZ(id, pm, f2.Tip, f2.Back)), mz.Id), id)) != null) added.Add(mz.Id);
+            }
+            else if (Effects.IsPd90Supp(mz) && !Catalog.IsFactory(mz, id) && Fits.Muzzles.TryGetValue(id, out var f3))
+            {
+                if ((mzGo = Reframe(AttachPd90Supp(root, f3.At(f3.Tip - f3.Back - AssetParts.ThinBack(id)), AssetParts.SuppScale(id)), id)) != null) added.Add(mz.Id);
+                else Main.Log($"[mount] {mz.Id}: game part not found");
             }
             FitTable.Nudge(root, mzGo, id, mz?.Id);
             MoveMuzzlePoint(inst, id, mz, mzGo);

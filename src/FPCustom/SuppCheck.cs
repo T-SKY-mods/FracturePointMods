@@ -31,7 +31,7 @@ namespace FPCustom
             int parts = 0; bool allOk = true; int meshes = 0, clipped = 0, kk = 0;
             foreach (var r in dw.GetComponentsInChildren<Renderer>(true))
             {
-                if (!Under(r.transform, Mount.Prefix + "muzzle") && !Under(r.transform, Mount.Prefix + "suppressor") && !(r.name.Contains("qdss") || r.transform.parent != null && r.transform.parent.name.Contains("qdss"))) continue;
+                if (!Under(r.transform, Mount.Prefix + "muzzle") && !Under(r.transform, Mount.Prefix + (Att == "suppressor" ? "suppressor" : "pd90supp")) && !(r.name.Contains("qdss") || r.transform.parent != null && r.transform.parent.name.Contains("qdss"))) continue;
                 Mesh mesh = r is SkinnedMeshRenderer sm ? sm.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
                 var mat = r.sharedMaterial;
                 var lw = r.transform.localToWorldMatrix; float det = Vector3.Dot(Vector3.Cross(new Vector3(lw.m00, lw.m10, lw.m20), new Vector3(lw.m01, lw.m11, lw.m21)), new Vector3(lw.m02, lw.m12, lw.m22));   // Matrix4x4.determinant は使えない（invalid program）
@@ -74,7 +74,7 @@ namespace FPCustom
         //   後ろの端から 4cm 後ろの太さ（銃身の太さ）の 85% より細い所が、後ろの端からどこまで続くか（thin）を記録する。thin だけ後ろへずらせばくびれは隠れる
         static void Neck(int id, Transform root)
         {
-            var supp = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == Mount.Prefix + "suppressor");
+            var supp = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == Mount.Prefix + (Att == "suppressor" ? "suppressor" : "pd90supp"));
             if (supp == null) { L($"[{id}] neck: no suppressor"); return; }
             var w2r = root.worldToLocalMatrix;
             float rear = float.MaxValue; Vector2 axis = Vector2.zero; int an = 0; float neckR = 0f;
@@ -92,7 +92,7 @@ namespace FPCustom
             var tmp = new Mesh();
             foreach (var r in root.GetComponentsInChildren<Renderer>(false))
             {
-                if (Under(r.transform, Mount.Prefix + "suppressor") || !r.enabled) continue;
+                if (Under(r.transform, Mount.Prefix + (Att == "suppressor" ? "suppressor" : "pd90supp")) || !r.enabled) continue;
                 Mesh mesh; Matrix4x4 m;
                 if (r is SkinnedMeshRenderer sk) { if (sk.sharedMesh == null) continue; sk.BakeMesh(tmp); mesh = tmp; m = w2r * Matrix4x4.TRS(sk.transform.position, sk.transform.rotation, Vector3.one); }
                 else { var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) continue; mesh = mf.sharedMesh; m = w2r * r.transform.localToWorldMatrix; }
@@ -123,6 +123,7 @@ namespace FPCustom
 
         static string PathOf(Transform t, Transform root) { var s = t.name; for (var p = t.parent; p != null && p != root; p = p.parent) s = p.name + "/" + s; return s; }
 
+        static readonly string Att = Environment.GetEnvironmentVariable("FP_SUPP_ATT") ?? "suppressor";   // pd90_supp：PD-90 サプレッサー
         static List<(string, Action)> Steps()
         {
             var s = new List<(string, Action)>();
@@ -132,8 +133,8 @@ namespace FPCustom
             for (int id0 = 0; id0 <= 37; id0++)
             {
                 int id = id0;
-                if (Tracker.ItemById(id)?.Weapon == null || Catalog.IsPistol(id) || (onlyIds != null && !onlyIds.Contains(id))) continue;
-                if (!Catalog.CatsFor(id).Contains(Cat.Muzzle) || !Catalog.For(id, Cat.Muzzle).Any(a => a != null && a.Id == "suppressor")) continue;
+                if (Tracker.ItemById(id)?.Weapon == null || (Catalog.IsPistol(id) && Att == "suppressor") || (onlyIds != null && !onlyIds.Contains(id))) continue;
+                if (!Catalog.CatsFor(id).Contains(Cat.Muzzle) || !Catalog.For(id, Cat.Muzzle).Any(a => a != null && a.Id.EndsWith(Att))) continue;
                 s.Add(($"add {id}", () =>
                 {
                     foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null);
@@ -142,7 +143,7 @@ namespace FPCustom
                         while (Tracker.Held.Count >= 3) Refs.Bag.MoveWeaponToStash(Tracker.ItemById(Tracker.Held.First(h => h.Roll.WeaponId != id).Roll.WeaponId));
                         Tracker.Inv.AddWeapon(Tracker.ItemById(id));
                     }
-                    Store.SetForTest(id, Cat.Muzzle, "suppressor");
+                    Store.SetForTest(id, Cat.Muzzle, Catalog.IsPistol(id) ? "p_" + Att : Att);
                     Tracker.ApplyAll();
                 }));
                 W();

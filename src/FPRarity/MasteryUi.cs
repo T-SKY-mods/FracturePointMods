@@ -54,7 +54,7 @@ namespace FPRarity
 
         // プレイヤーが保管庫を開く経路（Interact）では OpenPage がインライン展開されていて呼ばれないため、
         // 開いている状態（_stashOpened）を見て組み立てる。閉じたらページも閉じておく
-        static bool _wasOpen;
+        static bool _wasOpen, _builtJa;
         public static void Tick()
         {
             if (Main.Scene != Main.HubScene) return;
@@ -62,6 +62,12 @@ namespace FPRarity
             bool open = bag != null && bag._stashOpened;
             if (open && !_wasOpen) Safe("open", () =>
             {
+                if (_page != null && _builtJa != UiPatches.Japanese)
+                {
+                    // 言語が変わったら作り直す（消えるのはフレームの終わりなので、先に名前を変えて見つからないように）
+                    foreach (var go in new[] { _page, _openButton }) if (Refs.Alive(go)) { go.name = "FPR_old"; go.SetActive(false); UnityEngine.Object.Destroy(go); }
+                    _page = null; _openButton = null;
+                }
                 if (!Refs.Alive(_openButton) || _bag == null || _bag.Pointer != bag.Pointer) Build(bag);
                 if (_page != null) _page.SetActive(false);
                 if (_openButton != null)
@@ -121,7 +127,7 @@ namespace FPRarity
 
         static void Build(SaveBag bag)
         {
-            _bag = bag;
+            _bag = bag; _builtJa = UiPatches.Japanese;
             _cards.Clear();
             var canvas = bag.canvas != null ? bag.canvas.transform : null;
             if (canvas == null || bag.ItemPrefab == null) { Main.Log("[masteryui] stash canvas not found"); GameVersion.AddDegraded("熟練度画面"); return; }

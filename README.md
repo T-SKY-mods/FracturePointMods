@@ -41,10 +41,12 @@ Seven mods in one package. Install once, then turn each mod on or off in **Setti
 
 ### Weapon customization mod (FPCustom)
 - Add and remove attachments on the "CUSTOMIZE" page of the stash
-  - **Rifles / SMGs / shotguns**: 25 attachments (muzzle 5, grip 5, sight 6, laser 3, stock 4, magazine 2). Stocks fit weapons that come with a stock. The Update 23 weapons take only the parts that would fit the real gun
-  - **Handguns**: 15 attachments (muzzle 5, stock 4, sight 1, laser 3, magazine 2)
+  - **Rifles / SMGs / shotguns**: 27 attachments (muzzle 6, grip 5, sight 6, laser 3, stock 5, magazine 2). Stocks fit weapons that come with a stock. The Update 23 weapons take only the parts that would fit the real gun
+  - **Handguns**: 16 attachments (muzzle 6, stock 4, sight 1, laser 3, magazine 2)
 - Unlock attachments with "Broken Weapon Parts" (per weapon type)
 - Each attachment has its own effect: recoil, ergonomics, reload, fire rate, damage and more
+- Weapons whose sight can be removed get ergonomics +6 with no sight
+- Reloading with rounds left in the magazine skips the final chambering (slide / bolt), so it ends sooner (35 weapons)
 - Slide changes: while sliding, 70% of enemy bullets miss you. Handguns slide about 5m and can aim and fire while sliding
 - Handguns with a stock are held against the shoulder when aiming, like a main weapon
 - While aiming, handgun bullets go where the sights point
@@ -111,10 +113,12 @@ Details: `README.txt` in the zip.
 
 ### 武器カスタマイズmod（FPCustom）
 - 保管庫の「カスタマイズ」ページで、武器にアタッチメントを付け外しできます
-  - **ライフル・SMG・ショットガン**: 25 種類（マズル 5・グリップ 5・サイト 6・レーザー 3・ストック 4・マガジン 2）。ストックは、元からストックのある武器に付けられます。アップデート23 の新武器には、実物で付けられる物だけを付けられます
-  - **ハンドガン**: 15 種類（マズル 5・ストック 4・サイト 1・レーザー 3・マガジン 2）
+  - **ライフル・SMG・ショットガン**: 27 種類（マズル 6・グリップ 5・サイト 6・レーザー 3・ストック 5・マガジン 2）。ストックは、元からストックのある武器に付けられます。アップデート23 の新武器には、実物で付けられる物だけを付けられます
+  - **ハンドガン**: 16 種類（マズル 6・ストック 4・サイト 1・レーザー 3・マガジン 2）
 - 解放には「壊れた武器部品」が必要です（武器の種類ごと）
 - アタッチメントごとに効果があります（反動・エルゴ・リロード・連射速度・ダメージなど）
+- サイトを外せる武器は、サイトなしにするとエルゴノミクス +6 になります
+- マガジンに弾が残っているときのリロードでは、最後のコッキング（スライド・ボルトの操作）をしません。その分早く終わります（対象 35 種類）
 - スライディングの調整: スライディング中は敵の弾を 70% の確率で受けません。ハンドガンは約 5m 滑り、滑りながらエイム射撃できます
 - ストックを付けたハンドガンは、メイン武器のようにストックを肩に当てて構えます
 - ハンドガンはエイム中、照準どおりに弾が飛びます

@@ -57,6 +57,7 @@ namespace FPModOption
             ["エンドレスのボス部屋"] = "endless boss floors", ["サイト"] = "optics", ["ホロサイト"] = "holo sight",
             ["スライディングの調整"] = "slide changes", ["ハンドガンの動き"] = "handgun movement", ["売値の補正"] = "sell price", ["拾う時の性能表示"] = "stats on pickup",
             ["熟練度のキル計測"] = "mastery kill counting", ["熟練度画面"] = "mastery page", ["熟練度画面の Esc で戻る"] = "Esc on the mastery page",
+            ["リロード速度"] = "reload speed", ["武器の性能の反映"] = "weapon stats", ["レアリティmod"] = "rarity mod",
             ["テスト用の模擬停止"] = "simulated failure (test)", ["保管庫・インベントリの性能表示"] = "stats popup on the stash / inventory screen",
         };
 
@@ -64,7 +65,7 @@ namespace FPModOption
         {
             if (EnglishNames.TryGetValue(name, out var en)) return en;
             if (name.StartsWith("サイト（")) return "optics (" + name.Substring(4).TrimEnd('）').Replace("、", ", ") + ")";   // 武器名はそのまま
-            return name;
+            return name.Any(c => c >= 0x3040) ? "other features" : name;   // 英語名の無いもの（日本語のまま出さない）
         }
 
         // 拠点・ダンジョンに入ったら一度だけ画面に知らせる

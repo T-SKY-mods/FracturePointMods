@@ -29,6 +29,7 @@ namespace FPCustom
             TestMode.ExternalScenarios["mp9stock"] = () => { var s = AttachAudit.CatShotSteps(new[] { 32 }, Cat.Stock); s.AddRange(DumpSteps(new int[0])); s.AddRange(Equip(32, "stock")); s.Add(("none", () => { AdsLab.ResetAll(32); Tracker.ApplyAll(); })); s.Add(("wait", () => { })); s.Add(("check none", () => { var dw = Active(); var sk = dw?.transform.Find("weapon/Body.001")?.GetComponent<SkinnedMeshRenderer>(); int parts = dw == null ? -1 : dw.GetComponentsInChildren<Transform>(true).Count(t => t.name.StartsWith(Mount.Prefix)); L($"[32] NOSTOCK body enabled={sk?.enabled} fpcParts={parts} stockVisible={dw?.transform.Find("weapon/Stock")?.gameObject.activeInHierarchy}"); })); s.Add(Cleanup(32)); return s; };
             TestMode.ExternalScenarios["vertdump"] = () => DumpSteps(new[] { 32, 33, 10 });
             TestMode.ExternalScenarios["tiltprobe"] = () => TiltSteps(new[] { 32, 33 });
+            TestMode.ExternalScenarios["afghand"] = AfgSteps;   // アングルフォアグリップの握り方を既存の武器と比べる（2026-12-22）
             TestMode.ExternalScenarios["handprobe"] = () => HandSteps(HandIds());
             // 短い確認（2026-12-19）：左手 30・36、MP-9C・PP-41 の ADS と横・後ろの絵
             TestMode.ExternalScenarios["fixcheck"] = () => { var s = HandSteps(new HashSet<int> { 30, 36 }); s.AddRange(Steps(new HashSet<int> { 32, 33 })); s.AddRange(AttachAudit.SightShotSteps(new[] { 32, 33 })); return s; };
@@ -429,6 +430,56 @@ namespace FPCustom
         }
 
         // ---------- 左手（アングルフォアグリップ） ----------
+        // ---------- アングルフォアグリップの左手：既存の武器と同じ「手首とグリップの位置関係」に合わせる ----------
+        //   FP_AFG_REF=0,10（手本） FP_AFG_TRY=30:0,36:2:0/-10/20（武器:手本[:足し分 mm]）
+        static readonly Dictionary<int, (Vector3 p, Quaternion r)> _afgRel = new();
+        static readonly Dictionary<int, (int, Vector3)> _afgKeep = Grips.AfgDonor.ToDictionary(k => k.Key, k => k.Value);
+        static bool AfgRel(int id, out Vector3 p, out Quaternion r)
+        {
+            p = default; r = Quaternion.identity; var dw = Active(); if (dw == null) return false;
+            var root = dw.transform; var lh = Refs.Fps.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Left_Hand");
+            var ag = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == Mount.Prefix + "agrip"); if (lh == null || ag == null) return false;
+            var b = Lab.MeshBounds(ag, root); p = root.InverseTransformPoint(lh.position) - new Vector3(b.center.x, b.max.y, b.center.z); r = Quaternion.Inverse(root.rotation) * lh.rotation; return true;
+        }
+        static List<(string, Action)> AfgSteps()
+        {
+            var s = new List<(string, Action)> { ("afg setup", () => Directory.CreateDirectory(ShotDir)) };
+            void Set(int id, bool equip) { s.Add(("afg set " + id, () => { AdsLab.ResetAll(id); Store.SetForTest(id, Cat.Grip, "angled_grip"); Tracker.ApplyAll(); })); s.Add(("wait", () => { })); s.Add(("wait", () => { })); s.Add(("settle", StartSettle)); }
+            foreach (var id0 in Parse("FP_AFG_REF", new[] { 0, 10 }).OrderBy(x => x))
+            {
+                int id = id0; if (!Catalog.For(id, Cat.Grip).Any(x => x.Id == "angled_grip")) continue;
+                s.AddRange(Equip(id, "afg")); Set(id, true);
+                s.Add(($"afg ref {id}", () => { if (AfgRel(id, out var p, out var r)) { _afgRel[id] = (p, r); L($"[{id}] AFGREF wrist-grip={V(p)} rot={r.eulerAngles}"); } Hand(id, "ref"); ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"hand_{id:00}_ref_fp.png")); }));
+                s.Add(("wait", () => { })); s.Add(Cleanup(id)); s.Add(("wait", () => { }));
+            }
+            foreach (var g in (Environment.GetEnvironmentVariable("FP_AFG_TRY") ?? "30:0,30:10,36:0,36:10").Split(',').Select(x => x.Split(':')).GroupBy(x => int.Parse(x[0])))
+            {
+                int id = g.Key; s.AddRange(Equip(id, "afg")); Set(id, true);
+                s.Add(($"afg now {id}", () => { if (AfgRel(id, out var p, out var r)) L($"[{id}] AFGNOW wrist-grip={V(p)} rot={r.eulerAngles}"); Hand(id, "now"); ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"hand_{id:00}_now_fp.png")); }));
+                s.Add(("wait", () => { }));
+                foreach (var d0 in g)
+                {
+                    int d = int.Parse(d0[1]); var extra = Vector3.zero; string tag = "from" + d;
+                    if (d0.Length > 2) { var v = d0[2].Split('/').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); extra = new Vector3(v[0], v[1], v[2]) / 1000f; tag += "_" + string.Join("_", d0[2].Split('/')); }
+                    for (int k = 0; k < 2; k++)
+                    {
+                        int kk = k;
+                        s.Add(($"afg try {id}<-{d} {k}", () =>
+                        {
+                            if (kk == 0) Grips.AfgDonor[id] = (d, Vector3.zero);
+                            else if (AfgRel(id, out var p, out _) && _afgRel.TryGetValue(d, out var t)) { var e = t.p + extra - p; Grips.AfgDonor[id] = (d, Grips.AfgDonor[id].adj + e); L($"[{id}<-{d}] AFGTRY {kk}: off by {V(e)} -> adj {V(Grips.AfgDonor[id].adj)}"); }
+                            Tracker.ApplyAll();
+                        }));
+                        s.Add(("wait", () => { })); s.Add(("settle", StartSettle));
+                    }
+                    s.Add(($"afg shot {id}<-{d}", () => { if (AfgRel(id, out var p, out var r)) L($"[{id}<-{d}] AFGDONE {tag} wrist-grip={V(p)} rot={r.eulerAngles} adj={V(Grips.AfgDonor[id].adj)}"); Hand(id, tag); ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"hand_{id:00}_{tag}_fp.png")); }));
+                    s.Add(("wait", () => { }));
+                }
+                s.Add(("afg off", () => { if (_afgKeep.TryGetValue(id, out var kp)) Grips.AfgDonor[id] = kp; else Grips.AfgDonor.Remove(id); })); s.Add(Cleanup(id)); s.Add(("wait", () => { }));
+            }
+            return s;
+        }
+
         static List<(string, Action)> HandSteps(HashSet<int> ids)
         {
             var s = new List<(string, Action)> { ("hand setup", () => Directory.CreateDirectory(ShotDir)) };
@@ -454,7 +505,7 @@ namespace FPCustom
         }
 
         static string V(Vector3 v) => $"({v.x * 1000f:F1},{v.y * 1000f:F1},{v.z * 1000f:F1})";
-        static void Hand(int id, string grip)
+        internal static void Hand(int id, string grip)
         {
             var dw = Active();
             if (dw == null) { L($"[{id}] hand: no weapon"); return; }
@@ -489,10 +540,10 @@ namespace FPCustom
                 c.orthographic = true; c.orthographicSize = 0.12f; c.nearClipPlane = 0.5f; c.farClipPlane = 3f;
                 c.cullingMask = 0; foreach (var r in Refs.Fps.GetComponentsInChildren<Renderer>(false)) c.cullingMask |= 1 << r.gameObject.layer;
                 c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = new Color(0.55f, 0.6f, 0.65f);
-                foreach (var (view, d2) in new[] { ("side", Vector3.left), ("under", Vector3.down) })
+                foreach (var (view, d2) in new[] { ("side", Vector3.left), ("under", Vector3.down), ("right", Vector3.right), ("front", (Vector3.forward + Vector3.left * 0.5f + Vector3.down * 0.35f).normalized) })
                 {
                     var dd = fr * d2;
-                    camGo.transform.position = center + dd * 1.5f; camGo.transform.rotation = Quaternion.LookRotation(-dd, d2 == Vector3.down ? fr * Vector3.forward : fr * Vector3.up);
+                    lightGo.transform.rotation = Quaternion.LookRotation(-dd - fr * Vector3.right * 0.2f, fr * Vector3.up); camGo.transform.position = center + dd * 1.5f; camGo.transform.rotation = Quaternion.LookRotation(-dd, d2 == Vector3.down ? fr * Vector3.forward : fr * Vector3.up);
                     var rt = new RenderTexture(600, 600, 24); c.targetTexture = rt; c.Render();
                     RenderTexture.active = rt; var tex = new Texture2D(600, 600, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, 600, 600), 0, 0); tex.Apply(); RenderTexture.active = null;
                     File.WriteAllBytes(Path.Combine(ShotDir, $"hand_{id:00}_{grip}_{view}.png"), ImageConversion.EncodeToPNG(tex));

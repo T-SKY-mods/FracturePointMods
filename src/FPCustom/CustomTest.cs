@@ -61,6 +61,47 @@ namespace FPCustom
         {
             TestMode.ExternalScenarios["custui"] = Steps;
             TestMode.ExternalScenarios["custstockui"] = StockSteps;
+            TestMode.ExternalScenarios["newattui"] = NewAttSteps;
+        }
+
+        // 2026-12-22 の新しい部品（PD-90 サプレッサー・GL-CORE ストック）を、カスタマイズ画面の操作で付けて撮る
+        static List<(string, Action)> NewAttSteps()
+        {
+            var s = new List<(string, Action)>();
+            s.Add(("setup", () => Refs.Inv.AddLootItem(Parts.ItemId, Store.UnlockCost * 6, false)));
+            s.Add(("open stash", () => Refs.Bag.Interact()));
+            Wait(s);
+            s.Add(("open customize", () => CustomUi.OpenButtonForTest?.GetComponent<UnityEngine.UI.Button>()?.onClick.Invoke()));
+            Wait(s);
+            foreach (var (id, cat, att, shot) in new[] {
+                (2, Cat.Muzzle, "pd90_supp", "1_ak12_supp"), (2, Cat.Stock, "stock_glcore", "2_ak12_glcore"), (25, Cat.Muzzle, "p_pd90_supp", "3_1911_supp"),
+                (34, Cat.Muzzle, "pd90_supp", "4_pd90_factory"), (34, Cat.Muzzle, "suppressor", "5_pd90_normal") })
+            {
+                int row = Array.IndexOf(Catalog.CatsFor(id), cat);
+                s.Add(($"browse {shot}", () =>
+                {
+                    CustomUi.SelectForTest(id); CustomUi.BrowseToForTest(row, att);
+                    Core.Log($"[nui] {shot} options: {string.Join(", ", Catalog.For(id, cat).Select(a => a.Name(Core.Ja)))}");
+                }));
+                Wait(s);
+                s.Add(($"shot {shot} before", () => { Shot("nui_" + shot + "_a"); Core.Log($"[nui] {shot} before: {CustomUi.RowForTest(row)}"); }));
+                Wait(s);
+                s.Add(($"attach {shot}", () =>
+                {
+                    if (Store.Equipped(id, cat)?.Id != att) CustomUi.ClickActForTest(row);
+                    Check($"{shot}: attached from the page ({Store.Describe(id)})", Store.Equipped(id, cat)?.Id == att);
+                }));
+                Wait(s);
+                s.Add(($"shot {shot}", () =>
+                {
+                    var bad = CustomUi.LayoutProblemsForTest(18f);
+                    Check($"{shot}: page layout ok ({bad})", bad.Length == 0);
+                    Core.Log($"[nui] {shot} effects: {CustomUi.EffectsForTest.Replace("\n", " / ")}");
+                    Shot("nui_" + shot + "_b");
+                }));
+                Wait(s);
+            }
+            return s;
         }
 
         // 追加のストック（VP70・ウッド・スケルトン）を、カスタマイズ画面の操作だけで解放・装着できるか

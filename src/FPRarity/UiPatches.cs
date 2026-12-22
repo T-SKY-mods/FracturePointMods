@@ -172,6 +172,19 @@ namespace FPRarity
         static readonly Regex Value = new(@"^(?<key>.*?[:：](?:\s*</b>)?\s*)(?<val>.*)$", RegexOptions.Compiled);
         static readonly Regex Number = new(@"-?\d+(\.\d+)?", RegexOptions.Compiled);
 
+        // 言語が変わったとき、表示中の持ち物の「レアリティ」の名前だけ書き直す
+        static readonly Dictionary<IntPtr, (TMP_Text t, WeaponRoll r, string name)> _tierTexts = new();
+        static bool _tierJa;
+        static void RelabelTiers()
+        {
+            if (_tierJa == Japanese) return;
+            foreach (var p in _tierTexts.Where(p => !Refs.Alive(p.Value.t)).Select(p => p.Key).ToList()) _tierTexts.Remove(p);
+            foreach (var (t, r, name) in _tierTexts.Values)
+                t.text = t.text.Replace($">{name}<", $">{TierName(r.Tier)}<");
+            foreach (var k in _tierTexts.Keys.ToList()) _tierTexts[k] = (_tierTexts[k].t, _tierTexts[k].r, TierName(_tierTexts[k].r.Tier));
+            _tierJa = Japanese;
+        }
+
         static void UpdateWeaponDetails_Post(TMP_Text text, TMP_Text secondText, WeaponItem weapon)
         {
             try
@@ -190,6 +203,7 @@ namespace FPRarity
 
                 if (text != null) text.text = RewriteLines(text.text, r, dmg, ctl, erg, rpm);
                 if (secondText != null) secondText.text = RewriteLines(secondText.text, r, dmg, ctl, erg, rpm);
+                foreach (var t in new[] { text, secondText }) if (t != null) _tierTexts[t.Pointer] = (t, r, TierName(r.Tier));
             }
             catch (Exception e) { LogOnce("details", e); }
         }
@@ -252,6 +266,7 @@ namespace FPRarity
         // Main.OnUpdate から呼ぶ
         public static void Tick()
         {
+            Safe("tiers", RelabelTiers);
             if (_repaintAt.Count == 0) return;
             var now = Time.realtimeSinceStartup;
             if (_repaintAt.RemoveAll(t => t <= now) == 0) return;

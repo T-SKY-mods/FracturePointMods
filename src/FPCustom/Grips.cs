@@ -178,7 +178,7 @@ namespace FPCustom
         public static Vector3 AfgHandShift = Vector3.zero;
         const float AfgGap = 0.059f;
         const float AfgLength = 0.110f;   // AFG の模型の前後の長さ
-        static readonly Dictionary<int, (Vector3 shift, PoseList list)> _afgPose = new();
+        static readonly Dictionary<int, (Vector3 shift, int from, PoseList list)> _afgPose = new();
         // 手首が弾倉に当たる武器（ハンドガードが短く AFG を前へ出せない）：手だけ前へ（手のひらの付け根が AFG の斜面に乗る）
         static readonly Dictionary<int, float> AfgHandFwd = new() { [16] = 0.012f, [19] = 0.015f, [11] = 0.015f };   // ACE-31・Hunter-12・AKSU
         // 2026-12-18 計測：PP-41 だけ手首が AFG 上面から 3cm 低かった（既存の武器は 0〜-0.006）
@@ -187,14 +187,40 @@ namespace FPCustom
         //   右の指（x 23〜31）が中に入っていた。AK-74（ハンドガード ±23mm で親指が外側 4〜13mm・銃身の軸の上 10〜13mm）と同じ形になるよう、左へ 10mm・下へ 12mm
         //   2026-12-19 ユーザー指示：M16 Tactical・PK-Prime は「バニラの握り方のまま、アングルフォアグリップの分だけ少し下へ」→ 手の形と前後はそのまま（AfgZ で AFG を手の前に置く）、下へ 10mm
         static readonly Dictionary<int, Vector3> AfgFix = new() { [36] = new Vector3(0f, -0.010f, 0f), [30] = new Vector3(0f, -0.010f, 0f) };
+        // 既存の武器のアングルフォアグリップの握り方（指の形ごと）を借りる：武器 → (借りる武器, 手の位置の足し分)
+        //   2026-12-22 ユーザー指示：アングルフォアグリップを左手で全部隠すように握る。グリップが手袋・指を突き抜けていた武器は、AK-12 の持ち方を
+        //   「手首がグリップ上面の中心から (-45, -13, -94) mm」に置く（afghand で測って 4 方向の絵で確認。太いハンドガードの武器は右へ 6mm・下へ 14mm まで）。
+        //   Tactic R-15（15）は突き抜けていないので元のまま
+        public static readonly Dictionary<int, (int donor, Vector3 adj)> AfgDonor = new()
+        {
+            [0] = (2, new(0.0000f, -0.0216f, -0.0166f)),   // AK-74
+            [2] = (2, new(0.0060f, -0.0080f, -0.0148f)),   // AK-12
+            [3] = (2, new(0.0000f, -0.0166f, -0.0148f)),   // QBZ 191
+            [4] = (2, new(0.0000f, -0.0206f, -0.0148f)),   // AKMS
+            [10] = (2, new(0.0000f, -0.0146f, 0.0082f)),   // M16
+            [11] = (2, new(0.0000f, -0.0166f, -0.0436f)),   // AKSU
+            [12] = (2, new(0.0000f, -0.0166f, -0.0148f)),   // AKM
+            [14] = (2, new(0.0060f, -0.0278f, 0.0284f)),   // VAL
+            [16] = (2, new(0.0060f, -0.0211f, -0.0076f)),   // ACE-31
+            [18] = (2, new(0.0000f, -0.0080f, -0.0148f)),   // Hunter-32
+            [19] = (2, new(0.0000f, -0.0158f, -0.0156f)),   // Hunter-12
+            [20] = (2, new(0.0000f, -0.0090f, 0.0062f)),   // Type 89
+            [21] = (2, new(0.0000f, -0.0004f, -0.0057f)),   // ER-15S
+            [27] = (2, new(0.0000f, -0.0468f, 0.0172f)),   // MPS-5
+            [28] = (2, new(0.0000f, -0.0468f, 0.0172f)),   // Viper M5A3
+            [30] = (2, new(0.0000f, 0.0050f, 0.3174f)),   // PK-Prime
+            [36] = (2, new(0.0060f, -0.0239f, 0.0161f)),   // M16 Tactical
+        };
         static PoseList AfgPose(int id)
         {
             var spot = AfgSpot(id);
             float rear = (spot?.y ?? 0f) - AfgLength / 2f + (Fits.GripShiftZ.TryGetValue(id, out var gz) ? gz : 0f) + (AfgShiftZ.TryGetValue(id, out var az) ? az : 0f);
             float dz = spot == null ? 0f : rear - AfgGap - Fits.EmptyHandZ(id);
             var shift = Mount.Frame(id) * (AfgHandShift + new Vector3(0f, 0f, dz + (AfgHandFwd.TryGetValue(id, out var hf) ? hf : 0f)) + (AfgFix.TryGetValue(id, out var af) ? af : Vector3.zero));   // 根元の向きに（Mount.YForward）
-            if (_afgPose.TryGetValue(id, out var c) && c.shift == shift && c.list != null) return c.list;
-            var src = EmptyPose(id);
+            int from = id;
+            if (AfgDonor.TryGetValue(id, out var dn)) { from = dn.donor; shift = dn.adj; }
+            if (_afgPose.TryGetValue(id, out var c) && c.shift == shift && c.from == from && c.list != null) return c.list;
+            var src = EmptyPose(from);
             if (src == null) return null;
             var list = new PoseList();
             for (int k = 0; k < src.Count; k++)
@@ -208,7 +234,7 @@ namespace FPCustom
                 var o = cl.handPoseOffset; o.position += shift; cl.handPoseOffset = o;
                 list.Add(cl.Cast<LayerSettings>());
             }
-            _afgPose[id] = (shift, list);
+            _afgPose[id] = (shift, from, list);
             return list;
         }
 

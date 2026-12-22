@@ -15,6 +15,11 @@ namespace FPCustom
         {
             [34] = "Model Alignment/weapon/root",   // PD-90（P90）：メッシュはすべてこの骨の下。リロード・持ち替え等で骨ごと動く
             [33] = "Model Alignment/weapon/root",   // PP-41（PPSh）：同じ作り。リロードでサイト・レーザーが置いていかれた（reloadprobe で確認）
+            // 2026-12-22 水平点検（followcheck）：リロードで本体の骨が動く武器は、全 38 種のうちこの 6 種
+            [32] = "weapon/WeaponRig/Main",         // MP-9C
+            [35] = "Model Alignment/SR20 Mechanism/Source/WeaponRig.001/Root",   // SR-20S
+            [30] = "pkpanim-edited/zenitco_pkp_rig/root",   // PK-Prime
+            [31] = "weapon/Rig_ST12SL/root",        // Double-12（折れる銃身に付ける物は、その骨の子：Mount.LaserBody）
         };
 
         sealed class Rig
@@ -48,9 +53,10 @@ namespace FPCustom
         }
 
         // 毎フレーム（アニメーションの後：OnLateUpdate）
+        public static bool OffForTest;
         public static void LateTick()
         {
-            if (_rigs.Count == 0) return;
+            if (_rigs.Count == 0 || OffForTest) return;
             List<IntPtr> dead = null;
             foreach (var kv in _rigs)
             {

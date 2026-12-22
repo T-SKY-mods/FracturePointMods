@@ -213,6 +213,8 @@ namespace FPCustom
         //   PK-Prime は 12mm（10.0mm、後ろ 11.5mm）。その分だけ後ろへずらして、首で細い所を隠す
         static readonly System.Collections.Generic.Dictionary<int, float> SuppBack = new() { [16] = 0.025f, [17] = 0.011f, [30] = 0.013f };
 
+        public static float ThinBack(int id) => SuppBack.TryGetValue(id, out var sb) ? sb : 0f;
+        public static float SuppScale(int id) => Catalog.IsPistol(id) ? (id == 5 ? 0.85f : 0.75f) : RifleScale(id);   // PD-90 サプレッサー（太さ 43mm）：ハンドガンは元のサプレッサーに近い太さ（32mm）に
         public static float RearZ(int id, Model m, float tip, float back)
         {
             if (m.Name == "rsupp_kk" && SuppBack.TryGetValue(id, out var sb)) return RearZ0(id, m, tip, back) - sb;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using FPModOption;
 using MelonLoader;
@@ -42,6 +42,7 @@ namespace FPCustom
                 Mount.Install(HarmonyInstance);
                 FPModOption.Link.DecorateWeapon = Mount.ApplyRandom;
                 Effects.Install(HarmonyInstance);
+                TacReload.Install();
                 Stance.Install(HarmonyInstance);
                 Slide.UseRoles(HarmonyInstance);    // スライディング中の回避とメイン武器のエイム制限
                 Slide.UsePistol(HarmonyInstance);   // ハンドガンの動き（アタッチメントで変わる）
@@ -73,7 +74,7 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
-                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); RapidHit.Register(); ArmorPen.Register();
+                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); TacReloadTest.Register(); FollowCheck.Register(); RapidHit.Register(); ArmorPen.Register(); NewAtt1222.Register(); LangScan.Register();
                 AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");
@@ -95,7 +96,7 @@ namespace FPCustom
             Parts.Release();
             DebugMode.Tick();
             HandLab.Tick();
-            AnimLab.Tick(); ReloadProbe.Tick(); RapidHit.Tick(); ArmorPen.Tick();
+            TacReloadTest.Tick(); AnimLab.Tick(); ReloadProbe.Tick(); RapidHit.Tick(); ArmorPen.Tick();
             ScopeKick.Tick();
             StanceLab.Tick();
             StatLab.Tick();
@@ -104,7 +105,9 @@ namespace FPCustom
         public override void OnLateUpdate()
         {
             if (Pure || !Enabled || GameVersion.Disabled || CoopGuard.Off) return;
+            try { TacReload.LateTick(); } catch (Exception e) { Log("[tac] tick failed: " + e.Message); }
             try { BodyFollow.LateTick(); } catch (Exception e) { Log("[follow] tick failed: " + e.Message); }
+            TacReloadTest.LateTick();
         }
 
         public static void Log(string msg) => Core.Log("[cust] " + msg);

@@ -53,7 +53,9 @@ namespace FPCustom
             [32] = new Fit { At = new(0.0602f, -0.0680f, 0.1000f), Hide = new[] { "weapon/Stock", "weapon/Rope" },   // 2026-12-19 ユーザー指示：機関部を z 0.100（溜め込みのハンドルのすぐ後ろ）で切り、純正ストックの付け根の金具を消して、ストックをその切り口に
                 Cut = new StockCut.Spec { Renderer = "weapon/Body.001", Src = "mp9", Min = new(-0.3f, -0.4f, -0.5f), Max = new(0.4f, 0.3f, 0.1000f), Skinned = true, Canon = true } },   // 2026-12-19 2回目：付け根の板と機関部の後ろの面に約 11mm の隙間 → 前へ 11mm。板と重なる吊り輪（Rope）は消す
             // PK-Prime：動くメッシュ。ストックの骨（1 stock.base・2 stock・3 cheek.rise）を消す（仮の位置。cust23 の骨ごとの範囲で合わせる）
-            [30] = new Fit { At = new(0f, 0.025f, -0.066f), Thick = 1.15f, Hide = Array.Empty<string>(), Bones = new[] { 1, 2, 3 } },
+            //   2026-12-22 ユーザー指示：機関部の後ろに残っていた中空の枠（骨 0、z -0.064〜-0.008）も切り、機関部の後ろの面（z -0.0077）に直接付ける
+            [30] = new Fit { At = new(0f, 0.025f, -0.0077f), Thick = 1.15f, Hide = Array.Empty<string>(), Bones = new[] { 1, 2, 3 },
+                Cut = new StockCut.Spec { Renderer = "pkpanim-edited/zenitco_pkp", Src = "pkp_nomuz", Min = new(-0.05f, -0.004f, -0.40f), Max = new(0.05f, 0.0537f, -0.0077f), Skinned = true, Bone = 0 } },
             // M16 Tactical：固定ストックは WPN_M16_Exchangeables（グリップ・ハンドガードとひとつのメッシュ）の別の島。ストックの島を除いた形 m16t_nostock.fpm（tools/build_custom_assets.ps1）に替える（箱は何にも当たらない）。
             //   機関部の後ろの端 z -0.122、ストックの前の面の中心 y 約 0.001〜0.004（2026-12-19 fitexport3 で測定）
             [36] = new Fit { At = new(0.0006f, 0.004f, -0.122f), Hide = Array.Empty<string>(),
@@ -68,11 +70,16 @@ namespace FPCustom
             [(32, "rstock_prs")] = new[] { Box(-0.0212f, 0.0212f, -0.0355f, 0.0205f, -0.0045f, 0.0002f) },
             [(32, "rstock_sba3")] = new[] { Box(-0.0185f, 0.0185f, -0.0280f, 0.0210f, -0.0045f, 0.0002f) },
             [(32, "rstock_mcx")] = new[] { Box(-0.0085f, 0.0085f, -0.0255f, 0.0255f, -0.0030f, 0.0005f), Box(-0.0175f, -0.0095f, -0.0275f, -0.0115f, -0.0175f, -0.0025f), Box(-0.0225f, -0.0145f, -0.0185f, -0.0160f, -0.0130f, -0.0050f) },
+            // PK-Prime：機関部の後ろの面に直接付けると、AR 用の板と留め金が下へはみ出して、グリップを握る右手の親指の付け根に重なる（2026-12-22 弾数確認の動きで測定）。SBA3 は板の前の薄い座金も
+            [(30, "rstock_prs")] = new[] { Box(-0.0212f, 0.0212f, -0.0355f, 0.0205f, -0.0045f, 0.0002f) },
+            [(30, "rstock_sba3")] = new[] { Box(-0.0185f, 0.0185f, -0.0280f, 0.0210f, -0.0045f, 0.0002f), Box(-0.0175f, 0.0175f, -0.0190f, 0.0180f, -0.0035f, 0.0035f) },
+            [(30, "rstock_mcx")] = new[] { Box(-0.0085f, 0.0085f, -0.0255f, 0.0255f, -0.0030f, 0.0005f), Box(-0.0175f, -0.0095f, -0.0275f, -0.0115f, -0.0175f, -0.0025f), Box(-0.0225f, -0.0145f, -0.0185f, -0.0160f, -0.0130f, -0.0050f) },
         };
         // 島の一部だけ除く（3 頂点とも箱の中の三角形）：MCX のヒンジの、下へ張り出す左の耳
         static readonly Dictionary<(int, string), Bounds[]> HwTriDrop = new()
         {
             [(32, "rstock_mcx")] = new[] { Box(-0.0245f, -0.0125f, -0.0225f, -0.0120f, -0.0200f, -0.0030f) },
+            [(30, "rstock_mcx")] = new[] { Box(-0.0245f, -0.0125f, -0.0225f, -0.0120f, -0.0200f, -0.0030f) },
         };
         static Bounds Box(float x0, float x1, float y0, float y1, float z0, float z1) { var b = new Bounds(); b.SetMinMax(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)); return b; }
         static readonly Dictionary<string, Mesh> _dropped = new();
@@ -122,6 +129,7 @@ namespace FPCustom
             "stock_prs" => "rstock_prs",
             "stock_sba3" => "rstock_sba3",
             "stock_moe" => "rstock_moe",
+            "stock_glcore" => "rstock_glcore",
             _ => null,
         };
 
@@ -139,8 +147,8 @@ namespace FPCustom
             }
         }
 
-        // 2026-12-18 Unity の計測：PK-Prime の機関部の後ろの面は平らでないので、付け根の板の形で前後が変わる（MCX 3.1mm・MOE 2.1mm 浮き）
-        static readonly Dictionary<(int, string), float> ModelZ = new() { [(30, "stock_mcx")] = 0.0030f, [(30, "stock_moe")] = 0.0020f };
+        // 付け根の板の形による前後の補正。PK-Prime の MCX：板の前に 2.5mm 出ている歯を機関部の面に埋める
+        static readonly Dictionary<(int, string), float> ModelZ = new() { [(30, "stock_mcx")] = 0.0028f, [(30, "stock_prs")] = 0.0045f, [(30, "stock_sba3")] = 0.0045f };   // PRS・SBA3 は外した板の厚みだけ前へ
         // 付け根の向きの補正（武器の根元の z 軸まわり。度）。MP-9C は機関部の後ろの面が斜め（2026-12-19 ユーザー指摘：付け根が斜め）
         static readonly Dictionary<int, float> StockTurn = new() { [32] = 4.6f };
         public static GameObject Attach(Transform root, Transform prefab, int id, Att a)

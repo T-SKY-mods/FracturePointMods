@@ -71,7 +71,7 @@ namespace FPCustom
                 if (!Catalog.Eligible(wi) || Catalog.IsPistol(wi.Id) || !RifleStocks.Fits.ContainsKey(wi.Id)) continue;
                 var w = wi;
                 // 1 枚ずつ別のフレームで撮る（前の絵の複製はフレームの終わりに消えるので、同じフレームで続けて撮ると重なる）
-                foreach (var id in new[] { "none", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe" })
+                foreach (var id in (Environment.GetEnvironmentVariable("FP_RSTOCK") ?? "none,stock_mcx,stock_prs,stock_sba3,stock_moe,stock_glcore").Split(','))
                 {
                     var att = id;
                     s.Add(($"rstock {w.Id} {att}", () =>
@@ -79,7 +79,7 @@ namespace FPCustom
                         Store.SetForTest(w.Id, Cat.Stock, att == "none" ? null : att);
                         Preview.Render(w.Id);
                         Preview.Save(Path.Combine(ShotDir, $"rstock_{w.Id}_{att}.png"));
-                        if (att == "stock_moe") Store.SetForTest(w.Id, Cat.Stock, null);
+                        if (att == "stock_glcore") Store.SetForTest(w.Id, Cat.Stock, null);
                     }));
                 }
             }

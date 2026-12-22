@@ -155,6 +155,8 @@ namespace FPRarity
             }
             var clip = w.reloadClip?.clip;
             _expect = clip == null ? -1f : clip.length * ReloadSpeed.Factor / expectSpeed;
+            // 弾が残っているときのリロードを短くする Mod（FPCustom）があれば、その長さ
+            if (w.SelectedMag.AmmoCount > 0 && ReloadSpeed.Tactical?.Invoke(w) is { } plan) _expect = (plan.Done - plan.Start) / expectSpeed;
             ReloadSpeed.StartedAt = ReloadSpeed.EndedAt = -1f;
             Refs.Fps.OnReload();
             Main.Log($"[reloadtest] reload {w.name}: clip {clip?.name} {clip?.length:0.00}s, expect {_expect:0.00}s (x{expectSpeed:0.00})");

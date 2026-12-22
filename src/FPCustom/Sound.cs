@@ -10,11 +10,11 @@ namespace FPCustom
     {
         const int PistolSuppressed = 23, RifleSuppressed = 14, PistolLoud = 13;
 
-        static bool Suppressed(Att a) => a != null && (a.Id == "p_suppressor" || a.Id == "suppressor");
+        static bool Suppressed(Att a) => a != null && (a.Id == "p_suppressor" || a.Id == "suppressor" || Effects.IsPd90Supp(a));
 
         // PD-90（Update 23）は最初からサプレッサー（本体の部品。外せる）。外したときの音は同じ 短機関銃の MP-9C
         const int Pd90 = 34, Pd90Loud = 32, F57 = 37;   // F-57 も最初からサプレッサー（外したら G-18C の音）
-        public static bool FactorySuppressorOn(int id) => Catalog.IsFactory(Store.Equipped(id, Cat.Muzzle), id) && Store.Equipped(id, Cat.Muzzle)?.Id is "suppressor" or "p_suppressor";
+        public static bool FactorySuppressorOn(int id) => Catalog.IsFactory(Store.Equipped(id, Cat.Muzzle), id) && Store.Equipped(id, Cat.Muzzle)?.Id is "suppressor" or "p_suppressor" or "pd90_supp";
 
         public static int? DonorFor(int id)
         {

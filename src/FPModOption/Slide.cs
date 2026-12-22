@@ -383,7 +383,7 @@ namespace FPModOption
         // ---------- 移動速度の倍率（ハンドガン +5%、アタッチメント。WeightManager が書いた速さに掛ける） ----------
         static bool _weightOn;
         static int _weightFrame = -100;
-        static float _outWalk = -1f;
+        static float _outWalk = -1f, _outSprint = -1f;
         public static float LastMoveMultForTest = 1f;
 
         static float GaitMult() => (Mobile() && PistolActive() ? PistolMoveSpeed : 1f) * MoveMult();
@@ -397,14 +397,14 @@ namespace FPModOption
                 if (st == null) return;
                 _weightFrame = Time.frameCount;
                 // このフレームでゲームが書き直していない（前に掛けた値のまま）なら掛け直さない
-                if (Mathf.Approximately(st.walking.velocity, _outWalk)) return;
-                float m = GaitMult();
+                if (Mathf.Approximately(st.sprinting.velocity, _outSprint) && Mathf.Approximately(st.walking.velocity, _outWalk)) return;
+                float m = GaitMult(), sm = SprintMult();
                 LastMoveMultForTest = m;
-                if (Mathf.Approximately(m, 1f)) { _outWalk = -1f; return; }   // 掛けていない値は覚えない（次のフレームのゲームの値と同じになり、掛け損ねる）
+                if (Mathf.Approximately(m, 1f) && Mathf.Approximately(sm, 1f)) { _outWalk = _outSprint = -1f; return; }   // 掛けていない値は覚えない（次のフレームのゲームの値と同じになり、掛け損ねる）
                 st.walking = WithVelocity(st.walking, st.walking.velocity * m);
-                st.sprinting = WithVelocity(st.sprinting, st.sprinting.velocity * m);
+                st.sprinting = WithVelocity(st.sprinting, st.sprinting.velocity * m * sm);
                 st.crouching = WithVelocity(st.crouching, st.crouching.velocity * m);
-                _outWalk = st.walking.velocity;
+                _outWalk = st.walking.velocity; _outSprint = st.sprinting.velocity;
             }
             catch (Exception e) { Core.LogOnce("weightspeed", "[slide] move speed (weight) failed: " + e.Message); }
         }
@@ -430,10 +430,10 @@ namespace FPModOption
                 if (!Mathf.Approximately(settings.slideSpeed, slide)) settings.slideSpeed = slide;
                 // 歩く・走る・しゃがみの速さ：重さの仕組みが動いていれば、その後（WeightLate_Post）で掛ける。動いていない場面だけここで
                 if (_weightOn && Time.frameCount - _weightFrame < 3) return;
-                float m = GaitMult();
-                if (Mathf.Approximately(settings.walking.velocity, b.walk * m)) return;
+                float m = GaitMult(), sm = SprintMult();
+                if (Mathf.Approximately(settings.walking.velocity, b.walk * m) && Mathf.Approximately(settings.sprinting.velocity, b.sprint * m * sm)) return;
                 settings.walking = WithVelocity(settings.walking, b.walk * m);
-                settings.sprinting = WithVelocity(settings.sprinting, b.sprint * m);
+                settings.sprinting = WithVelocity(settings.sprinting, b.sprint * m * sm);
                 settings.crouching = WithVelocity(settings.crouching, b.crouch * m);
             }
             catch (Exception e)
@@ -464,6 +464,11 @@ namespace FPModOption
         static float MoveMult()
         {
             try { float v = Link.MoveSpeedMult?.Invoke() ?? 1f; return v > 0.1f && v < 3f ? v : 1f; } catch { return 1f; }
+        }
+
+        static float SprintMult()
+        {
+            try { float v = Link.SprintSpeedMult?.Invoke() ?? 1f; return v > 0.1f && v < 3f ? v : 1f; } catch { return 1f; }
         }
 
         static GaitSettings WithVelocity(GaitSettings g, float v) { g.velocity = v; return g; }

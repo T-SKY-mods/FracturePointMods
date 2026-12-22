@@ -50,6 +50,12 @@ namespace FPCustom
                 // FP_CUST23_ATT=bipod,laser：その部品の構成（と何も付けない形）だけ
                 var onlyAtt = (Environment.GetEnvironmentVariable("FP_CUST23_ATT") ?? "").Split(',').Where(x => x.Length > 0).ToHashSet();
                 if (onlyAtt.Count > 0) cfgs = cfgs.Where(x => x.Name == "vanilla" || onlyAtt.Contains(x.Name)).ToList();
+                // PK-Prime：ストックと銃口・バイポッド無しの組み合わせ（同じ動くメッシュを削る）と、外して元に戻した形
+                if (id == 30 && onlyAtt.Contains("stock_combo"))
+                {
+                    cfgs.Add(("stock_combo", new[] { (Cat.Stock, "stock_prs"), (Cat.Muzzle, "suppressor"), (Cat.Grip, "vertical_grip") }));
+                    cfgs.Add(("vanilla_again", new (Cat, string)[0]));
+                }
                 Main.Log($"[n23] [{id}] {Tracker.NameOf(id)} cats={string.Join(",", Catalog.CatsFor(id))} configs={string.Join(",", cfgs.Select(x => x.Name))}");
                 s.Add(($"add {id}", () =>
                 {

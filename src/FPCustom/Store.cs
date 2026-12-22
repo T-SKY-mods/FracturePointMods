@@ -27,6 +27,8 @@ namespace FPCustom
             {
                 Version++;
                 if (File.Exists(FilePath)) _data = JsonSerializer.Deserialize<Dictionary<int, Entry>>(File.ReadAllText(FilePath)) ?? new();
+                // PD-90 の最初のサプレッサーは「サプレッサー」から「PD-90サプレッサー」に変わった（2026-12-22）：前のセーブで付けていた物はそのまま最初の部品に
+                if (_data.TryGetValue(34, out var pd) && pd.Equipped.TryGetValue("Muzzle", out var pm) && pm == "suppressor" && !pd.Unlocked.Contains("suppressor")) pd.Equipped["Muzzle"] = "pd90_supp";
                 Main.Log($"[store] loaded {_data.Count} weapons");
             }
             catch (Exception e) { Main.Log("[store] load failed: " + e.Message); _data = new(); }

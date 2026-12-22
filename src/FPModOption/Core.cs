@@ -64,7 +64,13 @@ namespace FPModOption
             TestMode.Update();
             try { ModTab.Tick(); } catch (Exception e) { Core.LogOnce("modtab", "[modtab] tick failed: " + e); }
             Slide.Tick();
+            try { ReloadSpeed.Tick(); } catch (Exception e) { Core.LogOnce("reloadtick", "[reload] tick failed: " + e); }
             if (!GameVersion.Disabled) try { AdsSpeed.Tick(); } catch (Exception e) { Core.LogOnce("ads", "[ads] tick failed: " + e.Message); }
+        }
+
+        public override void OnLateUpdate()
+        {
+            if (!CoopGuard.Off) try { ReloadSpeed.LateTick(); } catch (Exception e) { Core.LogOnce("reloadlate", "[reload] late tick failed: " + e.Message); }
         }
 
         public override void OnApplicationQuit() => Settings.Save();

@@ -39,15 +39,15 @@ namespace FPCustom
         //   PK-Prime・PP-41：マガジン（弾薬箱・ドラム）は効果だけ（ユーザーの指示）。Double-12：サイドレールだけ（サイトは付けない 2026-12-18）。PD-90：50 発の専用マガジンのみ
         public static readonly Dictionary<int, string[]> Realistic = new()
         {
-            [30] = new[] { "suppressor", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "bipod", "vertical_grip", "angled_grip", "stubby_grip", "kac_grip", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe", "pkp_holo", "holo", "ak_sight", "ace_sight", "m16t_scope", "sr20_scope", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // PK-Prime：上のレール・ハンドガードの横のレール
+            [30] = new[] { "suppressor", "pd90_supp", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "bipod", "vertical_grip", "angled_grip", "stubby_grip", "kac_grip", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe", "stock_glcore", "pkp_holo", "holo", "ak_sight", "ace_sight", "m16t_scope", "sr20_scope", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // PK-Prime：上のレール・ハンドガードの横のレール
             [31] = Array.Empty<string>(),   // Double-12：何も付けない（サイト 2026-12-18、サイドレールも 2026-12-19 ユーザー指定。カスタマイズの一覧に出さない）
-            [32] = new[] { "suppressor", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe", "holo", "ak_sight", "ace_sight", "m16t_scope", "sr20_scope", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // MP-9C（上のレール。拡張マガジンは効果だけ：ユーザー指定 2026-12-19）
+            [32] = new[] { "suppressor", "pd90_supp", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe", "stock_glcore", "holo", "ak_sight", "ace_sight", "m16t_scope", "sr20_scope", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // MP-9C（上のレール。拡張マガジンは効果だけ：ユーザー指定 2026-12-19）
             [33] = new[] { "holo", "ak_sight", "ace_sight", "m16t_scope", "sr20_scope", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // PP-41：機関部の上にレールを足す。マガジンは効果だけ。グリップは付けない（ドラムがあり、バニラの左手の近くに置けず腕が伸び切る。ユーザー指定 2026-12-19）
-            [34] = new[] { "suppressor", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "pd90_dot", "holo", "ak_sight", "ace_sight", "m16t_scope", "sr20_scope", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // PD-90（マガジンは効果だけ：ユーザー指定 2026-12-19）
-            [35] = new[] { "suppressor", "muzzle_brake", "flash_hider", "bipod", "sr20_scope", "laser", "laser_blue", "laser_green" },                                                    // SR-20S（ボルトアクション。スコープは最初のまま）
-            [36] = new[] { "suppressor", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "vertical_grip", "angled_grip", "kac_grip", "stubby_grip", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe",
+            [34] = new[] { "suppressor", "pd90_supp", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "pd90_dot", "holo", "ak_sight", "ace_sight", "m16t_scope", "sr20_scope", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // PD-90（マガジンは効果だけ：ユーザー指定 2026-12-19）
+            [35] = new[] { "suppressor", "pd90_supp", "muzzle_brake", "flash_hider", "bipod", "sr20_scope", "laser", "laser_blue", "laser_green" },                                                    // SR-20S（ボルトアクション。スコープは最初のまま）
+            [36] = new[] { "suppressor", "pd90_supp", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "vertical_grip", "angled_grip", "kac_grip", "stubby_grip", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe", "stock_glcore",
                            "m16t_scope", "holo", "ak_sight", "ace_sight", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // M16 Tactical（Burris は付けない：ユーザー指定 2026-12-19 3 回目）
-            [37] = new[] { "p_suppressor", "p_compensator", "p_arrowhead", "p_linear_comp", "p_flash_hider", "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock", "p_dot", "p_light", "p_laser", "p_laser_blue", "p_laser_green", "p_ext_mag", "p_fast_mag" },           // F-57（サプレッサーは最初から付いている。外せる。ハンマーの無い形なので VP70 ストックも）
+            [37] = new[] { "p_suppressor", "p_pd90_supp", "p_compensator", "p_arrowhead", "p_linear_comp", "p_flash_hider", "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock", "p_dot", "p_light", "p_laser", "p_laser_blue", "p_laser_green", "p_ext_mag", "p_fast_mag" },           // F-57（サプレッサーは最初から付いている。外せる。ハンマーの無い形なので VP70 ストックも）
         };
         // 見た目の位置を確かめた Update 23 の武器
         public static readonly HashSet<int> Fitted = new() { 30, 31, 32, 33, 34, 35, 36, 37 };
@@ -58,7 +58,9 @@ namespace FPCustom
         public static readonly List<Att> All = new()
         {
             // ---- メイン武器 ----
-            new Att { Id = "suppressor",    Cat = Cat.Muzzle,   Ja = "サプレッサー",          En = "Suppressor",       Source = Source.Asset, Factory = new[] { 34 } },   // PD-90 は本体の部品（ゲームのまま見せる）
+            new Att { Id = "suppressor",    Cat = Cat.Muzzle,   Ja = "サプレッサー",          En = "Suppressor",       Source = Source.Asset },
+            // PD-90 に最初から付いているサプレッサー（ゲームの部品の複製。2026-12-22 ユーザー指定）：弾速アップで防具を貫きやすい。基礎ダメージは下がる
+            new Att { Id = "pd90_supp",     Cat = Cat.Muzzle,   Ja = "PD-90サプレッサー",     En = "PD-90 suppressor", Source = Source.Vanilla, Factory = new[] { 34 } },
             new Att { Id = "muzzle_brake",  Cat = Cat.Muzzle,   Ja = "マズルブレーキ",        En = "Muzzle brake",     Source = Source.Vanilla, Factory = new[] { 2, 21 } },
             new Att { Id = "arrowhead",     Cat = Cat.Muzzle,   Ja = "アローヘッドブレーキ",  En = "Arrowhead brake",  Source = Source.Asset },
             new Att { Id = "flash_cone",       Cat = Cat.Muzzle,   Ja = "フラッシュコーン",      En = "Flash cone",       Source = Source.Asset },
@@ -75,7 +77,7 @@ namespace FPCustom
             new Att { Id = "swiss_scope",   Cat = Cat.Sight,    Ja = "ケルン 4倍スコープ",    En = "Kern 4x scope",            Source = Source.Vanilla, Factory = new[] { 17 }, OnlyFactory = true },
             // Update 23 の武器に最初から付いているサイト（その武器だけ）
             new Att { Id = "m16t_scope",    Cat = Cat.Sight,    Ja = "ACOG 4倍スコープ",      En = "ACOG 4x scope",    Source = Source.Vanilla, Factory = new[] { 36 }, OnlyFactory = true },   // M16 Tactical だけ（ユーザー指定 2026-12-19 2回目：他の武器には付けない）
-            new Att { Id = "pd90_dot",      Cat = Cat.Sight,    Ja = "ROMEO1 リフレックスサイト", En = "ROMEO1 reflex sight", Source = Source.Vanilla, Factory = new[] { 34 }, OnlyFactory = true },
+            new Att { Id = "pd90_dot",      Cat = Cat.Sight,    Ja = "ROMEO1 リフレックスサイト", En = "ROMEO1 reflex sight", Source = Source.Vanilla, Factory = new[] { 34 }, OnlyFactory = true },   // ほかの武器に載せると不自然なので PD-90 だけ（ユーザー判断 2026-12-22）
             new Att { Id = "sr20_scope",    Cat = Cat.Sight,    Ja = "Burris XTR スコープ",   En = "Burris XTR scope", Source = Source.Vanilla, Factory = new[] { 35 } },   // ほかの武器にも（画面のレンズごと。ユーザー指定 2026-12-19）。AKSU・Hunter-12・Hunter-32 は除く（Optics の NotOn）
             new Att { Id = "pkp_holo",      Cat = Cat.Sight,    Ja = "大型ホロサイト",        En = "Large holo sight", Source = Source.Vanilla, Factory = new[] { 30 }, OnlyFactory = true },
             new Att { Id = "laser",         Cat = Cat.SideRail, Ja = "レーザーサイト(赤)",    En = "Laser sight (red)",   Source = Source.Vanilla, Factory = new[] { 2, 21, 28 } },
@@ -87,11 +89,13 @@ namespace FPCustom
             new Att { Id = "stock_prs",     Cat = Cat.Stock,    Ja = "PRSストック",           En = "PRS stock",        Source = Source.Asset },
             new Att { Id = "stock_sba3",    Cat = Cat.Stock,    Ja = "SBA3ストック",          En = "SBA3 stock",       Source = Source.Asset },
             new Att { Id = "stock_moe",     Cat = Cat.Stock,    Ja = "MOEストック",           En = "MOE stock",        Source = Source.Asset },
+            new Att { Id = "stock_glcore", Cat = Cat.Stock,   Ja = "GL-COREストック", En = "GL-CORE stock", Source = Source.Asset },   // KK の Stock_7（名前はユーザー指定 2026-12-22）
             new Att { Id = "ext_mag",       Cat = Cat.Mag,      Ja = "拡張マガジン",          En = "Extended mag",     Source = Source.StatsOnly },
             new Att { Id = "fast_mag",      Cat = Cat.Mag,      Ja = "ファストマグ",          En = "Fast mag",         Source = Source.StatsOnly },
 
             // ---- サブ武器（ハンドガン） ----
             new Att { Id = "p_suppressor",  Cat = Cat.Muzzle,   Ja = "サプレッサー",          En = "Suppressor",       Source = Source.Vanilla, Factory = new[] { 23, 37 }, Pistol = true },
+            new Att { Id = "p_pd90_supp",   Cat = Cat.Muzzle,   Ja = "PD-90サプレッサー",     En = "PD-90 suppressor", Source = Source.Vanilla, Pistol = true },
             new Att { Id = "p_compensator", Cat = Cat.Muzzle,   Ja = "コンペンセイター",      En = "Compensator",      Source = Source.Asset, Pistol = true },
             new Att { Id = "p_arrowhead",   Cat = Cat.Muzzle,   Ja = "アローヘッドブレーキ",  En = "Arrowhead brake",  Source = Source.Asset, Pistol = true },
             new Att { Id = "p_linear_comp",     Cat = Cat.Muzzle,   Ja = "リニアコンペンセイター", En = "Linear compensator", Source = Source.Asset, Pistol = true },
@@ -111,6 +115,11 @@ namespace FPCustom
 
         public static readonly Cat[] RifleCats = { Cat.Muzzle, Cat.Grip, Cat.Sight, Cat.SideRail, Cat.Stock, Cat.Mag };
         public static readonly Cat[] PistolCats = { Cat.Muzzle, Cat.Stock, Cat.Sight, Cat.SideRail, Cat.Mag };
+
+        // サイトを付けていないときの効果（エルゴ +6。ユーザー指定 2026-12-22）。一覧の「なし」に出す。部品ではないので All には入れない
+        public static readonly Att NoSight = new() { Id = "no_sight", Cat = Cat.Sight, Ja = "サイトなし", En = "No sight", Source = Source.StatsOnly };
+        // サイトの欄があり、サイトを外せる武器だけ（外すと狙えない武器は「なし」にできない）
+        public static bool NoSightOk(int weaponId) => weaponId != RpgId && CanRemove(weaponId, Cat.Sight) && For(weaponId, Cat.Sight).Count > 0;
 
         public static Att Get(string id) => All.FirstOrDefault(a => a.Id == id);
 
