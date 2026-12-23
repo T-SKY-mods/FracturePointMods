@@ -9,7 +9,7 @@
 #  The game's own save is never touched.
 param([string]$GameDir = '', [switch]$RemoveMelon)
 $ErrorActionPreference = 'Stop'
-$Mods   = 'FPModOption', 'FPRarity', 'FPSurvival', 'FPCustom', 'FPOptimize', 'FPHitMarker', 'FPEndless', 'FPExtraMaps'
+$Mods   = 'FPModOption', 'FPRarity', 'FPSurvival', 'FPCustom', 'FPNewWeapon', 'FPOptimize', 'FPHitMarker', 'FPEndless', 'FPExtraMaps'
 $Models = 'FPRarity', 'FPCustom', 'FPExtraMaps'
 
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -38,7 +38,7 @@ foreach ($m in $Models) {
 # MOD のオン/オフは消す（入れ直したら、初めて入れたときと同じくすべてオンから始める）
 $settings = Join-Path $GameDir 'UserData\FPModOption\settings.json'
 if (Test-Path $settings) { Remove-Item -Force $settings; Ok 'Reset the MOD switches (all mods are ON when installed again).' }
-Ok 'Kept the mod data (UserData\FPRarity, FPSurvival, FPCustom, FPOptimize). Installing again brings it back.'
+Ok 'Kept the mod data (UserData\FPRarity, FPSurvival, FPCustom, FPNewWeapon, FPOptimize). Installing again brings it back.'
 
 if ($RemoveMelon) {
     Step 'MelonLoader'

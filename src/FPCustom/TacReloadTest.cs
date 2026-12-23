@@ -26,7 +26,7 @@ namespace FPCustom
             public DemoWeapon W; public int Id; public string Mode; public float T0, End = -1f, Next, FireAt = -1f, Fire2 = -1f; public int Ammo2, Ammo3 = -1; public int Shot;
             public List<(Transform t, Vector3 pos, Quaternion rot, float mm, float last, float jump, Vector3 prev)> Parts = new();
             public Transform L, R, Body; public Vector3 L0, R0, LPrev; public float LJump, LJumpAt; public List<(float t, float l, float r)> Hand = new();
-            public List<string> Names; public Vector3 Cam0, E0, E0R; public readonly List<string> Final = new(); public readonly List<float> Gun = new(), Clip = new(); public readonly List<Vector3> Pos = new(); public float HoldMm, OpenMm; public readonly Dictionary<int, Vector3> Held0 = new(), HeldW = new(); public string Cam = "";
+            public List<string> Names; public Vector3 Cam0, E0, E0R; public readonly List<string> Final = new(), Tilt = new(); public Quaternion Q0; public Vector3 C0; public readonly List<float> Gun = new(), Clip = new(); public readonly List<Vector3> Pos = new(); public float HoldMm, OpenMm; public readonly Dictionary<int, Vector3> Held0 = new(), HeldW = new(); public string Cam = "";
         }
 
         static List<(string, Action)> Steps()
@@ -66,7 +66,7 @@ namespace FPCustom
                     s.Add(($"report {id} {mode}", Report));
                 }
             }
-            s.Add(("write", () => { ReloadSpeed.ExtraMult = _extra0; ReloadSpeed.BaseMult = _base0; _mult = 1f; TacReload.OffForTest = false; File.WriteAllText(Path.Combine(ShotDir, "tacreload.txt"), _out.ToString()); }));
+            s.Add(("write", () => { ReloadSpeed.ExtraMult = _extra0; ReloadSpeed.BaseMult = _base0; _mult = 1f; TacReload.OffForTest = false; ReloadSpeed.NoStillForTest = false; File.WriteAllText(Path.Combine(ShotDir, "tacreload.txt"), _out.ToString()); }));
             return s;
         }
 
@@ -88,7 +88,7 @@ namespace FPCustom
             var w = Active();
             if (w == null || Weapons.IdOf(w) != id) { TestMode.Check($"[{id}] in hands", false); return; }
             ReloadProbe.FillMags();
-            TacReload.OffForTest = mode is "v" or "y";
+            TacReload.OffForTest = mode is "v" or "y"; ReloadSpeed.NoStillForTest = mode == "o"; if (TacReload.Of.TryGetValue(id, out var gp) && gp.Name == "ar") { gp.P.Tail = mode == "p" ? 0f : 2.36f; gp.P.Blend = mode == "p" ? 0.65f : 0.45f; }   // p：直す前の M16 系
             _mult = mode == "f" ? 1.35f : mode == "s" ? 0.75f : 1f;
             var r = new Rec { W = w, Id = id, Mode = mode };
             var hold = TacReload.Of.TryGetValue(id, out var g) ? g.P.Hold : Array.Empty<string>();
@@ -131,12 +131,16 @@ namespace FPCustom
                 var m = r.W.SelectedMag; if (m != null) m.AmmoCount = r.Mode == "e" ? 0 : 3;
                 if (r.Mode is "x" or "y" && r.FireAt < 0f) { r.FireAt = Time.time; r.W.OnFirePressed(); r.W.OnFireReleased(); return; }   // x：撃った直後（スライドが動いている間）にリロード
                 r.T0 = Time.time; if (Slow < 1f) Time.captureFramerate = 30;
+                var ms = Tracker.Inv?.MagStored; var ml = new List<string>(); if (ms != null) for (int i = 0; i < ms.Count; i++) if (ms[i] != null) ml.Add($"{ms[i].WeaponName}:{ms[i].AmmoCount}/{ms[i].MaxAmmoCount}");
+                Main.Log($"[tac] before reload: state {Refs.Fps._actionState} rounds {m?.AmmoCount}/{m?.MaxAmmoCount} {Store.Describe(r.Id)} mags [{string.Join(", ", ml)}]");
                 Refs.Fps.OnReload();
+                Main.Log($"[tac] after reload call: state {Refs.Fps._actionState} started {ReloadSpeed.StartedAt - Time.time:0.00}s");
                 return;
             }
             float t = Time.time - r.T0;
             if (r.End < 0f && ReloadSpeed.EndedAt >= r.T0) r.End = ReloadSpeed.EndedAt - r.T0;
             var hold = TacReload.Of.TryGetValue(r.Id, out var g) ? g.P.Hold : Array.Empty<string>();
+            if (r.Id == 90005 && r.W.transform.Find("FAMS_handle") is { } fh) r.HoldMm = Mathf.Max(r.HoldMm, fh.localPosition.magnitude * 1000f);   // FAMS：ボルトの代わりにレバー
             for (int i = 0; i < r.Parts.Count; i++)
             {
                 var p = r.Parts[i]; if (p.t == null) continue;
@@ -173,6 +177,7 @@ namespace FPCustom
             var r = _rec; if (r == null || r.W == null || r.L == null) return;
             if (r.T0 < 0f && r.Names == null) Curves(r);
             if (r.T0 < 0f) { r.E0 = InBody(r, r.L); r.E0R = InBody(r, r.R); return; }
+            { var q = Quaternion.Inverse(Camera.main.transform.rotation) * r.Body.rotation; if (r.T0 >= 0f) { var cr = Camera.main.transform.eulerAngles; if (r.Tilt.Count == 0) { r.Q0 = q; r.C0 = cr; } var e = (Quaternion.Inverse(r.Q0) * q).eulerAngles; float A(float a) => Mathf.DeltaAngle(0f, a); r.Tilt.Add($"{Time.time - Time.deltaTime - r.T0:0.00}:{A(e.x):0.0}/{A(e.y):0.0}/{A(e.z):0.0}/{Mathf.DeltaAngle(r.C0.x, cr.x):0.0}/{Mathf.DeltaAngle(r.C0.z, cr.z):0.0}/{ClipTime(r.W):0.00}"); } }
             float fb = -1f, wt = -1f; string cv = "";
             try { var pc = r.W._playablesController.TryCast<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSPlayablesController>(); foreach (var n in r.Names) cv += $",{pc.GetCurveValue(n, false):0.00}"; var mx = pc._slotMixer; cv += $"|{mx.BlendInWeight:0.00},{mx.BlendOutWeight:0.00}"; } catch { }
             r.Final.Add($"{Time.time - Time.deltaTime - r.T0:0.00}:{(InBody(r, r.L) - r.E0).magnitude * 1000f:0}/{(InBody(r, r.R) - r.E0R).magnitude * 1000f:0}{cv}");
@@ -197,7 +202,7 @@ namespace FPCustom
             string H(Func<(float t, float l, float r), float> f) { float next = 0f; var sb = new StringBuilder(); foreach (var h in r.Hand) if (h.t >= next) { sb.Append($"{h.t:0.0}:{f(h):0} "); next = h.t + 0.095f; } return sb.ToString(); }
             _out.AppendLine("   left  " + H(h => h.l)); _out.AppendLine("   right " + H(h => h.r));
             { float next = 0f; var sb = new StringBuilder("   fine  "); for (int i = 0; i < r.Hand.Count && r.Hand[i].t < 5f; i++) if (r.Hand[i].t >= next) { next = r.Hand[i].t + 0.045f; int j = Math.Max(0, i - 5); float dt = r.Hand[i].t - r.Hand[j].t; float sp = dt > 0f ? (r.Pos[i] - r.Pos[j]).magnitude / dt : 0f; sb.Append($"{r.Hand[i].t:0.00}({r.Clip[i]:0.00}):{r.Hand[i].l:0}/{r.Hand[i].r:0}/g{r.Gun[i]:0}/v{sp:0.0} "); } _out.AppendLine(sb.ToString()); }
-            _out.AppendLine("   final " + string.Join(" ", r.Final));
+            _out.AppendLine("   final " + string.Join(" ", r.Final)); _out.AppendLine("   tilt " + string.Join(" ", r.Tilt));
             foreach (var p in r.Parts.Where(p => p.t != null && p.mm > 1f)) _out.AppendLine($"   part {p.t.name}: max {p.mm:0}mm last {p.last:0.00} maxspeed {p.jump / 1000f:0.0}m/s final {(p.t.localPosition - p.pos).magnitude * (p.t.parent != null ? p.t.parent.lossyScale.x : 1f) * 1000f:0.0}mm");
             if (r.Mode is "t" or "f" or "s" or "x" && g != null)
             {
@@ -207,6 +212,7 @@ namespace FPCustom
                 var off = r.Parts.Where((p, i) => p.t != null && (r.W.transform.InverseTransformPoint(p.t.position) - r.HeldW[i]).magnitude > 0.005f && !(r.Id == 33 && p.t.IsChildOf(r.Parts.First(q => q.t.name == "slide").t))).Select(p => p.t.name).ToList();
                 TestMode.Check($"{name}: parts back in place ({string.Join(",", off.Take(5))})", off.Count == 0);
                 TestMode.Check($"{name}: left hand back on the gun ({(r.Hand.Count > 0 ? r.Hand[^1].l : -1f):0}mm)", r.Hand.Count > 0 && r.Hand[^1].l < 25f);
+                { var e = r.Tilt[^1].Split(':')[1].Split('/').Take(3).Select(float.Parse).ToArray(); TestMode.Check($"{name}: the gun is back at its angle ({e[0]:0.0}/{e[1]:0.0}/{e[2]:0.0} deg)", e.All(x => Mathf.Abs(x) < 3f)); }
                 TestMode.Check($"{name}: ammo loaded ({r.W.SelectedMag?.AmmoCount})", r.W.SelectedMag != null && r.W.SelectedMag.AmmoCount > 3);
             }
             if (r.Mode == "e") TestMode.Check($"{name}: empty reload still works the bolt ({r.HoldMm:0}mm)", r.HoldMm > 10f);

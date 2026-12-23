@@ -50,7 +50,7 @@ namespace FPCustom
             [37] = new[] { "p_suppressor", "p_pd90_supp", "p_compensator", "p_arrowhead", "p_linear_comp", "p_flash_hider", "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock", "p_dot", "p_light", "p_laser", "p_laser_blue", "p_laser_green", "p_ext_mag", "p_fast_mag" },           // F-57（サプレッサーは最初から付いている。外せる。ハンマーの無い形なので VP70 ストックも）
         };
         // 見た目の位置を確かめた Update 23 の武器
-        public static readonly HashSet<int> Fitted = new() { 30, 31, 32, 33, 34, 35, 36, 37 };
+        public static readonly HashSet<int> Fitted = new() { 30, 31, 32, 33, 34, 35, 36, 37, 90001, 90002, 90003, 90004, 90005 };
 
         // レーザーの色違い（色相だけ。明るさ・濃さはゲームの赤の光線のまま）
         public static readonly UnityEngine.Color BlueBeam = new(0.10f, 0.35f, 1f), GreenBeam = new(0.15f, 1f, 0.20f);

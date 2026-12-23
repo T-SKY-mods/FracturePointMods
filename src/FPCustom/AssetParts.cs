@@ -211,7 +211,7 @@ namespace FPCustom
         // サプレッサー（rsupp_kk）を後ろへずらす量（m）：銃口の先の細い所（ねじ・切った残り）が後ろの端の前に見えて、くびれのように見えた（2026-12-20 ユーザー指摘）。
         //   SuppCheck（autotest -Scenario suppcheck）の銃身の太さの測り：ACE-31 は先の 24mm が細い（6.8mm、その後ろ 8.4mm）、Swiss 751 は 11mm（6.8mm、後ろ 8.0mm）、
         //   PK-Prime は 12mm（10.0mm、後ろ 11.5mm）。その分だけ後ろへずらして、首で細い所を隠す
-        static readonly System.Collections.Generic.Dictionary<int, float> SuppBack = new() { [16] = 0.025f, [17] = 0.011f, [30] = 0.013f };
+        static readonly System.Collections.Generic.Dictionary<int, float> SuppBack = new() { [16] = 0.025f, [17] = 0.011f, [30] = 0.013f, [90001] = 0.030f };
 
         public static float ThinBack(int id) => SuppBack.TryGetValue(id, out var sb) ? sb : 0f;
         public static float SuppScale(int id) => Catalog.IsPistol(id) ? (id == 5 ? 0.85f : 0.75f) : RifleScale(id);   // PD-90 サプレッサー（太さ 43mm）：ハンドガンは元のサプレッサーに近い太さ（32mm）に

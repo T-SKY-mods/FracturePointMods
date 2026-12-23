@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -93,6 +93,14 @@ namespace FPModOption
                 var w = new SpanW { begin = (IntPtr)p, length = buf.Length };
                 return (write ? _set : _get)(clip.m_CachedPtr, ref w, 0);
             }
+        }
+
+        // 音声の中身を読む・新しい音声を作る（新武器mod の銃声でも使う）。読めないときは null
+        public static float[] Read(AudioClip clip) { var d = new float[clip.samples * clip.channels]; return d.Length > 0 && Data(false, clip, d) ? d : null; }
+        public static AudioClip Make(string name, float[] data, int ch, int hz)
+        {
+            var o = Create(name, data.Length / ch, ch, hz); if (o == null) return null;
+            o.hideFlags = HideFlags.DontUnloadUnusedAsset; return Data(true, o, data) ? o : null;
         }
 
         static AudioClip Get(AudioClip clip, float m, float from, float to)

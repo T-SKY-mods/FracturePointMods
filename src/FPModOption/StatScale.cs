@@ -49,7 +49,6 @@ namespace FPModOption
         // ---------- 武器のデータに書き込む ----------
 
         static readonly Dictionary<int, (int Ergo, int Control)> _orig = new();
-        static bool _applied;
 
         // ゲームの元の表示の値（レアリティの抽選は元の値を基準にしている）
         public static int OrigControl(WeaponItem wi) => wi != null && _orig.TryGetValue(wi.Id, out var o) ? o.Control : wi?.Control ?? 0;
@@ -73,22 +72,21 @@ namespace FPModOption
         // 武器の一覧ができたとき（Weapons）。エルゴ・コントロールを使う Mod が動いているときだけ
         public static void Apply(IEnumerable<WeaponItem> items)
         {
-            if (_applied || GameVersion.Disabled || CoopGuard.Off) return;
+            if (GameVersion.Disabled || CoopGuard.Off) return;
             if (!Settings.Enabled("FPRarity") && !Settings.Enabled("FPCustom")) return;
-            _applied = true;
             var log = new List<string>();
             foreach (var wi in items)
             {
                 var w = wi?.Weapon;
-                if (w == null || wi.Id == RpgId) continue;
-                if (!_orig.ContainsKey(wi.Id)) _orig[wi.Id] = (wi.Ergonomic, wi.Control);
+                if (w == null || wi.Id == RpgId || _orig.ContainsKey(wi.Id)) continue;   // 済んだ武器はそのまま（新武器mod が後から足した武器だけ計算する）
+                _orig[wi.Id] = (wi.Ergonomic, wi.Control);
                 _items[wi.Id] = wi;
                 float aim = AdsSpeed.Original(AdsSpeed.SettingsOf(w)), recoil = RecoilOf(w);
                 if (aim > 0f) wi.Ergonomic = ShownErgo(aim);
                 if (recoil > 0f) wi.Control = ShownControl(recoil);
                 log.Add($"{wi.Id}:{_orig[wi.Id].Ergo}/{_orig[wi.Id].Control}->{wi.Ergonomic}/{wi.Control}");
             }
-            Core.Log("[statscale] ergo/control shown " + string.Join(" ", log));
+            if (log.Count > 0) Core.Log("[statscale] ergo/control shown " + string.Join(" ", log));
         }
     }
 }

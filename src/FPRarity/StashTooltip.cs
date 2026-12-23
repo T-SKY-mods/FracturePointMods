@@ -141,8 +141,10 @@ namespace FPRarity
             if (wi == null) return null;
             if (_probes.TryGetValue(wi.Id, out var go))
                 return go != null && Time.frameCount > _probeFrame[wi.Id] ? go.GetComponentInChildren<LootableItem>() : null;
-            LootableItem prefab = null;
-            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<LootableItem>()))
+            // まず武器データの拾える物。新武器の元は実行中に作った物で、下の条件（シーンに属さない）に当たらず、表示が出なかった（2026-12-23）
+            LootableItem prefab = wi.Prefab != null ? wi.Prefab.GetComponentInChildren<LootableItem>(true) : null;
+            if (prefab != null && (prefab.ItemType != LootableItem.LootType.Weapon || prefab.ItemId != wi.Id)) prefab = null;
+            if (prefab == null) foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<LootableItem>()))
             {
                 var li = o.TryCast<LootableItem>();
                 if (li != null && !li.gameObject.scene.IsValid() && li.ItemType == LootableItem.LootType.Weapon && li.ItemId == wi.Id) { prefab = li; break; }

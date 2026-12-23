@@ -1,4 +1,4 @@
-﻿Fracture Point ファン MOD セット 1.7.6
+﻿Fracture Point ファン MOD セット 1.8.0
 ==========================================
 
 対応ゲーム : Steam ビルド 27559293（アップデート27）／ MOD ローダー: MelonLoader 0.7.3
@@ -9,7 +9,7 @@ co-op      : co-op では MOD は自動で止まります（ソロで使うに�
   Uninstall.bat                       すべての MOD を外す（MelonLoader は残す）
   Uninstall (also MelonLoader).bat    すべての MOD と MelonLoader を外す（完全にバニラ）
   Mods\ UserData\                     MOD 本体とモデル（Install.bat が使います）
-  Docs\Weapon_Stats.xlsx              全武器・全レアリティの性能表
+  Docs\Weapon_Stats.xlsx              全武器・全レアリティの性能表（新武器mod の 5 丁は載っていません）
   Source\                             MOD のソースコード
 
 
@@ -76,6 +76,20 @@ co-op      : co-op では MOD は自動で止まります（ソロで使うに�
     - ハンドガンはエイム中、照準どおりに弾が飛びます
     - レアリティmod がオンなら、熟練度ページとカスタマイズページを行き来できます
 
+  [新武器mod]（FPNewWeapon）
+    - メイン武器を 5 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります
+        UNP45  : .45 ACP のサブマシンガン（25 発）。約 600rpm とゆっくりですが、1 発が重く反動はとても小さめ。構えるのは遅め
+        Vityag : 9mm のサブマシンガン（30 発）。反動は 5 丁で一番小さく、構えるのも速い扱いやすい銃。1 発は軽め
+        AR75   : 5.7mm、50 発の大容量（銃の上に寝かせるマガジン）。約 800rpm で弾速はライフル並み。反動は大きめ
+        SG 552 : 5.56mm の短いアサルトライフル（30 発）。1 発の威力は 5 丁で一番。反動も一番大きい
+        FAMS   : 5.56mm のブルパップ型アサルトライフル（30 発）。約 1200rpm の速い連射が武器。1 発は軽めで、構えるのは遅い
+    - 元のレアリティは Vityag がレア、ほかの 4 丁がエリートです（レアリティmod がオンなら、ほかのレアリティも出ます）
+    - ショップで買えます。エンドレスの床や武器箱、ボス部屋、サバイバルの武器箱、モールの武器部屋からも出ます
+    - マズル・グリップ・サイト・レーザー・マガジン・ストックのアタッチメントを付けられます（FAMS はストックなし。武器カスタマイズmod）
+    - 新武器はゲームのセーブには書き込まず、UserData\FPNewWeapon に保存します。MOD をオフにしたり外したりしている間は
+      手持ちと保管庫から消えますが、セーブは壊れず、戻すと返ってきます
+    - 【注意】UserData\FPNewWeapon を消すと、持っている新武器はなくなります。PC を変えるときは、このフォルダも移してください
+
   [エンドレス調節mod]（FPEndless）
     - エンドレスモードの端末で「調節」を選ぶと、敵の強さ（1〜4 倍）・敵の数（1〜2 倍）・敵の体力（1〜2 倍）を
       変えられます。「通常」ならいつも通りです
@@ -97,6 +111,10 @@ co-op      : co-op では MOD は自動で止まります（ソロで使うに�
       倒れると持っていたカードキーは失われます。カードキーは本編のセーブには書き込まれません
     - 【注意】ゲームを起動して最初のエンドレスランだけ、マップを作るため開始の読み込みが約 1 分（環境により前後）長くなり、止まったように見えます。
       固まったわけではないので、そのまま待ってください。ランの途中（エレベーター）では止まりません。同じ起動中の 2 回目のランからは普段通りです
+
+  [ヒットマーカーmod]（FPHitMarker）
+    - 敵に弾が当たると、画面の中央に印が出ます（頭は二重、倒すと赤、防具に当たると盾のマーク）
+    - 最初はオフです。設定 > MOD でオンにできます
 
   [最適化mod]（FPOptimize）
     - 見た目と操作を変えずに、CPU の無駄な処理を減らして、カクつきと敵が多い場面の FPS 低下を軽くします
@@ -150,14 +168,15 @@ co-op      : co-op では MOD は自動で止まります（ソロで使うに�
       （レアリティは MOD のデータに残っていて、入れ直すと戻ります）
     - 拡張マガジンは元の大きさになり、多い分の弾は外している間は使えません
     - アタッチメントは付いていない見た目・性能になります（入れ直すと戻ります）
+    - 新武器mod の武器は手持ちと保管庫から消えます（MOD のデータに残っていて、入れ直すと戻ります）
     - 壊れた武器部品はゲームの普通のアイテムなので、そのまま残ります
   サバイバルの途中でゲームを終えて、預かり品がまだ返っていないときは、外すバッチは止まります。
   サバイバルモードmod をオンにして起動し、拠点に入って預かり品を受け取ってから外してください。
 
   手動で外す場合
-    <ゲームフォルダ>\Mods\ から FPModOption.dll・FPRarity.dll・FPSurvival.dll・FPCustom.dll・FPOptimize.dll・FPEndless.dll・FPExtraMaps.dll（前の名前の FPMall.dll も）を消します。
-    （任意）<ゲームフォルダ>\UserData\ の FPModOption・FPRarity・FPSurvival・FPCustom・FPOptimize・FPEndless・FPExtraMaps・FPMall フォルダも消します。
-    これを消すと、MOD のデータ（レアリティ・熟練度・アタッチメント・サバイバルの記録・設定）もなくなります
+    <ゲームフォルダ>\Mods\ から FPModOption.dll・FPRarity.dll・FPSurvival.dll・FPCustom.dll・FPOptimize.dll・FPEndless.dll・FPExtraMaps.dll・FPNewWeapon.dll・FPHitMarker.dll（前の名前の FPMall.dll も）を消します。
+    （任意）<ゲームフォルダ>\UserData\ の FPModOption・FPRarity・FPSurvival・FPCustom・FPOptimize・FPEndless・FPExtraMaps・FPNewWeapon・FPMall フォルダも消します。
+    これを消すと、MOD のデータ（レアリティ・熟練度・アタッチメント・サバイバルの記録・持っている新武器・設定）もなくなります
 
 
 4. ゲームがアップデートされたとき
@@ -202,5 +221,7 @@ co-op      : co-op では MOD は自動で止まります（ソロで使うに�
   - 3D モデル（Sketchfab の無料モデル、CC BY 4.0、改変あり）。作者とリンクは次のファイルにあります
       UserData\FPRarity\models\CREDITS.txt（サイトのレール・マウント）
       UserData\FPCustom\models\CREDITS.txt（ハンドガード・マズル・グリップ・バイポッド）
+  - 新武器mod の 5 丁とメイン武器のストックなど: KK Models「Low Poly Modular Weapon Bundle - Pack Alpha」を加工したもの
+    （Unity Asset Store、標準 EULA。MOD に組み込み、モデルのファイルとしては配布していません）
   - 一部のモデルは、ゲームのモデルを加工したものです
   - そのほかのサイト・アタッチメント・武器は、ゲーム自身の素材を使っています

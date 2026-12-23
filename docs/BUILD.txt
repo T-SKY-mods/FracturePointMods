@@ -6,6 +6,8 @@ src\FPRarity\      rarity mod (weapon rarity, mastery, sights, endless boss room
 src\FPSurvival\    survival mode mod
 src\FPCustom\      weapon customization mod (attachments)
 src\FPOptimize\    optimization mod
+src\FPNewWeapon\  new weapon mod (five guns; the encrypted models are not part of the source, so your own build has no guns)
+src\FPMall\       extra maps mod (builds FPExtraMaps.dll)
 src\FPHitMarker\   hit marker mod (off until turned on in the MOD tab)
 src\FPEndless\     endless tuning mod ("TUNED" tab on the endless-mode tablet)
 

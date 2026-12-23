@@ -207,6 +207,8 @@ namespace FPCustom
             [20] = (2, new(0.0000f, -0.0090f, 0.0062f)),   // Type 89
             [21] = (2, new(0.0000f, -0.0004f, -0.0057f)),   // ER-15S
             [27] = (2, new(0.0000f, -0.0468f, 0.0172f)),   // MPS-5
+            [90001] = (2, new(-0.0055f, -0.0666f, 0.0764f)),   // UNP45：MPS-5 の値＋グリップの位置の差
+            [90002] = (2, new(0.0000f, -0.0211f, -0.0616f)), [90003] = (2, new(0.0000f, -0.0050f, -0.0316f)), [90004] = (2, new(0.0000f, -0.0134f, -0.0316f)), [90005] = (2, new(0.0000f, -0.0256f, -0.1356f)),   // Vityag・AR75・SG 552：同じ決まり（上面＋0.0094、中心−0.1816）
             [28] = (2, new(0.0000f, -0.0468f, 0.0172f)),   // Viper M5A3
             [30] = (2, new(0.0000f, 0.0050f, 0.3174f)),   // PK-Prime
             [36] = (2, new(0.0060f, -0.0239f, 0.0161f)),   // M16 Tactical
@@ -239,7 +241,7 @@ namespace FPCustom
         }
 
         // バーティカルグリップの枠が無い武器（Manual）：同じ形の持ち方の武器のバーティカルの枠から持ち方を借りて、グリップの位置の差だけ手をずらす
-        static readonly Dictionary<int, int> VDonor = new() { [0] = 2, [16] = 2, [17] = 2, [19] = 2, [14] = 2, [27] = 28, [30] = 2, [33] = 2 };   // AK 型 ← AK-12、MP5 型 ← Viper M5A3
+        static readonly Dictionary<int, int> VDonor = new() { [0] = 2, [16] = 2, [17] = 2, [19] = 2, [14] = 2, [27] = 28, [30] = 2, [33] = 2, [90001] = 28, [90002] = 2, [90003] = 2, [90004] = 2, [90005] = 2 };   // AK 型 ← AK-12、MP5 型 ← Viper M5A3
         static readonly Dictionary<int, (Vector3 shift, PoseList list)> _vPose = new();
 
         // AK-12 のグリップ（複製元）の上面・前後の中心の、枠からの差（武器の根元の座標）
@@ -330,14 +332,27 @@ namespace FPCustom
         const string AfgModel = "afg";
         const bool AfgFlip = true;    // 模型の前が -Z（深い方が後ろ。実物の向き）
 
+        // 大きくして付ける武器（UNP45・FAMS）：グリップの実寸は同じだが、目からグリップまでが約 45cm（ほかの武器は 38〜43cm）と遠く、画面では小さく写った（ユーザー指摘 2026-12-23）。
+        //   握る太さは少しだけ（指が沈まないように）、長さは多めに。レールに付く上面の中心は動かさない
+        static readonly HashSet<int> Bigger = new() { 90001, 90005 };
+        static Vector3 SizeOf(int id, string att) => !Bigger.Contains(id) ? Vector3.one : att switch { "angled_grip" => new(1.06f, 1.14f, 1.14f), "bipod" => new(1.12f, 1.12f, 1.12f),
+            // スタビー・KAC：軸の太さが 24mm で、握る手（太さ 36mm のバーティカルの持ち方）に隠れて細く短く見えた（ユーザー指摘 2026-12-23）→ 軸を 34mm に
+            "stubby_grip" or "stubby" => new(1.40f, 1.25f, 1.40f), "kac_grip" or "kac" => new(1.42f, 1.18f, 1.42f), _ => new(1.06f, 1.14f, 1.06f) };
         public static GameObject Place(Transform slot, Transform root, int id, Att a = null)
+        {
+            var go = PlaceRaw(slot, root, id, a); var s = SizeOf(id, a?.Id); if (go == null || s == Vector3.one) return go;
+            var b = Lab.MeshBounds(go.transform, root); var box = new GameObject(go.name) { layer = go.layer }; go.name = "grip_model";
+            box.transform.SetParent(root, false); box.transform.localPosition = new Vector3(b.center.x, b.max.y, b.center.z); go.transform.SetParent(box.transform, true); box.transform.localScale = s; return box;
+        }
+
+        static GameObject PlaceRaw(Transform slot, Transform root, int id, Att a = null)
         {
             if (a?.Id == "angled_grip") return PlaceAfg(slot, root, id);
             if (a?.Id == "bipod") return PlaceBipod(slot, root, id);
             if (GripModel(a) is { } gm)
             {
                 // スタビー・KAC グリップ：バーティカルグリップを置いてその上面・中心を測り、同じところへ模型を置き換える
-                var v = Place(slot, root, id);
+                var v = PlaceRaw(slot, root, id);
                 if (v == null) return null;
                 var gb = Lab.MeshBounds(v.transform, root);
                 UnityEngine.Object.DestroyImmediate(v);
@@ -407,6 +422,8 @@ namespace FPCustom
             [19] = new(-0.0166f, 0.166f),            // Hunter-12：短いハンドガード z 0.105〜0.215（レールを足す）
             [14] = new(-0.0232f, 0.206f),            // VAL：サプレッサーの根元のレールの台（Guards.Blocks）の下のレールの下面＋かかり・台の中央
             [27] = new(-0.0562f, 0.1988f),           // MPS-5：Viper のレール付きハンドガードに替える（Guards.FromWeapon）。Viper の AFG と同じ位置
+            [90001] = new(-0.0800f + Guards.RailHook, 0.258f),   // UNP45：ハンドガードの下のレール（模型に入っている。歯の下 -0.0800、z 0.203〜0.322）
+            [90002] = new(-0.0345f + Guards.RailHook, 0.120f), [90003] = new(-0.0184f + Guards.RailHook, 0.150f), [90004] = new(-0.0268f + Guards.RailHook, 0.150f), [90005] = new(-0.0350f + Guards.RailHook, 0.066f),   // Vityag・AR75・SG 552：模型の下のレール
             [30] = new(-0.0084f + Guards.RailHook, 0.340f),   // 2026-12-18 ユーザー指示「持ち方はバニラを基本に」：バニラの左手首 z 0.325 の真下（弾薬箱は z 0.27 まで）。   // PK-Prime：ハンドガードの下のレール（歯の下 -0.0084。レールは z 0.30〜0.55）。0.48 では腕が伸び切って手がグリップの上に乗った（2026-12-18 Unity の絵）ので 8cm 後ろへ
             // [33] PP-41：グリップをやめた（2026-12-19）。前の値 (-0.0650, 0.3900)   // 2026-12-18 レビューで 0.365 も試したが、手は 4mm しか後ろへ来ず（腕の曲がりの限り）手とグリップが 5〜15mm 離れたので 0.39 のまま。バニラの左手は弾倉（z 0.30 まで）の上なので、放熱筒のいちばん後ろ（レールの後ろの端が弾倉の前）。           // PP-41：放熱筒の下面（測った -0.068 ではレールが 3mm 浮いた（ユーザー指摘 2026-12-18）ので -0.065、z 0.35〜0.56）に足すレール（Mount.YForward の座標）。ドラム（〜0.30）に手首が当たらない位置   // 2026-12-18：腕が伸び切り手首が 2.4cm 後ろだったので 2cm 後ろへ
         };
@@ -506,7 +523,7 @@ namespace FPCustom
         {
             if (src == null) return null;
             if (NoRaise.Contains(id) && fix == Vector3.zero) return src;
-            float h = ModelLoader.Load(System.IO.Path.Combine(Guards.ModelDir, model)).Bounds.size.y;
+            float h = ModelLoader.Load(System.IO.Path.Combine(Guards.ModelDir, model)).Bounds.size.y * SizeOf(id, model).y;
             float raise = NoRaise.Contains(id) ? 0f : Mathf.Max(0f, VanillaGripH - h) * RaiseRate;
             if (_raised.TryGetValue((id, model), out var c) && c.raise == raise && c.fix == fix && c.list != null) return c.list;
             var list = new PoseList();
@@ -546,6 +563,8 @@ namespace FPCustom
             [18] = new(-0.0129f, 0.2500f),   // Hunter-32：短いレール（前の端 0.200）では左手と重なるので、その前のハンドガードの下面（z 0.197〜0.277、-0.0129）に
             [21] = new(-0.0140f, 0.3067f),   // ER-15S：ハンドガードの下の短いレール（z 0.228〜0.323。歯の下 -0.0182 から 4.2mm 上＝ほかのレールと同じかかり方）
             [27] = new(-0.0545f, 0.2635f),   // MPS-5
+            [90001] = new(-0.0800f + Guards.RailHook, 0.2930f),   // UNP45
+            [90002] = new(-0.0345f + Guards.RailHook, 0.163f), [90003] = new(-0.0184f + Guards.RailHook, 0.265f), [90004] = new(-0.0268f + Guards.RailHook, 0.196f), [90005] = new(-0.0350f + Guards.RailHook, 0.092f),   // Vityag・AR75・SG 552
             [28] = new(-0.0546f, 0.2635f),   // Viper M5A3
             [35] = new(-0.0838f, 0.4400f),   // SR-20S：先台の下面（-0.0838、前の端 0.485。Mount.YForward の座標）の前の方（スリングスイベルのスタッドに付ける）
         };

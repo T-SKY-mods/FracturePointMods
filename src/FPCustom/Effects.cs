@@ -364,11 +364,13 @@ namespace FPCustom
             }
             AdsSpeed.Refresh();
             var rp = dw._recoilPattern;
-            if (rp != null && dw.recoilPatternSettings != null) rp.Init(dw.recoilPatternSettings);
+            // 視点の跳ね上がり（RecoilPattern）もプレイヤーに 1 つだけ。手に持っていない 2 丁目まで渡すと、持っている銃がもう 1 丁の反動になり、持ち替えるまで戻らない（ユーザー指摘 2026-12-23）
+            bool inHands = Refs.Fps?.GetActiveItem()?.Pointer == dw.Pointer;
+            if (rp != null && inHands && dw.recoilPatternSettings != null) rp.Init(dw.recoilPatternSettings);
             // 連射するかはプレイヤー側の RecoilAnimation.fireMode で決まる（装備のときに武器から写される）。
             // 手に持ったまま付け替えたときは、ここで渡し直す（装備のときは OnEquip が渡す）
             var ra = dw._recoilAnimation;
-            if (ra != null && dw.recoilData != null && Refs.Fps?.GetActiveItem()?.Pointer == dw.Pointer) ra.Init(dw.recoilData, dw.fireRate, dw._fireMode);
+            if (ra != null && inHands && dw.recoilData != null) ra.Init(dw.recoilData, dw.fireRate, dw._fireMode);
 
             // サプレッサー：発砲炎を出さない（空の物に差し替える）、気付かれる範囲を狭く
             bool sup = Has(id, "suppressor", "p_suppressor");
@@ -947,7 +949,8 @@ namespace FPCustom
             if (_idByName == null || !_idByName.ContainsKey(name))
             {
                 _idByName = new Dictionary<string, int>();
-                for (int i = 0; i < 64; i++) { var wi = Tracker.ItemById(i); if (wi != null) _idByName[wi.GetName()] = i; }
+                var ws = Refs.Inv?.WeaponData?.Weapons;   // 一覧から：新武器mod の番号（90001〜）も入る（番号 0〜63 だけ見ていて、新武器に弾込め・容量の効果が届いていなかった。2026-12-23）
+                for (int i = 0; ws != null && i < ws.Count; i++) if (ws[i] != null) _idByName[ws[i].GetName()] = ws[i].Id;
             }
             return _idByName.TryGetValue(name, out var id) ? id : -1;
         }

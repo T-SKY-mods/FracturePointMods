@@ -81,12 +81,13 @@ namespace FPCustom
                         ReticlePath = "WPN_M16/scope pro glass (1) (Pro Glass)",
                         NotOn = new() { 35, 28 } },   // Viper M5A3：ポイントエイムしかできない（のぞけない）。SR-20S：照準点が無く目の線が決まっている（Burris の筒の中心。レールの上 21mm）。ACOG の目の線は 43mm 上で、のぞけない
             new Optic { Att = "sr20_scope", WeaponId = 35, Path = "Model Alignment/SR20 Mechanism/Source/WeaponRig.001/Root/scopes_sr20/Burris_XTR_14", LensGlass = "scope pro glass (1) (Pro Glass)",
-                        Reticle = "scope pro glass (1) (Pro Glass)", NotOn = new() { 28, 11, 18, 19, 36 } },   // M16 Tactical(36)：付けない（2026-12-19 3 回目）   // Viper M5A3：ポイントエイムだけ。AKSU(11)・Hunter-32(18)・Hunter-12(19)：付けない（ユーザー指定 2026-12-19 2回目）
+                        Reticle = "scope pro glass (1) (Pro Glass)", NotOn = new() { 28, 11, 18, 19, 36, 90002, 90003 /* Vityag・AR75：レールが短く台座の半分がはみ出す（ユーザー指定 2026-12-23） */ } },   // M16 Tactical(36)：付けない（2026-12-19 3 回目）   // Viper M5A3：ポイントエイムだけ。AKSU(11)・Hunter-32(18)・Hunter-12(19)：付けない（ユーザー指定 2026-12-19 2回目）
         };
 
         // スコープを前へずらす量（m）。構えるとき・撃った反動で銃が目に寄ると、目がスコープの中に入って筒の中が見えた（2026-12-19 ユーザー指摘：PK-Prime・M16 Tactical）。
         //   カメラ（照準点）は動かさず、スコープを台座の上で前へ（目と接眼レンズの間をあける）。FP_SCOPE_FWD はテスト用の上書き
-        public static readonly Dictionary<(int, string), float> ScopeFwd = new() { [(30, "sr20_scope")] = 0.04f, [(0, "sr20_scope")] = 0.06f, [(12, "sr20_scope")] = 0.06f };   // scopekick（2026-12-19）：PK-Prime はレールの前の端まで 4cm、AK-74・AKM はサイドマウントの上で 6cm
+        public static readonly Dictionary<(int, string), float> ScopeFwd = new() { [(30, "sr20_scope")] = 0.04f, [(0, "sr20_scope")] = 0.06f, [(12, "sr20_scope")] = 0.06f, [(90002, "sr20_scope")] = 0.06f,
+            [(90002, "holo")] = -0.016f, [(90003, "holo")] = -0.022f };   // Vityag・AR75：ホロの前の足がレールの端から出ていた（ユーザー指摘 2026-12-23）→ レールの上まで後ろへ   // scopekick（2026-12-19）：PK-Prime はレールの前の端まで 4cm、AK-74・AKM はサイドマウントの上で 6cm
         static float ScopeFwdOf(int id, string att)
         {
             var env = Environment.GetEnvironmentVariable("FP_SCOPE_FWD");
@@ -96,7 +97,7 @@ namespace FPCustom
 
         // 構えたときのカメラの左右・上下の手直し（m、Canon）。FitTable.Aim（測って計算した表）に足す。
         //   PK-Prime の Burris：前へ 4cm ずらした後、レンズがカメラの 1.3mm 右に見えた（構えた画面の画像で、0 で右・-1.9mm で左。-1.3mm で中央）（scopekick の ads ログ、2026-12-19 ユーザー指摘）。FP_AIM_EXTRA="x,y" はテスト用
-        public static readonly Dictionary<(int, string), Vector3> AimExtra = new() { [(30, "sr20_scope")] = new Vector3(-0.0013f, 0f, 0f), [(0, "sr20_scope")] = new Vector3(0.0011f, 0f, 0f), [(12, "sr20_scope")] = new Vector3(0.0014f, 0.0005f, 0f) };
+        public static readonly Dictionary<(int, string), Vector3> AimExtra = new() { [(30, "sr20_scope")] = new Vector3(-0.0013f, 0f, 0f), [(0, "sr20_scope")] = new Vector3(0.0011f, 0f, 0f), [(12, "sr20_scope")] = new Vector3(0.0014f, 0.0005f, 0f), [(90005, "holo")] = new Vector3(0.0019f, 0f, 0f), [(90005, "ace_sight")] = new Vector3(0.0019f, 0f, 0f), [(90005, "sr20_scope")] = new Vector3(0.0019f, 0f, 0f) };   // AR75 の 1.0mm は、FPNewWeapon の照準点（Guns.cs の Aim）で直した：元の照準点をずらすと、サイトを載せたときのカメラも同じだけ動く（2026-12-23 実測）
         static Vector3 AimExtraOf(int id, string att)
         {
             var env = Environment.GetEnvironmentVariable("FP_AIM_EXTRA");
@@ -137,6 +138,10 @@ namespace FPCustom
             [27] = new Spot { Body = "mp5/Armature/Root",
                               Borrow = new Borrow { WeaponId = 28, Path = "mp5 custom/Armature/sight", Child = "other/rail.smd", From = "mp5 custom/Armature", To = "mp5/Armature",
                                                   Ref = "mp5 custom/Armature/sight/holo", RefCenter = "mp5 custom/Armature/sight/cobra-glass", RefAtt = "holo", TopFix = -0.006f } },
+            // UNP45（新武器mod）：もとからある上のレール
+            // Vityag・AR75・SG 552：上のレールの歯の上
+            [90002] = new Spot { Z = -0.098f, BaseY = 0.0450f }, [90003] = new Spot { Z = -0.093f, BaseY = 0.0529f, Hide = new[] { "AR75_rear", "AR75_front" } }, [90004] = new Spot { Z = -0.018f, BaseY = 0.0508f }, [90005] = new Spot { X = 0.0016f, Z = -0.045f, BaseY = 0.1168f, Hide = new[] { "FAMS_rear", "FAMS_front" } },
+            [90001] = new Spot { Z = 0.055f, BaseY = 0.001f, Body = "mp5/Armature/Root" },
             // MPS-5 系：MP5 用のクローマウント
             // Viper M5A3：MPS-5 と同じ模型。最初のホロの台座の高さでは低すぎるので、MPS-5 と同じクローマウントに
             [28] = new Spot { Z = 0.030f, BaseY = -0.002f, Body = "mp5 custom/Armature/Root",
@@ -274,7 +279,8 @@ namespace FPCustom
         public static readonly Dictionary<int, float> GunRoll = new();
         // 爪の埋め込み（m）。かさ上げの台に載せたときだけ
         //   2026-12-19 断面の絵で測った値（爪がライザーの上面から Burris 1.3〜1.5mm・ACE 1.1mm 上）。docs/attach_fix.md
-        static readonly Dictionary<(int, string), float> SightDrop = new() { [(33, "holo")] = 0.0017f, [(33, "ace_sight")] = 0.0055f, [(32, "ace_sight")] = 0.0029f,   // ACE：中央のすき間（2.4・3.0mm）＋0.5mm（2026-12-19 ユーザー OK）
+        static readonly Dictionary<(int, string), float> SightDrop = new() { [(90001, "holo")] = 0.0048f, [(90002, "holo")] = 0.0048f, [(90003, "holo")] = 0.0048f, [(90004, "holo")] = 0.0048f, [(90005, "holo")] = 0.0048f, [(90001, "ace_sight")] = 0.0067f, [(90002, "ace_sight")] = 0.0067f, [(90003, "ace_sight")] = 0.0067f, [(90004, "ace_sight")] = 0.0067f, [(90005, "ace_sight")] = 0.0067f,   // 新武器：足の先だけ乗って浮いて見えた（ユーザー指摘 2026-12-23）。本体の底がレールの歯に付くまで下げる
+            [(33, "holo")] = 0.0017f, [(33, "ace_sight")] = 0.0055f, [(32, "ace_sight")] = 0.0029f,   // ACE：中央のすき間（2.4・3.0mm）＋0.5mm（2026-12-19 ユーザー OK）
              [(33, "sr20_scope")] = -0.0012f };
         static readonly Dictionary<string, float> ClawEmbed = new() { ["sr20_scope"] = 0.0018f, ["ace_sight"] = 0.0014f };
         // サイトを銃身にまっすぐ載せる武器 → 銃身まわりの傾き（度。正＝上が左）

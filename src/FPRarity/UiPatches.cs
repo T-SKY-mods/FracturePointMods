@@ -148,6 +148,13 @@ namespace FPRarity
                 Slot(__instance.MainWeaponTwo, __instance.BigWeaponTwoBackground, used);
                 Slot(__instance.SmallWeaponOne, __instance.SmallWeaponBackground, used);
                 Slot(__instance.SmallWeaponTwo, __instance.SmallWeaponTwoBackground, used);
+                // 武器が無い枠の詳細欄を空にする（ゲームは捨てた武器の文字を残す。2026-12-23 ユーザー指摘）
+                var shown = __instance.displayedWeapons; var det = __instance.WeaponDetails;
+                for (int i = 0; shown != null && det != null && i < shown.Length && i < 4; i++)
+                {
+                    if (shown[i] != null) continue;
+                    foreach (int k in new[] { i, i + 4 }) if (k < det.Count && det[k] != null && !string.IsNullOrEmpty(det[k].text)) { det[k].text = ""; _tierTexts.Remove(det[k].Pointer); }
+                }
             }
             catch (Exception e) { LogOnce("invslots", e); }
         }

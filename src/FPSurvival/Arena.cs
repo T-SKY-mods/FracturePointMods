@@ -1269,16 +1269,17 @@ namespace FPSurvival
             return fresh[Rng.Next(fresh.Count)];
         }
 
+        static int IndexOfId(Inventory inv, int id) { var l = inv.WeaponData.Weapons; for (int i = 0; i < l.Count; i++) if (l[i]?.Id == id) return i; return -1; }
         static List<int> WeaponPool(Inventory inv)
         {
             var pool = new List<int>();
             foreach (var l in Resources.FindObjectsOfTypeAll<SpawnableLoot>())
             {
                 if (l == null || l.name != "Weapons 1" || l.lootDrop == null) continue;
-                foreach (var d in l.lootDrop) if (d != null && d.dropType == LootDrop.DropType.Weapon && d.ItemIndex >= 0 && d.ItemIndex < inv.WeaponData.Weapons.Count) pool.Add(d.ItemIndex);
+                foreach (var d in l.lootDrop) if (d != null && d.dropType == LootDrop.DropType.Weapon && IndexOfId(inv, d.ItemIndex) is >= 0 and var at) pool.Add(at);   // ItemIndex は武器の番号（Id）。追加の武器（90001〜）は並びの位置と違う
                 break;
             }
-            if (pool.Count == 0) for (int i = 0; i < Math.Min(30, inv.WeaponData.Weapons.Count); i++) if (i != 26) pool.Add(i);
+            if (pool.Count == 0) for (int i = 0; i < inv.WeaponData.Weapons.Count; i++) if (inv.WeaponData.Weapons[i] is { } w && w.Id != 26 && Weapons.Released(w.Id)) pool.Add(i);   // 表が読み込まれていないとき：追加の武器も含める
             return pool;
         }
 

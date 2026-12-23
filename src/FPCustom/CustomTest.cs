@@ -62,9 +62,42 @@ namespace FPCustom
             TestMode.ExternalScenarios["custui"] = Steps;
             TestMode.ExternalScenarios["custstockui"] = StockSteps;
             TestMode.ExternalScenarios["newattui"] = NewAttSteps;
+            TestMode.ExternalScenarios["nwui"] = () => OneWeaponSteps(int.Parse(Environment.GetEnvironmentVariable("FP_NUI_ID") ?? "90001"));
         }
 
         // 2026-12-22 の新しい部品（PD-90 サプレッサー・GL-CORE ストック）を、カスタマイズ画面の操作で付けて撮る
+        // 武器 1 つのカスタマイズ画面：何も付けていない所から、部位ごとに 1 つずつ付けて撮る（最後に熟練度の画面）
+        static List<(string, Action)> OneWeaponSteps(int id)
+        {
+            var s = new List<(string, Action)>();
+            s.Add(("setup", () => { Refs.Inv.AddLootItem(Parts.ItemId, Store.UnlockCost * 8, false); if (!FPModOption.Weapons.HeldIds().Contains(id) && !FPModOption.Weapons.StashIds().Contains(id)) { foreach (var x in FPModOption.Weapons.HeldIds().Where(i => FPModOption.Weapons.ItemById(i)?.Type == Il2Cpp.WeaponItem.SlotType.Big).ToList()) Refs.Bag.MoveWeaponToStash(FPModOption.Weapons.ItemById(x)); Refs.Inv.AddWeapon(FPModOption.Weapons.ItemById(id)); } }));
+            Wait(s);
+            s.Add(("open stash", () => Refs.Bag.Interact()));
+            Wait(s);
+            s.Add(("open customize", () => CustomUi.OpenButtonForTest?.GetComponent<UnityEngine.UI.Button>()?.onClick.Invoke()));
+            Wait(s);
+            s.Add(("select", () => { CustomUi.SelectForTest(id); foreach (var c in Catalog.CatsFor(id)) Core.Log($"[nui] {c}: {string.Join(", ", Catalog.For(id, c).Select(a => a.Name(Core.Ja)))}"); }));
+            Wait(s); Wait(s);
+            s.Add(("shot plain", () => Shot($"nwui_{id}_0_plain")));
+            Wait(s);
+            int n = 0;
+            foreach (var (cat, att) in new[] { (Cat.Muzzle, "suppressor"), (Cat.Grip, "angled_grip"), (Cat.Sight, "holo"), (Cat.SideRail, "laser"), (Cat.Stock, "stock_glcore"), (Cat.Mag, "ext_mag") })
+            {
+                int row = Array.IndexOf(Catalog.CatsFor(id), cat); string shot = $"nwui_{id}_{++n}_{att}";
+                s.Add(($"browse {att}", () => CustomUi.BrowseToForTest(row, att)));
+                Wait(s);
+                s.Add(($"attach {att}", () => { if (Store.Equipped(id, cat)?.Id != att) CustomUi.ClickActForTest(row); Check($"{att}: attached from the page ({Store.Describe(id)})", Store.Equipped(id, cat)?.Id == att); }));
+                Wait(s); Wait(s);
+                s.Add(($"shot {att}", () => { var bad = CustomUi.LayoutProblemsForTest(18f); Check($"{att}: page layout ok ({bad})", bad.Length == 0); Core.Log($"[nui] {att}: {CustomUi.EffectsForTest.Replace("\n", " / ")}"); Shot(shot); }));
+                Wait(s);
+            }
+            s.Add(("mastery", () => CustomUi.ClickMasteryTabForTest()));
+            Wait(s); Wait(s);
+            s.Add(("shot mastery", () => Shot($"nwui_{id}_7_mastery")));
+            Wait(s);
+            return s;
+        }
+
         static List<(string, Action)> NewAttSteps()
         {
             var s = new List<(string, Action)>();

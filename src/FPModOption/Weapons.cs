@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using Il2Cpp;
@@ -80,11 +80,14 @@ namespace FPModOption
         // ゲームで手に入る武器か。データだけ先に入っていてまだ手に入らない武器（build 26773098 の PKP = id 30 など）は Mod の一覧に出さない。
         //   確かめた武器（KnownMaxId まで）か、プレイヤーが手持ち・保管庫に持っている武器。武器アップデートで確かめたら KnownMaxId を上げる
         public const int KnownMaxId = 37;   // Update 23 の 8 種（30 PK-Prime ～ 37 F-57）まで確かめた
+        // 新武器mod が足した武器（番号は 90001〜）
+        static readonly HashSet<int> _extra = new();
+        public static void AddExtra(int id) { _extra.Add(id); _byPrefab = null; _byId = null; }
         static readonly HashSet<int> _owned = new();
         public static bool Released(int id)
         {
             if (id < 0) return false;
-            if (id <= KnownMaxId || _owned.Contains(id)) return true;
+            if (id <= KnownMaxId || _extra.Contains(id) || _owned.Contains(id)) return true;
             if (HeldIds().Contains(id) || StashIds().Contains(id)) { _owned.Add(id); return true; }
             return false;
         }

@@ -158,7 +158,7 @@ namespace FPSurvival
                 try { roll = _ground.Invoke(null, new object[] { li }); } catch (Exception e) { Core.Log("[legstat] roll failed " + e.InnerException?.Message); }
                 var tier = roll?.GetType().GetProperty("Tier")?.GetValue(roll)?.ToString() ?? "-";
                 string name = "?";
-                try { name = Refs.Inv.WeaponData.Weapons[li.ItemId].GetName(); } catch { }
+                try { name = Weapons.ItemById(li.ItemId).GetName(); } catch { }
                 bool onEnemy = alive.Any(r => li.transform.IsChildOf(r));
                 _drops++;
                 Core.Log($"[legstat] boot={_boot} run={_run + 1} src=drop wave={Arena.Wave} weapon={name} id={li.ItemId} tier={tier} onEnemy={onEnemy}");

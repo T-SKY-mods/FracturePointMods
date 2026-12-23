@@ -205,12 +205,20 @@ namespace FPRarity
             r.DamageMult = Round2(r.DamageMult * SpecialDamage(r.WeaponId, r.Tier));
         }
 
+        const int Ar75Id = 90003; const float Ar75Damage = 1.18f;   // 新武器mod の AR75：レジェンダリーの平均 220（反動が大きい分の上乗せと合わせて）、PD-90 より少し高く（2026-12-23 ユーザー指定）
+        const int Sg552Id = 90004; const float Sg552Damage = 1.305f;   // 新武器mod の SG 552：レジェンダリーの平均 290。他のレアリティも同じ割合（2026-12-23 ユーザー指定）
+        const int Unp45Id = 90001; const float Unp45Damage = 1.205f;   // 新武器mod の UNP45：レジェンダリーの平均 247。他のレアリティも同じ割合（2026-12-23 ユーザー指定）
+        const int FamsId = 90005; const float FamsDamage = 1.555f;   // 新武器mod の FAMS：レジェンダリーの平均 180（総合の強さが 45 と低すぎたので 140 から上げた。2026-12-23 ユーザー承認）
         public static float SpecialDamage(int weaponId, Tier tier) => weaponId switch
         {
             EagleId => EagleDamage[(int)tier],
             Cv1Id => Cv1Damage[(int)tier],
             G18Id => G18Damage,
             Pd90Id => Pd90Damage,
+            Ar75Id => Ar75Damage,
+            Sg552Id => Sg552Damage,
+            Unp45Id => Unp45Damage,
+            FamsId => FamsDamage,
             Hunter32Id => Hunter32Damage[(int)tier],
             Hunter12Id => Hunter12Damage[(int)tier],
             _ => 1f,

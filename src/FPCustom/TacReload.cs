@@ -17,22 +17,26 @@ namespace FPCustom
         public sealed class Group { public string Name; public float Length; public Plan P; }   // Length：この表を作ったときの腕の動きの長さ。違えば（アップデートで変わったら）使わない
 
         static readonly Group Ak = new() { Name = "ak", Length = 4.467f, P = new Plan { Cut = 2.12f, Tail = 3.42f, Blend = 0.70f, Done = 2.62f, SoundEnd = 2.35f, Hold = new[] { "Charge" } } };
-        static readonly Group Ar = new() { Name = "ar", Length = 2.85f, P = new Plan { Cut = 1.42f, Blend = 0.65f, Done = 1.88f, SoundEnd = 1.50f, Hold = new[] { "Bolt", "BoltRelease" } } };
+        static readonly Group Ar = new() { Name = "ar", Length = 2.85f, P = new Plan { Cut = 1.42f, Tail = 2.36f, Blend = 0.45f, Done = 1.88f, SoundEnd = 1.50f, Still = true, Hold = new[] { "Bolt", "BoltRelease" } } };   // Still：2026-12-23 終わり際に銃を傾ける動きが残っていた（ユーザー指摘）
         static readonly Group Pistol = new() { Name = "pistol", Length = 2.8f, P = new Plan { Cut = 1.62f, Blend = 0.65f, Done = 2.10f, SoundEnd = 1.95f, Hold = new[] { "Slider" } } };
         static readonly Group Mps = new() { Name = "mps", Length = 4.467f, P = new Plan { Start = 0.75f, Cut = 2.86f, Tail = 3.88f, Blend = 0.60f, Done = 3.27f, SoundEnd = 2.95f, Hold = new[] { "bolt" } } };
         static readonly Group Mp9 = new() { Name = "mp9", Length = 4.083f, P = new Plan { Cut = 2.36f, Tail = 3.44f, Blend = 0.45f, Done = 2.75f, SoundEnd = 2.50f, Hold = new[] { "Bolt", "Charging Handle" } } };
         static readonly Group Pp41 = new() { Name = "pp41", Length = 3.96f, P = new Plan { Cut = 2.40f, Blend = 0.45f, Done = 2.70f, SoundEnd = 2.38f, Hold = new[] { "slide" }, EaseHold = true } };
         static readonly Group Pd90 = new() { Name = "pd90", Length = 3.067f, P = new Plan { Cut = 1.85f, Tail = 2.54f, Blend = 0.40f, Done = 2.19f, SoundEnd = 2.20f, Hold = new[] { "slide" } } };
+        // AR75（新武器mod）：動きは FPNewWeapon の Pd90Reload が作る。弾倉を押し込んだ所（Cut）から同じ時間（Blend）で構えへ
+        static readonly Group Ar75 = new() { Name = "ar75", Length = 3.067f, P = new Plan { Cut = 1.85f, Blend = 0.50f, Done = 2.19f, SoundEnd = 2.20f } };
+        // FAMS（新武器mod）：動きは FPNewWeapon の FamsReload が作る
+        static readonly Group Fams = new() { Name = "fams", Length = 4.467f, P = new Plan { Cut = 2.12f, Blend = 0.55f, Done = 2.62f, SoundEnd = 2.35f } };
         static readonly Group Sr20 = new() { Name = "sr20", Length = 4.033f, P = new Plan { Cut = 2.02f, Tail = 3.45f, Blend = 0.45f, Done = 2.40f, SoundEnd = 2.10f, Hold = new[] { "Bolt", "Bolt_Rear" } } };
 
         public static readonly Dictionary<int, Group> Of = new();
         static TacReload()
         {
             void Add(Group g, params int[] ids) { foreach (var i in ids) Of[i] = g; }
-            Add(Ak, 0, 2, 3, 4, 11, 12, 14, 16, 17, 18, 19);
+            Add(Ak, 0, 2, 3, 4, 11, 12, 14, 16, 17, 18, 19, 90002, 90004);
             Add(Ar, 10, 15, 20, 21, 36);
             Add(Pistol, 1, 5, 6, 7, 8, 9, 13, 22, 23, 24, 25, 37);
-            Add(Mps, 27, 28, 29); Add(Mp9, 32); Add(Pp41, 33); Add(Pd90, 34); Add(Sr20, 35);
+            Add(Mps, 27, 28, 29, 90001); Add(Mp9, 32); Add(Pp41, 33); Add(Pd90, 34); Add(Ar75, 90003); Add(Fams, 90005); Add(Sr20, 35);
         }
 
         public static bool OffForTest;

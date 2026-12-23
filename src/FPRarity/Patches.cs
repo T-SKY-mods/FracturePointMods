@@ -43,6 +43,10 @@ namespace FPRarity
             P(typeof(SaveBag), "SaveProgress", null, null, nameof(StashSave_Post));
 
             P(typeof(EquipmentShop), "SellWeapon", null, nameof(SellWeapon_Pre), nameof(SellWeapon_Post));
+            P(typeof(EquipmentShop), "BuyBack", null, nameof(BuyBack_Pre), nameof(BuyBack_Post));
+            P(typeof(EquipmentUpgrader), "TakeIntoEscrow", null, nameof(TakeIntoEscrow_Pre), nameof(TakeIntoEscrow_Post));
+            P(typeof(EquipmentUpgrader), "RestoreWeaponBundle", null, nameof(RestoreWeapon_Pre), nameof(RestoreWeapon_Post));
+            P(typeof(EquipmentUpgrader), "ResolveRoll", null, null, nameof(ResolveRoll_Post));
             P(typeof(EquipmentShop), "GetWeaponSellPrice", null, null, nameof(GetWeaponSellPrice_Post));
 
             // ハンドガンのリロード速度は共通の仕組み（ReloadSpeed）が行う。倍率だけ渡す（RarityLink）
@@ -118,7 +122,14 @@ namespace FPRarity
         static void EnemyKill_Post(Il2CppEnemyAI.EnemyHealth __instance) => Safe("Kill", () => Mastery.OnEnemyKilled(__instance));
 
         static void SellWeapon_Pre() => Safe("Sell", Tracker.BeginSell);
-        static void SellWeapon_Post() => Safe("Sell", Tracker.EndSell);
+        static void SellWeapon_Post(EquipmentShop __instance, bool __result) => Safe("Sell", () => Tracker.EndSell(__instance, __result));
+        static void BuyBack_Pre(EquipmentShop.SoldItem __0) => Safe("BuyBack", () => Tracker.BeginBuyBack(__0));
+        static void BuyBack_Post(EquipmentShop.SoldItem __0, bool __result) => Safe("BuyBack", () => Tracker.EndBuyBack(__0, __result));
+        static void TakeIntoEscrow_Pre() => Safe("Upgrader", Tracker.BeginEscrow);
+        static void TakeIntoEscrow_Post() => Safe("Upgrader", Tracker.EndEscrow);
+        static void RestoreWeapon_Pre(WeaponItem __0) => Safe("Upgrader", () => Tracker.BeginEscrowReturn(__0));
+        static void RestoreWeapon_Post(bool __result) => Safe("Upgrader", () => Tracker.EndEscrowReturn(__result));
+        static void ResolveRoll_Post() => Safe("Upgrader", Tracker.ForgetEscrow);
 
         static void GetWeaponSellPrice_Post(WeaponItem weapon, ref float __result)
         {

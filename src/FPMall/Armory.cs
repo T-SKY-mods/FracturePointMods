@@ -235,7 +235,7 @@ namespace FPMall
             return bb;
         }
         // 武器の形ごとの向きの直し（写真 key_chart_* で確認）：1 = 上下が逆、2 = 左右が逆
-        static readonly Dictionary<int, int> Turn = new() { [27] = 1, [28] = 1, [29] = 1, [15] = 2, [17] = 2, [18] = 2, [21] = 2 };
+        static readonly Dictionary<int, int> Turn = new() { [27] = 1, [28] = 1, [29] = 1, [90001] = 1 /* UNP45（新武器mod） */, [15] = 2, [17] = 2, [18] = 2, [21] = 2 };
         static Vector3 Axis(int i) => i == 0 ? Vector3.right : i == 1 ? Vector3.up : Vector3.forward;
         public static void Place(WeaponItem wi, Vector3 spot, bool wall)
         {

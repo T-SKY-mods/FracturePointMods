@@ -25,7 +25,7 @@ namespace FPRarity
             public WeaponRoll Roll { get; set; }
         }
 
-        public enum Dest { None, Stash, Drop, Sold }
+        public enum Dest { None, Stash, Drop, Sold, Escrow }
 
         public static List<HeldEntry> Held = new();
         public static List<WeaponRoll> Stash = new();
@@ -110,6 +110,8 @@ namespace FPRarity
                 {
                     case Dest.Stash: _toStash.Add(r); break;
                     case Dest.Drop: _dropped.Enqueue(r); break;
+                    case Dest.Sold: _soldNow = r; break;
+                    case Dest.Escrow: _escrow = r; break;
                 }
             }
             Held = next;
@@ -203,6 +205,15 @@ namespace FPRarity
             Outgoing = Dest.None;
         }
 
+        // デバッグモード用：手持ちに無い武器を、決めたレアリティで保管庫へ直接入れる（ゲームの「保管庫へ」は、持っていない武器でも枠を 1 つ足す）
+        public static bool GiveToStash(WeaponItem wi, Tier tier)
+        {
+            if (wi == null || Refs.Bag == null || Held.Any(h => h.Roll.WeaponId == wi.Id)) return false;
+            ReconcileStash("before give"); int n = Stash.Count;
+            _toStash.Add(RarityTable.Roll(wi, BaseTier(wi), tier)); Refs.Bag.MoveWeaponToStash(wi);
+            return Stash.Count == n + 1;
+        }
+
         public static void BeginMoveToInventory(WeaponStashEntry entry)
         {
             var entries = CurrentStashEntries();
@@ -238,12 +249,55 @@ namespace FPRarity
             _stashTaken = null;
         }
 
-        public static void BeginSell() => Outgoing = Dest.Sold;
+        // 売った武器・アップグレード機に預けた武器のロールを覚えておき、買い戻し・取り消しで同じ性能のまま返す（抽選し直さない）
+        static WeaponRoll _soldNow, _escrow, _giveBack;
+        static readonly Dictionary<int, WeaponRoll> _soldRolls = new();   // 買い戻しの一覧の番号（SoldItem.Id。武器の番号ではない）→ ロール
 
-        public static void EndSell()
+        public static void BeginSell() { _soldNow = null; Outgoing = Dest.Sold; }
+
+        public static void EndSell(EquipmentShop shop, bool sold)
         {
             ReconcileHeld("SellWeapon");
             Outgoing = Dest.None;
+            var r = _soldNow; _soldNow = null;
+            if (!sold || r == null || shop == null) return;
+            var l = shop.Buyback; int n = l.Cast<Il2CppSystem.Collections.Generic.IReadOnlyCollection<EquipmentShop.SoldItem>>().Count, id = int.MinValue;
+            for (int i = 0; i < n; i++) if (l[i]?.Item?.TryCast<WeaponItem>()?.Id == r.WeaponId && l[i].Id > id) id = l[i].Id;   // 番号が一番新しい物
+            if (id != int.MinValue) _soldRolls[id] = r;
+        }
+
+        public static void BeginBuyBack(EquipmentShop.SoldItem s)
+        {
+            _giveBack = null;
+            if (s?.Item?.TryCast<WeaponItem>() is not { } wi || !_soldRolls.TryGetValue(s.Id, out var r) || r.WeaponId != wi.Id) return;
+            _giveBack = r; _incomingHeld.Add(r);
+        }
+
+        public static void EndBuyBack(EquipmentShop.SoldItem s, bool ok)
+        {
+            if (ok && s != null) _soldRolls.Remove(s.Id);
+            EndGiveBack("BuyBack");
+        }
+
+        public static void BeginEscrow() { Outgoing = Dest.Escrow; }
+        public static void EndEscrow() { ReconcileHeld("upgrader take"); Outgoing = Dest.None; if (_escrow != null) Main.Log($"[upgrader] holds {_escrow}"); }
+
+        public static void BeginEscrowReturn(WeaponItem wi)
+        {
+            _giveBack = null;
+            if (_escrow == null || wi == null || _escrow.WeaponId != wi.Id) return;
+            _giveBack = _escrow; _incomingHeld.Add(_escrow);
+        }
+        public static void EndEscrowReturn(bool ok) { EndGiveBack("upgrader return"); if (ok) _escrow = null; }
+        public static void ForgetEscrow() => _escrow = null;   // 抽選が終わった（預けた武器は無くなった）
+
+        static void EndGiveBack(string where)
+        {
+            if (_giveBack == null) return;
+            ReconcileHeld(where);
+            // 渡されなかったら予約を消す（残すと、次に手に入れた同じ武器に付いてしまう）
+            if (!_incomingHeld.Remove(_giveBack)) Main.Log($"[give back] {where}: {_giveBack}");
+            _giveBack = null;
         }
 
         public static void BeginDrop() => Outgoing = Dest.Drop;

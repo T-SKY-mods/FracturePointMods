@@ -88,7 +88,7 @@ namespace FPModOption
         public static void After(DemoWeapon w, bool started)
         {
             if (!started || w == null) return;
-            StartedAt = Time.time;
+            StartedAt = Time.time; CurrentSpeed = 1f;
             float m = 1f;
             try { m *= BaseMult?.Invoke(w) ?? 1f; } catch { }
             try { m *= ExtraMult?.Invoke(w) ?? 1f; } catch { }
@@ -122,7 +122,7 @@ namespace FPModOption
             // リロードの音は高さを変えずに、中の音の時刻を詰めて動きと合わせる
             try { ReloadSound.Start(w, m, played != length); }
             catch (Exception e) { Core.Log("[reload] audio: " + e.Message); }
-            LastForTest = (vanilla, delay, m);
+            LastForTest = (vanilla, delay, m); CurrentSpeed = m;
             Core.Log($"[reload] {w.name} {(_empty ? "empty " : "")}reload x{m:0.00}: {vanilla:0.00}s -> {delay:0.00}s");
         }
 
@@ -153,7 +153,7 @@ namespace FPModOption
             catch (Exception e) { Core.Log("[reload] arm animation: " + e.Message); }
         }
 
-        static int SetMixer(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSAnimatorMixer mixer, AnimationClip clip, float speed, bool lastOnly = false)
+        static int SetMixer(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSAnimatorMixer mixer, AnimationClip clip, float speed, bool lastOnly = false, bool old = false)
         {
             var list = mixer?._playables;
             if (list == null) return 0;
@@ -165,8 +165,9 @@ namespace FPModOption
                 if (!h.IsValid()) continue;
                 // 速さを変える・戻すのはリロードの動きだけ
                 if (clip == null || p.GetAnimationClip()?.Pointer != clip.Pointer) continue;
-                h.SetSpeed(speed);
                 n++;
+                if (old && n == 1) continue;   // いま再生中の物（一番後ろ）はそのまま
+                h.SetSpeed(speed);
                 if (lastOnly) break;
             }
             return n;
@@ -183,6 +184,7 @@ namespace FPModOption
             public float Done;           // リロードの終わり（撃てるようになる）
             public float SoundEnd;       // これより後に始まる音は鳴らさない
             public string[] Hold;        // 動かさない部品（ボルト・コッキングハンドル・スライド）の名前
+            public bool Still;           // （Tail のある武器）つなぐ間、元の動きを Cut の所で止める（止めないと、消えていく元の動きの続き＝ボルトを叩くときの傾きが混ざって見える）
             public bool EaseHold;        // 始める前の位置から留める位置へなめらかに動かす（リロードの後の位置が違う武器）
         }
         public static Func<DemoWeapon, TacticalPlan> Tactical;
@@ -222,6 +224,7 @@ namespace FPModOption
         }
         static readonly int ReloadState = Animator.StringToHash("Reload");
         public static bool TacticalRunning => _run != null;
+        public static float CurrentSpeed = 1f;   // いまのリロードの速さ（新武器mod の AR75 が手の動きを合わせる）
 
         static bool StartTactical(DemoWeapon w, TacticalPlan p, float m)
         {
@@ -247,7 +250,7 @@ namespace FPModOption
             _active = w; _activeClip = clip; _run = run;
             SetAnimSpeed(w, clip, m);
             run.Silence = !SoundWindow(w, m, p);
-            LastForTest = (vanilla, delay, m);
+            LastForTest = (vanilla, delay, m); CurrentSpeed = m;
             Core.Log($"[reload] {w.name} reload with rounds left x{m:0.00}: {vanilla:0.00}s -> {delay:0.00}s (cut {p.Start:0.00}-{p.Cut:0.00}, hold {run.Hold.Count})");
             return true;
         }
@@ -273,6 +276,11 @@ namespace FPModOption
                 catch (Exception e) { Core.LogOnce("reloadcam", "[reload] camera: " + e.Message); }
                 if (r.Silence) r.W.ReloadAudio?.Stop();   // 音を作り直せなかったときだけ、元の音をここで止める
             }
+            // 消えていく元の動きだけを短い間（0.1 秒）で止める。腕が戻り切るまで毎フレーム（途中の OnActionEnded が速さを 1 に戻すため）。
+            //   Tail の無い武器では使えない：ゲームは再生中の動きの時刻で構えへ戻す割合を決めるので、止めると傾いたまま戻らない（2026-12-23 測定）
+            if (r.CutDone && r.P.Still && r.P.Tail > 0f && !NoStillForTest)
+                try { var pc = r.W._playablesController?.TryCast<FPSPlayablesController>(); if (pc != null) { float k = Mathf.Clamp01(1f - (Time.time - r.CutAt) * r.Speed / 0.1f); SetMixer(pc._slotMixer, r.W.reloadClip.clip, r.Speed * k, old: true); SetMixer(pc._overrideMixer, r.W.reloadClip.clip, r.Speed * k, old: true); } }
+                catch (Exception e) { Core.LogOnce("reloadstill", "[reload] still: " + e.Message); }
             if (r.CutDone && Time.time >= r.EndAt) { EndRun(); return; }
             // 戻る途中で撃った等：ボルト・スライドはその動きに任せる
             if (r.CutDone && Time.time > r.CutAt + 0.05f)
@@ -315,6 +323,7 @@ namespace FPModOption
         }
 
         public static (float vanilla, float delay, float speed) LastForTest;
+        public static bool NoStillForTest;
         public static float StartedAt = -1f, EndedAt = -1f;   // テスト用：最後のリロードの開始と、OnActionEnded の時刻
     }
 }

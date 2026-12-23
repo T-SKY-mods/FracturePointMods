@@ -46,6 +46,8 @@ namespace FPCustom
             // MPS-5・Viper M5A3：動くメッシュひとつ（伸縮ストックの棒・支柱・床尾板は z -0.29〜-0.12、機関部の後ろの蓋は z -0.113〜。custsmgscan で測定）
             [27] = new Fit { At = new(0f, -0.047f, -0.113f), Hide = Array.Empty<string>(),
                 Cut = new StockCut.Spec { Renderer = "mp5/Magazine_release_button_1", Src = "mps5", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), Skinned = true } },   // MPS-5
+            [90002] = new Fit { At = new(0f, -0.012f, -0.2030f), Thick = 1.1f, Hide = new[] { "Vityag_stock" } }, [90003] = new Fit { At = new(0f, 0.004f, -0.1940f), Thick = 1.1f, Hide = new[] { "AR75_stock" } }, [90004] = new Fit { At = new(0f, 0.004f, -0.1660f), Thick = 1.1f, Hide = new[] { "SG552_stock" } },
+            [90001] = new Fit { At = new(-0.0055f, -0.038f, -0.0800f), Thick = 1.1f, Hide = new[] { "mp5/Armature/Root/UNP45_stock" } },   // UNP45
             [28] = new Fit { At = new(0f, -0.047f, -0.113f), Hide = Array.Empty<string>(),
                 Cut = new StockCut.Spec { Renderer = "mp5 custom/Magazine_release_button_1", Src = "viper", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), Skinned = true } },   // Viper M5A3
             // MP-9C（Mount.YForward の座標。折りたたみストック weapon/Stock は動くメッシュの別の描画物。機関部の後ろの端 根元の y 0.078）

@@ -59,6 +59,7 @@ namespace FPCustom
         static readonly Dictionary<int, float> _boreX = new();
         public static float BoreX(int id)
         {
+            if (id == 90001) return -0.0055f;   // UNP45
             if (!YForward.Contains(id)) return 0f;
             if (_boreX.TryGetValue(id, out var x)) return x;
             var prefab = Tracker.ItemById(id)?.Weapon?.gameObject;
@@ -253,7 +254,7 @@ namespace FPCustom
             Guards.Apply(inst, prefab, id, vgrip);
             // 銃身が +Y の武器：グリップ・レールは前＝+Z の座標（Canon）で置いたので、武器の向きに回す
             //   左右は x=0 で置いたので、銃身の真下（Canon の弾の発射点の x）へずらしてから回す（2026-12-18 レビュー：PP-41 のグリップ・SR-20S のバイポッドが 5〜6cm 横にずれていた）
-            if (YForward.Contains(id))
+            if (YForward.Contains(id) || BoreX(id) != 0f)
                 foreach (var n in new[] { "vgrip", "agrip", "bipod", "rail", "block" })
                     for (int i = 0; i < root.childCount; i++)
                         if (root.GetChild(i).name == Prefix + n) { var g = root.GetChild(i).gameObject; g.transform.localPosition += new Vector3(BoreX(id), 0f, 0f); Reframe(g, id); }

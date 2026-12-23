@@ -16,7 +16,7 @@ For game Update 27 (Steam build 27559293). The mods turn themselves off in co-op
 
 ## English
 
-Seven mods in one package. Install once, then turn each mod on or off in **Settings > MOD** on the title screen.
+Nine mods in one package. Install once, then turn each mod on or off in **Settings > MOD** on the title screen.
 
 ### Rarity mod (FPRarity)
 - Every weapon you find gets a rarity (Common to Legendary) and its own stats: damage, fire rate, control, ergonomics. Deeper floors drop higher rarities more often
@@ -51,6 +51,21 @@ Seven mods in one package. Install once, then turn each mod on or off in **Setti
 - Handguns with a stock are held against the shoulder when aiming, like a main weapon
 - While aiming, handgun bullets go where the sights point
 
+### New weapon mod (FPNewWeapon)
+Adds five main weapons, each with its own magazine and its own tuned gunshot.
+
+| Weapon | Type | Magazine | Fire rate | Character |
+|---|---|---|---|---|
+| **UNP45** | .45 ACP submachine gun | 25 | ~600 rpm | Slow but hard-hitting, very little recoil. Slow to aim |
+| **Vityag** | 9mm submachine gun | 30 | ~720 rpm | Lowest recoil of the five and quick to aim. Lighter hits |
+| **AR75** | 5.7mm, magazine on top | 50 | ~800 rpm | Big magazine and rifle-like bullet speed. Strong recoil |
+| **SG 552** | short 5.56mm assault rifle | 30 | ~700 rpm | Hardest hit per shot of the five, and the strongest recoil |
+| **FAMS** | 5.56mm bullpup assault rifle | 30 | ~1200 rpm | Very fast fire. Lighter hits and slow to aim |
+
+- Base rarity: Vityag is Rare, the others are Elite. Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
+- They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS)
+- New weapons are kept in `UserData\FPNewWeapon`, not in the game's save. They disappear while the mod is off or removed and come back with it. **Deleting that folder deletes the new weapons you own**
+
 ### Endless tuning mod (FPEndless)
 - Pick "TUNED" on the endless-mode terminal and set enemy damage (x1-4), enemy count (x1-2) and enemy health (x1-2)
 - Harder settings raise your luck (up to x4): weapons and loot items get higher rarities. Ammo, healing items, armor, magazines and money drop as usual
@@ -62,6 +77,9 @@ Seven mods in one package. Install once, then turn each mod on or off in **Setti
 - **Armory**: a shuttered room on the mall's second floor holds Legendary weapons (3 primary, 3 secondary). Open it with an **Armory Keycard**, rarely found when searching defeated enemies. A keycard is used up on opening and lost if you die
 - Keycards are not written into the game's save, so removing the mod is safe
 - The first endless run after starting the game takes about a minute longer to load (the map is built). It is not frozen
+
+### Hit marker mod (FPHitMarker)
+- Shows a marker when you hit an enemy (double for the head, red for a kill, a shield for armor). Off at first
 
 ### Optimization mod (FPOptimize)
 - Cuts wasted CPU work without changing visuals or controls: fewer stutters and less FPS drop with many enemies
@@ -88,7 +106,7 @@ Details: `README.txt` in the zip.
 
 ## 日本語
 
-7 つの MOD をまとめたセットです。一度入れたら、タイトル画面の **設定 > MOD** で MOD ごとにオン・オフできます。
+9 つの MOD をまとめたセットです。一度入れたら、タイトル画面の **設定 > MOD** で MOD ごとにオン・オフできます。
 
 ### レアリティmod（FPRarity）
 - 拾った武器 1 本ごとに、レアリティ（コモン〜レジェンダリー）と性能（ダメージ・連射速度・コントロール・エルゴ）が付きます。深い階ほど高レアが出やすくなります
@@ -123,6 +141,21 @@ Details: `README.txt` in the zip.
 - ストックを付けたハンドガンは、メイン武器のようにストックを肩に当てて構えます
 - ハンドガンはエイム中、照準どおりに弾が飛びます
 
+### 新武器mod（FPNewWeapon）
+メイン武器を 5 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。
+
+| 武器 | 種類 | 装弾数 | 連射速度 | 特徴 |
+|---|---|---|---|---|
+| **UNP45** | .45 ACP サブマシンガン | 25 | 約 600rpm | 連射はゆっくりでも 1 発が重く、反動はとても小さめ。構えるのは遅め |
+| **Vityag** | 9mm サブマシンガン | 30 | 約 720rpm | 反動は 5 丁で一番小さく、構えるのも速い。1 発は軽め |
+| **AR75** | 5.7mm、銃の上に寝かせるマガジン | 50 | 約 800rpm | 大容量で、弾速はライフル並み。反動は大きめ |
+| **SG 552** | 5.56mm の短いアサルトライフル | 30 | 約 700rpm | 1 発の威力は 5 丁で一番。反動も一番大きい |
+| **FAMS** | 5.56mm ブルパップ型アサルトライフル | 30 | 約 1200rpm | とても速い連射。1 発は軽めで、構えるのは遅い |
+
+- 元のレアリティは Vityag がレア、ほかはエリートです。ショップで買えるほか、エンドレスの床や武器箱・ボス部屋・サバイバルの武器箱・モールの武器部屋から出ます
+- マズル・グリップ・サイト・レーザー・マガジン・ストックを付けられます（FAMS はストックなし）
+- 新武器はゲームのセーブではなく `UserData\FPNewWeapon` に保存します。MOD をオフにしたり外したりしている間は消え、戻すと返ってきます。**このフォルダを消すと、持っている新武器はなくなります**
+
 ### エンドレス調節mod（FPEndless）
 - エンドレスモードの端末で「調節」を選ぶと、敵の強さ（1〜4 倍）・敵の数（1〜2 倍）・敵の体力（1〜2 倍）を変えられます
 - 難しくするほど運が上がり（最大 4 倍）、武器と戦利品のレアリティが高くなります。弾薬・回復・防具・マガジン・お金はいつも通り出ます
@@ -134,6 +167,9 @@ Details: `README.txt` in the zip.
 - **武器部屋**: モールの 2 階に、シャッターの閉まった部屋があり、Legendary の武器（メイン 3 丁・サブ 3 丁）が置かれています。シャッターは **武器庫カードキー** で開きます。カードキーは倒した敵を漁るとまれに見つかり、1 回使うとなくなります。倒れると失われます
 - カードキーは本編のセーブには書き込まれません（MOD を外してもセーブは壊れません）
 - ゲームを起動して最初のエンドレスランだけ、マップを作るため読み込みが約 1 分長くなります。固まってはいません
+
+### ヒットマーカーmod（FPHitMarker）
+- 敵に弾が当たると、画面の中央に印が出ます（頭は二重、倒すと赤、防具に当たると盾のマーク）。最初はオフです
 
 ### 最適化mod（FPOptimize）
 - 見た目と操作を変えずに CPU の無駄な処理を減らし、カクつきと敵が多い場面の FPS 低下を軽くします
@@ -163,7 +199,7 @@ C# (MelonLoader 0.7.3 / Il2CppInterop / Harmony). Build notes: [docs/BUILD.txt](
 
 ## Credits / クレジット
 - 3D models: free models from Sketchfab (CC BY 4.0 / CC0), edited. Authors and links / 作者とリンク: [docs/CREDITS_FPCustom.txt](docs/CREDITS_FPCustom.txt), [docs/CREDITS_FPRarity.txt](docs/CREDITS_FPRarity.txt)
-- Main-weapon stocks: "Low Poly Modular Weapon Bundle - Pack Alpha" by KK Models (Unity Asset Store, standard EULA; built into the mod, not shipped as model files) / メイン武器のストック: KK Models「Low Poly Modular Weapon Bundle - Pack Alpha」（Unity Asset Store、標準 EULA。MOD に組み込み、モデルのファイルとしては配布していません）
+- The five new weapons, main-weapon stocks and more: edited from "Low Poly Modular Weapon Bundle - Pack Alpha" by KK Models (Unity Asset Store, standard EULA; built into the mod, not shipped as model files) / 新武器 5 丁とメイン武器のストックなど: KK Models「Low Poly Modular Weapon Bundle - Pack Alpha」（Unity Asset Store、標準 EULA。MOD に組み込み、モデルのファイルとしては配布していません）
 - Some models are edited versions of the game's own models / 一部のモデルは、ゲームのモデルを加工したものです
 - Made with the help of AI (Claude) / AI（Claude）の支援で作成
 

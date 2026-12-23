@@ -40,6 +40,7 @@ namespace FPModOption
         static string Key(string path)
         {
             var k = path.Replace('\\', '/').ToLowerInvariant();
+            for (int d; (d = k.IndexOf("/../", StringComparison.Ordinal)) > 0;) { int s = k.LastIndexOf('/', d - 1); k = k.Substring(0, s + 1) + k.Substring(d + 4); }   // a/../b → b（部品どうしで同じ画像を使う）
             int i = k.LastIndexOf("/models/", StringComparison.Ordinal);
             return i >= 0 ? k.Substring(i + 8) : k.TrimStart('/');
         }
@@ -233,14 +234,25 @@ namespace FPModOption
             return mat;
         }
 
+        // 大きな画像の読み込みを後回しにする（新武器mod）：材質には空の画像を付けておき、メニューにいる間に 1 枚ずつ読んで縮める（同じ画像の中身が入れ替わる）
+        public static bool Defer;
+        static readonly Queue<(Texture2D t, string path)> _later = new();
+        public static int LaterCount => _later.Count;
+        public static void LoadNext()
+        {
+            if (_later.Count == 0) return;
+            var (t, path) = _later.Dequeue(); if (t == null) return;
+            ImageConversion.LoadImage(t, ReadBytes(path), false); t.Compress(false); t.Apply(false, true);
+        }
+
         static Texture2D Tex(string dir, string file, bool linear)
         {
             if (string.IsNullOrEmpty(file)) return null;
-            var path = Path.Combine(dir, file);
+            var path = Path.GetFullPath(Path.Combine(dir, file));
             if (_textures.TryGetValue(path, out var t) && t != null) return t;
             if (!FileExists(path)) { Core.Log("[model] texture missing " + path); return null; }
             t = new Texture2D(2, 2, TextureFormat.RGBA32, true, linear) { name = "FPR_" + file, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
-            ImageConversion.LoadImage(t, ReadBytes(path), false);
+            if (Defer) _later.Enqueue((t, path)); else ImageConversion.LoadImage(t, ReadBytes(path), false);
             t.hideFlags = HideFlags.DontUnloadUnusedAsset;
             _textures[path] = t;
             return t;

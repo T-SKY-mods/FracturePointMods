@@ -44,6 +44,7 @@ namespace FPRarity
                 Tracker.ExpectIncoming(RarityTable.Roll(wi, Tracker.BaseTier(wi), tier), announce: false);
                 return true;
             };
+            Link.GiveToStash = (wi, tier) => Features.Rarity && Tracker.GiveToStash(wi, tier);
             Link.SetGroundTier = (li, tier) =>
             {
                 if (li == null || !Features.Rarity) return false;

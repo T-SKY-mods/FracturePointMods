@@ -64,6 +64,9 @@ namespace FPModOption
         // これから手持ちに入る武器を、このレアリティにする（FPSurvival の武器箱。通知はゲームの通知だけ）。入れられたら true
         public static Func<Il2Cpp.WeaponItem, Tier, bool> ExpectIncoming;
 
+        // 武器 1 丁を、このレアリティで保管庫へ直接入れる（デバッグモードだけが使う。手持ちは動かさない）。入れられたら true
+        public static Func<Il2Cpp.WeaponItem, Tier, bool> GiveToStash;
+
         // 地面に置いた武器 1 つを、このレアリティにする（FPExtraMaps の武器部屋）。決められたら true
         public static Func<Il2Cpp.LootableItem, Tier, bool> SetGroundTier;
         // 地面の武器のレアリティ（テスト用）

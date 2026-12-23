@@ -29,6 +29,20 @@ namespace FPCustom
         static DemoWeapon Active() => Refs.Fps?.GetActiveItem()?.gameObject?.GetComponent<DemoWeapon>();
         static void ResetAll(int id) { foreach (var c in Catalog.RifleCats) Store.SetForTest(id, c, null); }
 
+        static void LineShot(int id, string cfg)
+        {
+            var dw = Active(); var cam = Camera.main; var bh = Il2CppBallistics.BulletHandler.instance; if (dw == null || cam == null || bh == null) return;
+            Refs.Fps.consumeAmmo = true; Refs.Fps.inSafeZone = false; var m = dw.SelectedMag; if (m != null && m.AmmoCount < 3) m.AmmoCount = m.MaxAmmoCount;
+            var ct = cam.transform; Vector3 cp = ct.position, cf = ct.forward; var ci = Quaternion.Inverse(ct.rotation); var sp = Optics.Ballistic(dw.gameObject)?.PhysicalBulletSpawnPoint;
+            string At(Vector3 p, Vector3 d) { var q = ci * (p - cp); var e = ci * d.normalized; return string.Join(" ", new[] { 15f, 50f, 100f }.Select(z => { var h = q + e * ((z - q.z) / e.z); return $"{z:0}m:({h.x * 100f:0.0},{h.y * 100f:0.0})cm"; })); }
+            string ret = "-"; if (Optics.ReticleById.TryGetValue(id, out var rr) && cfg != "vanilla") { var q = ci * (dw.transform.TransformPoint(rr) - cp); ret = $"({Mathf.Atan2(q.x, q.z) * Mathf.Rad2Deg:0.00},{Mathf.Atan2(q.y, q.z) * Mathf.Rad2Deg:0.00})deg"; }
+            var before = bh.Bullets.ToArray().Where(b => b != null).Select(b => b.Pointer).ToHashSet();
+            var g = Quaternion.Inverse(Mount.Frame(id)); Main.Log($"[line] [{id}] {cfg} eye={V(g * dw.transform.InverseTransformPoint(cp))} look={V(g * dw.transform.InverseTransformDirection(cf))} mark={ret} muzzle-line {(sp == null ? "-" : At(sp.position, sp.forward))}");
+            try { dw.OnFirePressed(); dw.OnFireReleased(); } catch (Exception e) { Main.Log("[line] fire " + e.Message); }
+            var n = bh.Bullets.ToArray().Where(b => b != null && !before.Contains(b.Pointer)).ToList();
+            Main.Log($"[line] [{id}] {cfg} bullets {n.Count} " + string.Join(" | ", n.Select(b => At(b.bulletPos, b.bulletDir))));
+        }
+
         static List<(string, Action)> FitSteps()
         {
             var ids = (Environment.GetEnvironmentVariable("FP_CUST23") ?? "30,36,37").Split(',').Select(int.Parse).ToArray();
@@ -117,6 +131,17 @@ namespace FPCustom
                         }
                         Main.Log($"[n23] [{id}] {c.Name} ads: held={dw?.gameObject.name} lens={(dw?._screenLens == null ? "none" : dw._screenLens._active.ToString())} {Store.Describe(id)}");
                     }));
+                    // FP_CUST23_SHOT=1：目の線と弾の線のずれ。1 発撃ち、出た直後の弾の位置・向きを画面の中央の線と比べる
+                    if (Environment.GetEnvironmentVariable("FP_CUST23_SHOT") == "1")
+                    {
+                        for (int k = 0; k < 2; k++) { s.Add(($"line {id} {c.Name}", () => LineShot(id, c.Name))); s.Add(("wait", () => { })); }
+                        if (c.Name == "vanilla" && id > 90000)
+                        {
+                            s.Add(("reload", () => { try { Active()?.OnAimReleased(); var m = Active()?.SelectedMag; if (m != null) m.AmmoCount = 0; Tracker.Inv.AddMag(id); foreach (var sm in Tracker.Inv.MagStored.ToArray()) if (sm != null && sm.Index == id) sm.AmmoCount = sm.MaxAmmoCount; Refs.Fps.OnReload(); } catch (Exception e) { Main.Log("[line] reload " + e.Message); } })); for (int k = 0; k < 5; k++) s.Add(("wait", () => { }));
+                            s.Add(("aim", () => { try { Active()?.OnAimPressed(); } catch { } })); for (int k = 0; k < 3; k++) s.Add(("wait", () => { }));
+                            s.Add(($"line {id} after a reload", () => { Main.Log($"[line] [{id}] rounds after the reload {Active()?.SelectedMag?.AmmoCount}"); LineShot(id, "after_reload"); })); s.Add(("wait", () => { }));
+                        }
+                    }
                     s.Add(("release", () => { try { Active()?.OnAimReleased(); } catch { } }));
                     s.Add(("wait", () => { }));
                 }
@@ -316,7 +341,7 @@ namespace FPCustom
                 for (int k = 0; bones != null && k < bones.Length && !arm; k++) arm = bones[k] != null && (bones[k].name == "Left_Hand" || bones[k].name == "Right_Hand");
                 if (!arm) continue;
                 var m = new Mesh(); sk.BakeMesh(m, true);
-                Emit("hand__" + Clean(sk.gameObject.name), m, Matrix4x4.TRS(sk.transform.position, sk.transform.rotation, Vector3.one));
+                Emit("hand__" + Clean(sk.gameObject.name), m, sk.transform.localToWorldMatrix);
             }
             // 目安の点：照準点・弾の発射点・左手首
             var g = dw.scopeGroups; var ap = g != null && g.Count > 0 && g[0]?.attachments?.Count > 0 ? g[0].attachments[0]?.aimPoint : null;
