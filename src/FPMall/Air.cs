@@ -10,7 +10,7 @@ namespace FPMall
     // モールの階の空気：霧（埃っぽい空気）と、コントラスト・周辺の暗さ。モールの階にいる間だけ。次の階・場面が変わったら元に戻す
     public static class Air
     {
-        static bool _on;
+        static bool _on; public static bool On => _on;
         static bool _fog; static FogMode _mode; static Color _color; static float _density;
         static GameObject _vol;
         public static float Density = 0.016f;

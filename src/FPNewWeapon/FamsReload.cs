@@ -86,7 +86,7 @@ namespace FPNewWeapon
         // レバーを引く手：手首をまっすぐにして、人差し指だけをレバーの前に掛ける形（銃から見た手首・手から見た指の骨・銃から見た肘。research/fb1 の fhook.py・fabs2.py で計算）
         //   前の形は、手首が 60 度以上折れて手の甲がかぶさり、不自然だった（ユーザー指摘 2026-12-23）
         static readonly Vector3 HookP = new(-0.10341f, -0.01153f, -0.05029f), HookElbow = new(-0.16871f, -0.17047f, -0.25015f); static readonly Quaternion HookR = new(0.16580f, 0.86716f, 0.42771f, -0.19391f);
-        static readonly Quaternion[] HookF =
+        internal static readonly Quaternion[] HookF =
         {
             new(0.85864f, -0.47086f, 0.20113f, 0.02376f),
             new(0.99723f, -0.07228f, 0.00302f, 0.01710f),
@@ -149,7 +149,7 @@ namespace FPNewWeapon
         // 左手（グリップを付けていないとき）：指がハンドガードに入らないよう、手を 4mm 下げて指を少し開く。ほかのグリップの持ち方には何もしない
         static void HoldLeft(DemoWeapon w)
         {
-            var root = w.transform; if (root.Find("FPC_vgrip") != null) return; bool ang = root.Find("FPC_agrip") != null; var h = Hands.Left.Hand; var probe = Joints(0)[0]; if (probe == null || probe.localRotation == _lastSet) return;   // 直した形のまま（ゲームが書き直していない）なら重ねない
+            var root = w.transform; if (root.Find("FPC_vgrip") != null) return; bool ang = root.Find("FPC_agrip") != null; var h = Hands.Left.Hand; var probe = Joints(0)[0]; if (probe == null || Grips.Same(probe.localRotation, _lastSet)) return;   // 直した形のまま（ゲームが書き直していない）なら重ねない
             if (ang) { Curl(f => Of(_angC, f, 1f)); _lastSet = probe.localRotation; return; }   // アングルフォアグリップ：指先だけ開く
             var g = root.rotation; var turn = g * Quaternion.AngleAxis(_holdR.magnitude, _holdR.normalized) * Quaternion.Inverse(g); var c = h.position + h.rotation * Palm; var r = turn * h.rotation;
             Hands.Reach(Hands.Left, c + g * _holdP - r * Palm, r); Curl(f => Of(_holdC, f, 1f)); _lastSet = probe.localRotation;

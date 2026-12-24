@@ -459,7 +459,7 @@ namespace FPMall
         static readonly Dictionary<string, float> WallYaw = new Dictionary<string, float>
         {
             ["Locker_02_B"] = 270f, ["Rack"] = 270f, ["Rack_A"] = 270f, ["cupboard1"] = 90f, ["SM_Open_Cupboard_NN5"] = 90f,
-            ["FileCabinetC"] = 180f, ["Cupboard"] = 180f, ["UtilitiesBox"] = 180f, ["ElectricBox"] = 180f, ["Relaybox_openable"] = 180f,
+            ["FileCabinetC"] = 0f /* 物は FileCabinet_01 に差し替わる（Lib.Alias）。こちらは正面が逆で、180 だと 6 台が壁を向いていた（2026-12-24） */, ["Cupboard"] = 90f /* 扉は +x の側。180 だと横を向いて 1.2m 出っぱっていた */, ["UtilitiesBox"] = 180f, ["ElectricBox"] = 180f, ["Relaybox_openable"] = 180f,
             ["VendingMachine1"] = 180f, ["VendingMachine2"] = 180f, ["Bench_04"] = 90f, ["Bench_01"] = 90f, ["Sofa"] = 180f, ["Generator"] = 90f, ["AirConditioner_B"] = 90f,
         };
         static readonly string[] WallOnly = { "Shelf_", "Locker", "Cupboard", "cupboard", "FileCabinet", "UtilitiesBox", "ElectricBox", "Relaybox", "SM_Open_Cupboard", "VendingMachine", "Metal_Shelf", "Rack" };

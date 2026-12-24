@@ -70,14 +70,6 @@ namespace FPMall
                 Physics.SyncTransforms();
                 { yield return Slice.Try("[play2] orphans " + room.name, Orphans(room)); yield return null; }
                 try
-                {   // 吊り下げ灯がエスカレーターを貫いていた（78 cm）→ 消す。ケーブルも
-                    var esc = room.GetComponentsInChildren<Transform>(false).Where(x => x.name.Contains("escalator")).Select(x => RB(x)).Where(b => b != null).Select(b => b.Value).ToList();
-                    foreach (var l in room.GetComponentsInChildren<Transform>(false).Where(x => x.name.Contains("hanging_industrial_lamp")).ToList())
-                    { var lb = RB(l); if (lb == null || !esc.Any(e => e.Intersects(lb.Value))) continue; l.gameObject.SetActive(false); Cleared++;
-                      foreach (var c in room.GetComponentsInChildren<Transform>(false).Where(x => x.name == "lamp cable").ToList()) { var cbb = RB(c); if (cbb != null && Mathf.Abs(cbb.Value.center.x - lb.Value.center.x) < 0.3f && Mathf.Abs(cbb.Value.center.z - lb.Value.center.z) < 0.3f) c.gameObject.SetActive(false); } }
-                }
-                catch (Exception e) { Main.Log("[play2] lamps " + room.name + ": " + e.Message); }
-                try
                 {   // play3：閉じたシャッターに天井の照明器具が 6 cm 刺さっていた → 照明をシャッターの手前へずらす（無理なら消す）
                     var sh = room.GetComponentsInChildren<Transform>(false).Where(x => x.name.Contains("shutter_down")).Select(x => RB(x)).Where(b => b != null).Select(b => b.Value).ToList();
                     foreach (var l in room.GetComponentsInChildren<Transform>(false).Where(x => x.name.Contains("ph_mounted_fluorescent_lights")).ToList())

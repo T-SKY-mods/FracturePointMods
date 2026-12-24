@@ -396,6 +396,7 @@ namespace FPMall
             Bx("esc col landing low", new Vector3(0f, 0.0f, -0.6f), new Vector3(1.3f, 0.09f, 1.2f), Quaternion.identity);
             Bx("esc col landing high", new Vector3(0f, 4.385f, -8.2f), new Vector3(1.3f, 0.12f, 1.6f), Quaternion.identity);
             Bx("esc col belly", mid + rot * new Vector3(0f, -0.5f, 0.1f), new Vector3(1.5f, 0.5f, len - 1.2f), rot);   // 底板（下から弾と体を止める）
+            Bx("esc col belly high", new Vector3(0f, 3.87f, -7.9f), new Vector3(1.5f, 0.92f, 1.0f), Quaternion.identity);   // 2 階の床の縁まで続く外板（2026-12-24：三角の穴をふさいだ所）
             foreach (var sx in new[] { -0.64f, 0.64f })   // 側板と手すり（見える幅 0.53〜0.75）
             {
                 Bx("esc col side", mid + new Vector3(sx, 0.45f, 0f), new Vector3(0.2f, 1.1f * Mathf.Cos(ang * Mathf.Deg2Rad), len), rot);

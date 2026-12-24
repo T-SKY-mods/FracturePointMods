@@ -329,6 +329,8 @@ namespace FPMall
             yield return null;
             // 武器部屋（カードキー）：武器を置き、読み取り機をつなぐ
             yield return Slice.Try("[armory]", Slice.Do(() => { var rooms = new System.Collections.Generic.List<Transform>(); for (int i = 0; i < lp0.childCount; i++) { var c = lp0.GetChild(i); if (!OldRooms.Contains(c.gameObject.Pointer)) rooms.Add(c); } Armory.Prepare(rooms, seed); }), () => BuildErrors++);
+            // 見えない部屋の描画と照明を止める（RoomCull）
+            yield return null; yield return Slice.Try("[cull]", Slice.Do(() => { var rooms = new System.Collections.Generic.List<Transform>(); for (int i = 0; i < lp0.childCount; i++) { var c = lp0.GetChild(i); if (!OldRooms.Contains(c.gameObject.Pointer) && IsMall(c.name)) rooms.Add(c); } RoomCull.Build(lp0, rooms); }));
             Air.OnMallFloor(true);
             Main.Log($"compose {r} ({sw.ElapsedMilliseconds} ms incl. settle and loot)");
         }

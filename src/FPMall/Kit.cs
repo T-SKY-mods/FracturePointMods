@@ -160,16 +160,17 @@ namespace FPMall
             Stage("bake", () => Compose.Bake(g, (uint)StableHash(g.name)));
             Stage("p.BakeFill", () => BakeFill(g)); Tick(n + " fill"); yield return null;
             PatternRest(g); Tick(n + " tidy"); yield return null;
-            Stage("roomfix", () => RoomFix.Apply(g)); Stage("loot", () => LootLayout.Apply(g)); Stage("grime", () => GrimePass(g, InfoOf(g.name))); Stage("filllight", () => FillLight.Apply(g, InfoOf(g.name)));
+            Stage("roomfix", () => { RoomFix.Apply(g); FillRule(g); }); Stage("loot", () => LootLayout.Apply(g)); Stage("grime", () => GrimePass(g, InfoOf(g.name))); Stage("filllight", () => FillLight.Apply(g, InfoOf(g.name)));
             AddRest(cat, g); Tick(n + " finish"); yield return null;
         }
         static void AddCore(string cat, GameObject g)
         {
-            if (Patterns) { Stage("bake", () => Compose.Bake(g, (uint)StableHash(g.name))); Stage("pattern", () => PatternPass(g)); Stage("roomfix", () => RoomFix.Apply(g)); Stage("loot", () => LootLayout.Apply(g)); Stage("grime", () => GrimePass(g, InfoOf(g.name))); Stage("filllight", () => FillLight.Apply(g, InfoOf(g.name))); }
+            if (Patterns) { Stage("bake", () => Compose.Bake(g, (uint)StableHash(g.name))); Stage("pattern", () => PatternPass(g)); Stage("roomfix", () => { RoomFix.Apply(g); FillRule(g); }); Stage("loot", () => LootLayout.Apply(g)); Stage("grime", () => GrimePass(g, InfoOf(g.name))); Stage("filllight", () => FillLight.Apply(g, InfoOf(g.name))); }
             AddRest(cat, g);
         }
         static void AddRest(string cat, GameObject g)
         {
+            if (Patterns) Stage("tidy notes", () => TidyNotes.Apply(g));
             Contain(g);
             if (Patterns && g.name == "Atrium_Skylight") Stage("armory", () => BuildArmory(g));   // 武器部屋：飾り・戦利品の自動の処理の後に作る（処理に動かされないように）
             if (!ByCategory.TryGetValue(cat, out var l)) ByCategory[cat] = l = new(); l.Add(g);
@@ -495,7 +496,7 @@ namespace FPMall
             }
             if (_doorTemplate == null) Main.Log("kit: no game door found (openings stay open)");
         }
-        static Bounds LocalBounds(Transform root, Transform space = null)
+        internal static Bounds LocalBounds(Transform root, Transform space = null)
         {
             var b = new Box8(); var w2l = (space ?? root).worldToLocalMatrix;
             foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true)) { var sm = mf.sharedMesh; if (sm is not null) b.Add(Box8.Mul(w2l, mf.transform.localToWorldMatrix), sm.bounds); }

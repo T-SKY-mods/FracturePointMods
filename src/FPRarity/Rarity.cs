@@ -61,7 +61,8 @@ namespace FPRarity
         // 14: VAL のダメージの上乗せを 1.3 倍から 1.15 倍に下げる（短い撃ち合いで他の武器を引き離しすぎた）
         // 15: G-18C のコントロールの上乗せを +25 から +10 に下げ、ダメージを 1.25 倍から 1.3 倍に上げる
         // 16: ゲームの Update 23（build 27479962）。元のダメージが変わった武器の換算と、新しい武器の個別調整
-        public const int BalanceVersion = 16;
+        // 17: 新武器mod の AR75・SG 552・FAMS のダメージを下げる。レジェンダリーの平均：AR75 215、SG 552 265・FAMS 147（反動が大きいので少し上）（2026-12-24 ユーザー指定）
+        public const int BalanceVersion = 17;
         public const int RpgId = 26;       // ロケットランチャーは補正対象外
         const int ValId = 14;
         const float ValDamageBonus = 1.15f; const float ValDamageBonusV13 = 1.3f; // VAL は 20 発をすぐ撃ち切るので、コントロールの上乗せに加えてダメージも上げる
@@ -151,6 +152,19 @@ namespace FPRarity
             var wi = Tracker.ItemById(r.WeaponId);
             if (wi == null) return;
             var old = r.ToString();
+            if (r.Bal == 16)
+            {
+                // 版16 → 17：下げた 3 丁だけ、元のダメージの変化と個別調整の変化ぶんを掛ける（個体の当たり外れ・コントロール・エルゴはそのまま）。ほかの武器は何も変えない
+                if (ChangeV17(r.WeaponId) is { } c17)
+                {
+                    float shift = MathF.Pow(c17.oldBase / c17.newBase, 0.05f);   // 元のダメージが下がると、連射へ回る分がわずかに増える（Center と同じ）
+                    r.DamageMult = Round2(r.DamageMult * c17.oldBase / c17.newBase * SpecialDamage(r.WeaponId, r.Tier) / c17.oldSpecial / shift);
+                    r.FireRateMult = Round2(r.FireRateMult * shift);
+                    if (r.WeaponId == FamsId) r.ControlDelta += (int)r.Tier == 2 ? 0 : 1;   // 元のコントロール 62 → 56 で、レアリティの上乗せの平均もこの分だけ変わる
+                    Main.Log($"[balance] {Tracker.NameOf(r.WeaponId)}: {old} -> {r}");
+                }
+                r.Bal = BalanceVersion; return;
+            }
             if (r.Bal >= 9 && r.Bal <= 15 && ShotTable(r.WeaponId) == null && r.WeaponId <= 29)   // 新しい武器（30〜）は今の計算で作り直す
             {
                 // 版9 → 10 は連射速度の個体差が増えただけ。ダメージ・コントロール・エルゴはそのままにして、連射速度だけ引く
@@ -205,10 +219,11 @@ namespace FPRarity
             r.DamageMult = Round2(r.DamageMult * SpecialDamage(r.WeaponId, r.Tier));
         }
 
-        const int Ar75Id = 90003; const float Ar75Damage = 1.18f;   // 新武器mod の AR75：レジェンダリーの平均 220（反動が大きい分の上乗せと合わせて）、PD-90 より少し高く（2026-12-23 ユーザー指定）
-        const int Sg552Id = 90004; const float Sg552Damage = 1.305f;   // 新武器mod の SG 552：レジェンダリーの平均 290。他のレアリティも同じ割合（2026-12-23 ユーザー指定）
+        const int Ar75Id = 90003; const float Ar75Damage = 1.177f;   // 新武器mod の AR75：レジェンダリーの平均 215（2026-12-24 ユーザー指定：190 では反動込みで一番弱かった）
+        const int Sg552Id = 90004; const float Sg552Damage = 1.219f;   // 新武器mod の SG 552：反動が大きい分を見てレジェンダリーの平均 265。他のレアリティも同じ割合（2026-12-24 ユーザー指定。前は 1.305 = 288）
         const int Unp45Id = 90001; const float Unp45Damage = 1.205f;   // 新武器mod の UNP45：レジェンダリーの平均 247。他のレアリティも同じ割合（2026-12-23 ユーザー指定）
-        const int FamsId = 90005; const float FamsDamage = 1.555f;   // 新武器mod の FAMS：レジェンダリーの平均 180（総合の強さが 45 と低すぎたので 140 から上げた。2026-12-23 ユーザー承認）
+        const int FamsId = 90005; const float FamsDamage = 1.256f;   // 新武器mod の FAMS：反動が大きい分を見てレジェンダリーの平均 147（2026-12-24 ユーザー指定。前は 1.555 = 181。コントロールを 69 → 64 に下げた分のダメージの上乗せ 2% は引いてある）
+        static (float oldBase, float newBase, float oldSpecial)? ChangeV17(int id) => id switch { Ar75Id => (173f, 167f, 1.18f), Sg552Id => (280f, 206f, 1.305f), FamsId => (140f, 114f, 1.523f), _ => null };   // newBase は FPNewWeapon の Guns.cs の Damage と同じ値
         public static float SpecialDamage(int weaponId, Tier tier) => weaponId switch
         {
             EagleId => EagleDamage[(int)tier],

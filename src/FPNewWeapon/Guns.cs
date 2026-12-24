@@ -60,7 +60,7 @@ namespace FPNewWeapon
         static readonly Gun Ar75 = new()
         {
             Id = 90003, Donor = 11, LootLike = 34, AmmoLike = 34 /* 5.7x28 */, FeelLike = 27, Name = "AR75", Key = "ar75", Rarity = RarityData.LootRarity.Elite /* 2026-12-23 ユーザー指定：レジェンダリー → エリート。店売りもエリートの平均 */,
-            Damage = 173f /* エリートの平均。レアリティごとの平均は変わらない */, FireRate = 800f, BulletSpeed = 900f /* ライフル並み：AK-74 などと同じ（2026-12-23 ユーザー指定） */, AimSpeed = 2.15f /* エルゴ：レジェンダリー平均 53（2026-12-23 ユーザー指定） */, Weight = 2.75f, Caliber = 5.7f, Rounds = 50, Price = 7800, MagPrice = 45, Ergo = 43, Control = 60,
+            Damage = 167f /* エリートの平均（変えたら FPRarity の ChangeV17 も見る） */, FireRate = 800f, BulletSpeed = 900f /* ライフル並み：AK-74 などと同じ（2026-12-23 ユーザー指定） */, AimSpeed = 2.15f /* エルゴ：レジェンダリー平均 53（2026-12-23 ユーザー指定） */, Weight = 2.75f, Caliber = 5.7f, Rounds = 50, Price = 7800, MagPrice = 45, Ergo = 43, Control = 60,
             KickPivot = new(-0.0077f, -0.1084f, 0.1420f), RecoilH = new(-1.8f, 1.8f), RecoilV = new(-2.2f, -3.4f) /* コントロールをさらに下げ、ダメージを上げた（2026-12-23 ユーザー指定）：レジェンダリー平均 コントロール 50・ダメージ 220 */, Muzzle = new(0f, 0.010f, 0.3166f), Port = new(0f, -0.073f, -0.028f), PortTurn = new(0f, 0f, -90f), Aim = new(-0.0010f, 0.0820f, -0.2450f) /* カメラは照準点の右 1.0・上 0.3mm に来る（実測）。後ろの丸の中心 (0, 82.3) に目を置く（2026-12-23） */, Sight = new(0f, 0.0823f), Pd90Reload = true,
             Parts = new[] { ("body", "", ""), ("muz", "", ""), ("stock", "", ""), ("front", "", ""), ("rear", "", ""), ("handle", "", ""), ("mag", "", "") },
             Tone = new() { Pitch = 1.09f, Low = 0.12f, Thump = 0.13f, ThumpHz = 92f, Cut = 7600f, Clack1 = 0.026f, Clack2 = 0.055f, Clack = 1.2f, Seed = 6100, From = 10 },
@@ -68,7 +68,7 @@ namespace FPNewWeapon
         static readonly Gun Sg552 = new()
         {
             Id = 90004, Donor = 11, LootLike = 17, AmmoLike = 10 /* 5.56x45 */, Name = "SG 552", Key = "sg552", Rarity = RarityData.LootRarity.Elite,
-            Damage = 280f, FireRate = 700f, BulletSpeed = 820f, AimSpeed = 2.49f, Weight = 3.2f, Caliber = 5.56f, Rounds = 30, Price = 7600, MagPrice = 150, Ergo = 58, Control = 38,
+            Damage = 206f /* エリートの平均。レジェンダリーが標準だったころの 280 が残っていた（2026-12-24） */, FireRate = 700f, BulletSpeed = 820f, AimSpeed = 2.49f, Weight = 3.2f, Caliber = 5.56f, Rounds = 30, Price = 7600, MagPrice = 150, Ergo = 58, Control = 38,
             KickPivot = new(0.0008f, -0.0499f, 0.0353f), RecoilH = new(-2.2f, 2.2f), RecoilV = new(-3.4f, -5.7f) /* レジェンダリー平均 ダメージ 290・コントロール 42・エルゴ 68（2026-12-23 ユーザー指定） */, Muzzle = new(0f, 0.009f, 0.318f), Port = new(0.0185f, 0.022f, -0.030f), Aim = new(-0.0008f, 0.0560f, -0.2550f) /* カメラが平均 0.8mm 右に来る（実測、2026-12-23） */, Sight = new(0f, 0.0562f), HandShift = new(0f, 0f, -0.012f), Ride = 0.86f, PullShift = new(0f, 0.006f, -0.013f),
             Parts = AkParts("bolt"),
             Tone = new() { Pitch = 0.92f, Low = 0.45f, Thump = 0.30f, ThumpHz = 62f, Cut = 5600f, Clack1 = 0.031f, Clack2 = 0.064f, Clack = 1.3f, Seed = 7300, From = 20 },
@@ -77,8 +77,8 @@ namespace FPNewWeapon
         static readonly Gun Fams = new()
         {
             Id = 90005, Donor = 11, LootLike = 34, AmmoLike = 10 /* 5.56x45 */, FeelLike = 27, ShakeLike = 10, Name = "FAMS", Key = "fams", Rarity = RarityData.LootRarity.Elite /* 2026-12-23 ユーザー指定：レジェンダリー → エリート */,
-            Damage = 140f, FireRate = 1200f, BulletSpeed = 900f, AimSpeed = 1.89f, Weight = 3.6f, Caliber = 5.56f, Rounds = 30, Price = 8000, MagPrice = 170, Ergo = 30, Control = 62,
-            KickPivot = new(-0.0076f, -0.1722f, 0.1720f) /* 銃の跳ね方は MPS-5 の物：M16 は単発・3 点の銃で、1200rpm だと銃が 5mm 沈んだままになり、サイトが 2 度下がった */, RecoilH = new(-1.25f, 1.25f), RecoilV = new(-1.1f, -1.7f) /* レジェンダリー平均 ダメージ 180・コントロール 69・エルゴ 40（2026-12-23 ユーザー指定） */, Muzzle = new(0f, 0.009f, 0.300f), Port = new(0.0230f, 0.011f, -0.265f), Aim = new(-0.0016f, 0.1298f, -0.2750f), Sight = new(0f, 0.1300f), HandShift = new(0f, -0.008f, -0.115f), View = new(0.028f, -0.060f, 0.090f), Bullpup = true,
+            Damage = 114f /* エリートの平均 */, FireRate = 1200f, BulletSpeed = 900f, AimSpeed = 1.89f, Weight = 3.6f, Caliber = 5.56f, Rounds = 30, Price = 8000, MagPrice = 170, Ergo = 30, Control = 56,
+            KickPivot = new(-0.0076f, -0.1722f, 0.1720f) /* 銃の跳ね方は MPS-5 の物：M16 は単発・3 点の銃で、1200rpm だと銃が 5mm 沈んだままになり、サイトが 2 度下がった */, RecoilH = new(-1.525f, 1.525f), RecoilV = new(-1.346f, -2.079f) /* レジェンダリー平均 ダメージ 147・コントロール 64（前は 69 → 60）・エルゴ 40（2026-12-24 ユーザー指定） */, Muzzle = new(0f, 0.009f, 0.300f), Port = new(0.0230f, 0.011f, -0.265f), Aim = new(-0.0016f, 0.1298f, -0.2750f), Sight = new(0f, 0.1300f), HandShift = new(0f, -0.008f, -0.115f), View = new(0.028f, -0.060f, 0.090f), Bullpup = true,
             Parts = new[] { ("body", "", ""), ("muz", "", ""), ("front", "", ""), ("rear", "", ""), ("handle", "", ""), ("mag", "", "") },
             Tone = new() { Pitch = 1.04f, Low = 0.22f, Thump = 0.18f, ThumpHz = 78f, Cut = 6900f, Clack1 = 0.022f, Clack2 = 0.044f, Clack = 1.1f, Seed = 8400, From = 21 },
         };

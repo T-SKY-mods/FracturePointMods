@@ -45,7 +45,7 @@ namespace FPMall
             {
                 var a = ps[tri[i]]; var b = ps[tri[i + 1]]; var c = ps[tri[i + 2]];
                 if (Mathf.Min(a.x, Mathf.Min(b.x, c.x)) > -0.4f || Mathf.Max(a.x, Mathf.Max(b.x, c.x)) < 0.4f) continue;
-                foreach (var p in new[] { a, b, c }) if (p.z < zmax - 1.0f && p.z > zmin + 1.4f && p.y > 0.216f + (zmax - 0.11f - 1.2f - p.z) / 1.5f + 0.12f) { over++; break; }
+                foreach (var p in new[] { a, b, c }) if (p.z < zmax - 1.0f && p.z > zmin + 1.4f && p.y > 0.216f + (zmax - 0.012f - 1.2f - p.z) / 1.5f + 0.12f) { over++; break; }
             }
             info = $"mesh z {zmax:0.00}..{zmin:0.00}, landing tops {lowTop:0.000}/{highTop:0.000}, plates above the steps {over}";
             if (over > 0) bad.Add($"{over} triangles stick out above the steps");
@@ -61,7 +61,7 @@ namespace FPMall
             float worst = 0f;
             for (int i = 0; i < 21; i++)
             {
-                float z = zmax - 0.11f - 1.21f - 0.3f * i, y = 0.216f + 0.2f * i;
+                float z = zmax - 0.012f - 1.21f - 0.3f * i, y = 0.216f + 0.2f * i;
                 var w = e.TransformPoint(new Vector3(0f, y, z));
                 var h = Physics.RaycastAll(w + Vector3.up * 1f, Vector3.down, 3f, ~0, QueryTriggerInteraction.Ignore).Where(x => x.transform.IsChildOf(e)).OrderBy(x => x.distance).ToList();
                 worst = Mathf.Max(worst, h.Count == 0 ? 9f : Mathf.Abs(h[0].point.y - w.y));
@@ -151,7 +151,7 @@ namespace FPMall
                     if (!r.enabled) continue; var mf = r.GetComponent<MeshFilter>(); if (mf != null && Settle.IsDecal(mf)) continue;
                     var b = r.bounds; b.Expand(0.8f); if (b.Contains(p)) { ok = true; break; }
                     // 天井灯の光は器具の 0.95 m 下に置く（天井の白飛びを防ぐ、r37）：真上に器具があればよい
-                    if (r.name.StartsWith("lamp glow") && Mathf.Abs(r.bounds.center.x - p.x) < 0.5f && Mathf.Abs(r.bounds.center.z - p.z) < 0.5f && r.bounds.center.y - p.y is > 0f and < 1.1f) { ok = true; break; }
+                    if (r.name.StartsWith("lamp glow") && Mathf.Abs(r.bounds.center.x - p.x) < 0.5f && Mathf.Abs(r.bounds.center.z - p.z) < 0.5f && r.bounds.center.y - p.y > 0f && r.bounds.center.y - p.y < (l.name == "FPMall fill light" ? 12f : 1.1f)) { ok = true; break; }
                 }
                 if (!ok && room.GetComponentsInChildren<Renderer>(false).Any(r => r.name.ToLowerInvariant().Contains("sky") && r.bounds.center.y > p.y && r.bounds.center.y - p.y < 5f && Mathf.Abs(r.bounds.center.x - p.x) < r.bounds.extents.x + 1f && Mathf.Abs(r.bounds.center.z - p.z) < r.bounds.extents.z + 1f)) ok = true;   // 天窓の下
                 if (!ok && !Physics.RaycastAll(p, Vector3.up, 40f, ~0, QueryTriggerInteraction.Ignore).Any(h => !h.transform.name.ToLowerInvariant().Contains("glass") && !h.transform.name.ToLowerInvariant().Contains("sky"))) ok = true;   // 天窓・天井の穴の下

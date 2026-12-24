@@ -103,7 +103,7 @@ namespace FPMall
         static void BankLounge(GameObject o, Vector3 p, float yaw)
         {
             var c = Group(o, "waiting lounge", p, yaw);
-            Ex(P(c, "SM_Sofa_NN_01a", 0f, 0f, 0f)); Ex(P(c, "SM_Sofa_NN_01b", -0.2f, 1.35f, 0f)); Ex(P(c, "Plant01", 1.65f, 0f, 30f)); Ex(P(c, "Folder_Open", -0.2f, 1.35f, 20f, 0.415f)); Fixed(c);
+            Ex(P(c, "SM_Sofa_NN_01a", 0f, 0f, 0f)); Ex(P(c, "SM_Sofa_NN_01b", -0.2f, 1.35f, 0f)); Ex(P(c, "Plant01", 1.65f, 0f, 30f)); Ex(P(c, "PaperStack_A", -0.2f, 1.35f, 20f, 0.415f)); Fixed(c);
         }
         static GameObject LockerIsland(GameObject g, Vector3 p, float yaw)
         {

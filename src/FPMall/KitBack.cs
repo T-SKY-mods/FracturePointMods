@@ -71,6 +71,16 @@ namespace FPMall
             Keep(g, -L / 2f, -1.6f, L / 2f, 1.6f);
             // 工事の隣でまだ残っている店の区画（北の壁の中央）
             Bay(g, new Vector3(0f, 0f, SZ / 2f - 4f), 9f, 3.8f, 4.4f, Vector3.back); Keep(g, -5f, SZ / 2f - 6f, 5f, SZ / 2f);
+            {   // 店の外側の壁が無地だった（2026-12-24）→ 今ある染みの絵を貼る（貼り絵はまとめて描くので重くならない）
+                var by = Child(g, "bay outer stains"); float bz = SZ / 2f - 4f;
+                foreach (var sx in new[] { -1f, 1f })
+                {
+                    float bx = sx * 4.706f; var bn = new Vector3(sx, 0f, 0f);
+                    Lib.Decal(by, "gen_d_wall_drip", new Vector3(bx, 3.3f, bz + (sx > 0f ? 1.0f : 2.7f)), bn, new Vector2(1.7f, 2.0f), 0f, null, 0f, "d:water passage");
+                    Lib.Decal(by, "gen_d_wear", new Vector3(bx, 0.62f, bz + 1.9f), bn, new Vector2(3.5f, 1.2f), 0f, null, 0f, "d:wear wall base");
+                    Lib.Decal(by, sx > 0f ? "gen_d_cracks" : "gen_d_mold", new Vector3(bx, 2.1f, bz + (sx > 0f ? 2.8f : 1.1f)), bn, new Vector2(1.5f, 1.5f), 0f, null, 0f, "d:water passage");
+                }
+            }
             // 天井の構造：梁・ダクト・配線のはしご
             for (float x = -L / 2f + 4f; x < L / 2f; x += 8f) B(g, "beam", new Vector3(x, H - 0.35f, 0f), new Vector3(0.4f, 0.7f, SZ), Lib.M("brushed_concrete", new Color(0.5f, 0.5f, 0.5f)), "brushed_concrete", false);
             DuctRun(g, true, 4f, H - 1.15f, L - 0.2f, H);

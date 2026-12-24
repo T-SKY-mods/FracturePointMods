@@ -43,7 +43,53 @@ namespace FPMall
             wait(s, 4);
             if (Audit.Seeds > 0) { Audit.AddSteps(s, wait); s.Add(("show clean", Clean)); return; }   // 配置の自動チェックだけ（撮影なし）
             if (Environment.GetEnvironmentVariable("FP_MALL_ASSETSHOT") == "1") { AssetSteps(s, wait); if (Environment.GetEnvironmentVariable("FP_MALL_ESC") == "1") EscSteps(s, wait); s.Add(("show clean", Clean)); return; }   // アセットの単体撮影（FIX_REQUEST 4）
-            if (Environment.GetEnvironmentVariable("FP_MALL_ESC") == "1") { EscSteps(s, wait); s.Add(("show clean", Clean)); return; }   // エスカレーターの確認（FIX_REQUEST 2）
+            if (Environment.GetEnvironmentVariable("FP_MALL_ESC") == "1" && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("FP_MALL_ROOMS"))) { EscSteps(s, wait); s.Add(("show clean", Clean)); return; }   // エスカレーターの確認（FIX_REQUEST 2）
+            // 直した部屋だけを撮る（FP_MALL_ROOMS=名前,名前…）：一斉採点は空きの枠まで待つので 30 分かかった
+            var only = Environment.GetEnvironmentVariable("FP_MALL_ROOMS");
+            // 材質の調べ（FP_MALL_TEXPROBE=1）：High で、今・光る材質と天井を直した後の 2 回、同じ構図を撮る。本編の部屋も撮る
+            if (Environment.GetEnvironmentVariable("FP_MALL_TEXPROBE") == "1" && !string.IsNullOrEmpty(only))
+            {
+                s.Add(("tex q", () => QualTest.Apply(3))); wait(s, 4); s.Add(("tex dump", TexProbe.Dump)); wait(s, 1);
+                for (int v = 0; v < 6; v++) { int k = v; s.Add(($"van cam {k}", () => { var l = TexProbe.VanillaRooms(); if (k >= l.Count || _cam == null) return; var p = l[k].position + Vector3.up * 1.6f; _cam.transform.position = p; _cam.transform.rotation = Quaternion.LookRotation(new Vector3(1f, 0.25f, 0.6f)); Log($"vanilla room {k}: {l[k].name}"); })); wait(s, 1); s.Add(($"van shot {k}", () => { if (k < TexProbe.VanillaRooms().Count) Shot($"tv_{k}.png"); })); wait(s, 1); }
+                foreach (var t in new[] { "a", "b" })
+                {
+                    if (t == "b") { s.Add(("tex try", () => { TexProbe.TryGlow(); TexProbe.TryCeiling(); })); wait(s, 2); }
+                    foreach (var m0 in only.Split(',')) for (int j = 0; j < 2; j++)
+                    {
+                        string m = m0, tt = t; int b = j; s.Add(($"tex cam {m}.{b}", () => { if (!_all.Contains(m)) return; var (eye, at) = Pose3(m, b); Cam(m, eye, at); }));
+                        wait(s, 1); s.Add(($"tex shot {m}.{b}", () => { if (_all.Contains(m)) Shot($"t{tt}_{m}_{b}.png"); })); wait(s, 1);
+                    }
+                }
+                s.Add(("show clean", Clean)); return;
+            }
+            // 画質を変えながら同じ構図を撮る（FP_MALL_QS=0,3,5：画質の番号。FP_MALL_ROOMS の部屋を 2 構図ずつ → q<番号>_<部屋>_<n>.png）
+            var qs = Environment.GetEnvironmentVariable("FP_MALL_QS");
+            if (!string.IsNullOrEmpty(qs) && !string.IsNullOrEmpty(only))
+            {
+                s.Add(("q names", () => Log($"quality levels: {string.Join(", ", QualitySettings.names)}; current {QualitySettings.GetQualityLevel()}")));
+                foreach (var q0 in qs.Split(','))
+                {
+                    int q = int.Parse(q0); s.Add(($"q {q}", () => QualTest.Apply(q))); wait(s, 4);
+                    s.Add(($"q {q} diag", () => QualTest.Diag(q)));
+                    foreach (var m0 in only.Split(',').Take(q0 == qs.Split(',')[0] ? 99 : 8)) for (int j = 0; j < 2; j++)   // 2 つ目からの画質は、はじめの 8 部屋だけ
+                    {
+                        string m = m0; int b = j; s.Add(($"q{q} cam {m}.{b}", () => { if (!_all.Contains(m)) { Log($"no room {m}"); return; } var (eye, at) = Pose3(m, b); Cam(m, eye, at); }));
+                        wait(s, 1); s.Add(($"q{q} shot {m}.{b}", () => { if (_all.Contains(m)) Shot($"q{q}_{m}_{b}.png"); })); wait(s, 1);
+                    }
+                    s.Add(($"q {q} fps", () => MelonLoader.MelonCoroutines.Start(PerfTest.Measure($"quality {q}", 200)))); wait(s, 3);
+                }
+                s.Add(("show clean", Clean)); return;
+            }
+            if (!string.IsNullOrEmpty(only))
+            {
+                foreach (var m0 in only.Split(',')) for (int j = 0; j < 3; j++)
+                {
+                    string m = m0; int b = j; s.Add(($"room cam {m}.{b}", () => { if (!_all.Contains(m)) { Log($"no room {m}"); return; } var (eye, at) = Pose3(m, b); Cam(m, eye, at); }));
+                    wait(s, 2); Snap(s, wait, $"room shot {m}.{b}", () => _all.Contains(m) ? $"s_{m}_{b}.png" : null);
+                }
+                if (Environment.GetEnvironmentVariable("FP_MALL_ESC") == "1") EscSteps(s, wait);
+                s.Add(("show clean", Clean)); return;
+            }
             bool three = Environment.GetEnvironmentVariable("FP_MALL_SWEEP") == "1";   // 一斉採点：すべての部品を 3 構図で（REBUILD_REQUEST 6）
             for (int i = 0; i < (three ? 0 : Plan.Length); i++)
                 for (int j = 0; j < Plan[i].poses.Length; j++)

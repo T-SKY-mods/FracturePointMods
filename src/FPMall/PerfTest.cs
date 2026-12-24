@@ -22,6 +22,7 @@ namespace FPMall
         static List<(string, Action)> Steps()
         {
             var s = new List<(string, Action)>();
+            if (uint.TryParse(Environment.GetEnvironmentVariable("FP_MALL_SEED"), out var fs)) Floor.SeedForTest(fs);
             Wait(s, 4);
             s.Add(("start run", () =>
             {
@@ -85,7 +86,7 @@ namespace FPMall
             _rooms.Add((room, avg, low)); Log($"room {room}: avg {avg:0.0} ms, 1% low {low:0.0} ms");
         }
 
-        static System.Collections.IEnumerator Measure(string what, int n)
+        internal static System.Collections.IEnumerator Measure(string what, int n)
         {
             var d = new List<float>(); for (int i = 0; i < n; i++) { yield return null; d.Add(Time.unscaledDeltaTime * 1000f); }
             d.Sort(); Log($"{what}: avg {d.Average():0.0} ms, 1% low {d[(int)(d.Count * 0.99f)]:0.0} ms");

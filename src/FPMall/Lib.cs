@@ -150,7 +150,7 @@ namespace FPMall
             var ao = Tex(slug, "ao.jpg", true);
             if (ao != null) { m.SetTexture("_OcclusionMap", ao); m.SetFloat("_OcclusionStrength", 0.8f); m.EnableKeyword("_OCCLUSIONMAP"); }
             var e = Tex(slug, "emis.jpg", false);
-            if (e != null) { m.SetTexture("_EmissionMap", e); m.SetColor("_EmissionColor", Color.white * 2.2f * GlowK); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            if (e != null) { m.SetTexture("_EmissionMap", e); m.SetColor("_EmissionColor", Color.white * 2.2f * GlowK); m.EnableKeyword("_EMISSION"); GlowKeys(m); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
             _mats[key] = m; return m;
         }
         public static Material Plain(string key, Color c, float smooth = 0.3f, float metal = 0f)
@@ -197,13 +197,21 @@ namespace FPMall
         static readonly List<Object> _later = new(); public static bool Building;
         public static void Later(Object o) { if (o == null) return; if (Building) _later.Add(o); else Object.Destroy(o); }
         public static void FlushLater() { Building = false; foreach (var o in _later) if (o != null) Object.Destroy(o); _later.Clear(); }
+        // 光る材質の鍵：型（スペキュラー方式）から「_EMISSION だけ」にした組は本編に無く、画質 Low 以上では光が消えて看板・天窓・照明が暗かった（2026-12-24）
+        //   → 本編にある組（型の材質と同じ全部入り）にし、足した絵は中立（鏡面 0・つや 0）にする。見た目は Potato のときと同じ
+        static void GlowKeys(Material m)
+        {
+            if (!m.IsKeywordEnabled("_SPECULAR_SETUP") || !m.HasProperty("_SpecGlossMap")) return;
+            m.SetTexture("_SpecGlossMap", Texture2D.blackTexture);
+            foreach (var k in new[] { "_METALLICSPECGLOSSMAP", "_SPECGLOSSMAP", "_NORMALMAP", "_OCCLUSIONMAP" }) m.EnableKeyword(k);
+        }
         public static Material Glow(string key, Color c, float power)
         {
             key = "glow " + key;
             if (_mats.TryGetValue(key, out var m)) return m;
             if (!key.StartsWith("glow sky") && !key.StartsWith("glow loot marker")) { c = Cool(c); power *= GlowK; }
             m = NewMat(key); m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", 0.5f);
-            m.SetTexture("_EmissionMap", null); m.SetColor("_EmissionColor", c * power); m.EnableKeyword("_EMISSION");
+            m.SetTexture("_EmissionMap", null); m.SetColor("_EmissionColor", c * power); m.EnableKeyword("_EMISSION"); GlowKeys(m);
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             _mats[key] = m; return m;
         }
@@ -697,7 +705,7 @@ namespace FPMall
                         string S(string k) => j.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
                         var m = NewMat(name + " " + S("name"));
                         var bt = S("base") != null ? Tex(rel, S("base"), false) : null;
-                        m.SetTexture("_BaseMap", bt); m.SetColor("_BaseColor", Color.white);
+                        m.SetTexture("_BaseMap", bt); m.SetColor("_BaseColor", name == "ph_tool_cart" ? new Color(0.60f, 0.54f, 0.56f) : Color.white);   // 作業台：薄緑が周りより明るく浮いていた → 暗く、緑みを弱く（2026-12-24）
                         var nt = S("normal") != null ? Tex(rel, S("normal"), true) : null;
                         if (nt != null) { m.SetTexture("_BumpMap", nt); m.SetFloat("_BumpScale", 1f); m.EnableKeyword("_NORMALMAP"); }
                         // 金属・なめらかさの画像はゲームの光で鏡のように白く光った（シャッター・台車）。一定の値にする

@@ -108,14 +108,14 @@ namespace FPMall
             string f(string n) => m.HasProperty(n) ? m.GetFloat(n).ToString("0.##") : "-";
             return $"{m.name} [{m.shader?.name}] q{m.renderQueue} surf {f("_Surface")} blend {f("_Blend")} src {f("_SrcBlend")} dst {f("_DstBlend")} zw {f("_ZWrite")} clip {f("_AlphaClip")} recvShadow {f("_ReceiveShadows")} kw [{string.Join(",", m.shaderKeywords)}]";
         }
-        static void Diag(int q)
+        internal static void Diag(int q)
         {
             var rp = QualitySettings.renderPipeline; var cur = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
             string urp = "";
             try { if (cur is UniversalRenderPipelineAsset u) urp = $"hdr {u.supportsHDR} msaa {u.msaaSampleCount} shadowDist {u.shadowDistance} addLights {u.additionalLightsRenderingMode} addShadows {u.supportsAdditionalLightShadows} depthTex {u.supportsCameraDepthTexture} opaqueTex {u.supportsCameraOpaqueTexture} scale {u.renderScale}"; } catch (Exception e) { urp = e.Message; }
             Log($"quality {q} -> level {QualitySettings.GetQualityLevel()} ({QualitySettings.names[QualitySettings.GetQualityLevel()]}), pipeline {(cur != null ? cur.name : "null")}, {urp}, texLimit {QualitySettings.globalTextureMipmapLimit}, shadows {QualitySettings.shadows}");
         }
-        static void Apply(int q)
+        internal static void Apply(int q)
         {
             var gm = Object.FindObjectsOfType<Il2CppMichsky.UI.Heat.GraphicsManager>(true).FirstOrDefault();
             try { if (gm != null) { gm.ApplyPreset(q); Log($"ApplyPreset({q}) by the game"); } else { QualitySettings.SetQualityLevel(q, true); Log($"SetQualityLevel({q})"); } }

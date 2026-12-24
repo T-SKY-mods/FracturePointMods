@@ -37,25 +37,37 @@ namespace FPNewWeapon
             return Left.Up != null && Left.Low != null && Left.Hand != null && Right.Up != null && Right.Low != null && Right.Hand != null;
         }
 
+        // a の向きを b の向きへ。Unity の FromToRotation はごく小さい角度を切り捨てるので、構えの手がときどき 0.35mm 跳ねた（SG 552、2026-12-24）
+        static Quaternion Turn(Vector3 a, Vector3 b)
+        {
+            a.Normalize(); b.Normalize(); var c = Vector3.Cross(a, b); float w = 1f + Vector3.Dot(a, b); if (w < 1e-4f) return Quaternion.FromToRotation(a, b);
+            float k = 1f / Mathf.Sqrt(c.sqrMagnitude + w * w); return new Quaternion(c.x * k, c.y * k, c.z * k, w * k);
+        }
         // 肩と手首の間で肘を曲げて、手を pos・rot へ
         public static void Reach(Arm a, Vector3 pos, Quaternion rot, Vector3? elbow = null)
         {
             Vector3 s = a.Up.position; float u = (a.Low.position - s).magnitude, l = (a.Hand.position - a.Low.position).magnitude; var d = pos - s; float r = Mathf.Clamp(d.magnitude, Mathf.Abs(u - l) + 0.001f, (u + l) * 0.999f); var dir = d.normalized;
             var pole = (elbow ?? a.Low.position) - s; pole -= dir * Vector3.Dot(pole, dir); if (pole.sqrMagnitude < 1e-8f) pole = Vector3.down; pole.Normalize();
             float x = (u * u - l * l + r * r) / (2f * r), y = Mathf.Sqrt(Mathf.Max(0f, u * u - x * x)); var e = s + dir * x + pole * y;
-            a.Up.rotation = Quaternion.FromToRotation(a.Low.position - s, e - s) * a.Up.rotation;
-            a.Low.rotation = Quaternion.FromToRotation(a.Hand.position - a.Low.position, s + dir * r - a.Low.position) * a.Low.rotation;
+            a.Up.rotation = Turn(a.Low.position - s, e - s) * a.Up.rotation;
+            a.Low.rotation = Turn(a.Hand.position - a.Low.position, s + dir * r - a.Low.position) * a.Low.rotation;
             a.Hand.rotation = rot;
         }
 
-        public static void Before(Component animator) { Pd90Reload.Restore(); FamsReload.Restore(); }
+        public static void Before(Component animator) { Pd90Reload.Restore(); FamsReload.Restore(); Grips.Undo(); }
 
         public static void After(Component animator)
         {
             var w = Weapons.Active(); var g = w == null ? null : Guns.Of(Weapons.IdOf(w)); if (g == null || !w.transform.IsChildOf(animator.transform)) return;
-            if (g.Pd90Reload) { if (Pd90Reload.Running && Bind(animator.transform)) Pd90Reload.Apply(w, animator.transform); return; }
-            if (g.Bullpup) { if (!Bind(animator.transform)) return; FamsReload.Hold(w); if (FamsReload.Running) FamsReload.Apply(w, animator.transform); return; }
-            if (g.Id == 90001) { if (Bind(animator.transform)) UnpHand.Apply(w); return; }
+            if (!Bind(animator.transform)) return; Grips.Begin(); Fix(w, g, animator); Grips.End();
+        }
+        static void Fix(DemoWeapon w, Gun g, Component animator)
+        {
+            if (g.Bullpup) { FamsReload.Hold(w); Grips.Hold(w, g.Id); if (FamsReload.Running) FamsReload.Apply(w, animator.transform); return; }
+            Grips.Hold(w, g.Id);
+            if (g.Pd90Reload) { if (Pd90Reload.Running) Pd90Reload.Apply(w, animator.transform); return; }
+            if (g.Id == 90001) { if (!Grips.RawLeftForTest) UnpHand.Apply(w); return; }
+            Grips.Reload(w, g.Id);
             if (g.PullShift == Vector3.zero) return;
             // Vityag・SG 552：空のマガジンからのリロードの最後に、右手をこの銃のハンドルの位置へ
             var an = w._weaponAnimator; if (an == null) return; var st = an.GetCurrentAnimatorStateInfo(0); if (st.shortNameHash != Reload || an.IsInTransition(0) || ReloadSpeed.TacticalRunning) return;
@@ -66,6 +78,37 @@ namespace FPNewWeapon
     }
 
     // AR75 のリロード：PD-90 のリロードの動きを隠した骨だけの複製で読み（動きのデータは持たない）、左手・弾倉・銃の傾きに当てる。右手はグリップを握ったまま
+    // 左手の通り道：手首・指の形を銃から見て決め、銃や弾倉に当たらない曲線で運ぶ（曲線は research/rh/path7.py で、手の形と銃の形の重なりを測って探した。2026-12-24）
+    internal static class HandPath
+    {
+        internal sealed class Pose { public Vector3 P, E; public Quaternion R; public Quaternion[] F; public Pose Shift(Vector3 d) => new() { P = P + d, E = E + d * 0.5f, R = R, F = F }; }
+        internal readonly struct Way { public readonly Vector3 A, B; public readonly float Open; public Way(Vector3 a, Vector3 b, float o) { A = a; B = b; Open = o; } }
+        static float S(float x) => Mathf.SmoothStep(0f, 1f, x);
+        // いまの左手（指は UnpHand.Bones が見つけた骨）
+        internal static Pose Get(Transform root)
+        {
+            var h = Hands.Left.Hand; var o = new Pose { P = root.InverseTransformPoint(h.position), E = root.InverseTransformPoint(Hands.Left.Low.position), R = Quaternion.Inverse(root.rotation) * h.rotation, F = new Quaternion[15] };
+            for (int i = 0; i < 15; i++) o.F[i] = Quaternion.Inverse(h.rotation) * UnpHand._bones[i].rotation; return o;
+        }
+        internal static Pose At(Pose a, Pose b, Way w, float k)
+        {
+            k = Mathf.Clamp01(k); float u = 1f - k; var o = new Pose { P = u * u * u * a.P + 3f * u * u * k * (a.P + w.A) + 3f * u * k * k * (b.P + w.B) + k * k * k * b.P, E = Vector3.Lerp(a.E, b.E, S(k)), R = Quaternion.Slerp(a.R, b.R, S((k - 0.1f) / 0.8f)), F = new Quaternion[15] };
+            float open = w.Open * S(k / 0.22f) * S(u / 0.30f), m = S((k - 0.15f) / 0.7f); var z = k > 0.5f ? b.F : a.F;
+            for (int i = 0; i < 15; i++)
+            {
+                int f = i / 3, j = i % 3; var q = Quaternion.Slerp(a.F[i], b.F[i], m); float c = -open * (f == 4 ? 0.7f : 1f) * (j == 0 ? 0.5f : j == 1 ? 1f : 1.3f);
+                var d = z[f * 3 + 2] * Quaternion.Inverse(z[f * 3]); if (d.w < 0f) d = new Quaternion(-d.x, -d.y, -d.z, -d.w); var ax = new Vector3(d.x, d.y, d.z);
+                o.F[i] = ax.sqrMagnitude > 1e-6f ? Quaternion.AngleAxis(c, ax.normalized) * q : q;
+            }
+            return o;
+        }
+        internal static void Put(Transform root, Pose p, float n = 1f)
+        {
+            var h = Hands.Left.Hand; var old = new Quaternion[15]; for (int i = 0; i < 15; i++) old[i] = UnpHand._bones[i].rotation;
+            Hands.Reach(Hands.Left, Vector3.Lerp(h.position, root.TransformPoint(p.P), n), Quaternion.Slerp(h.rotation, root.rotation * p.R, n), Vector3.Lerp(Hands.Left.Low.position, root.TransformPoint(p.E), n));
+            for (int i = 0; i < 15; i++) { var o = UnpHand._bones[i]; o.parent.rotation = Quaternion.Slerp(old[i], h.rotation * p.F[i], n) * Quaternion.Inverse(o.localRotation); }
+        }
+    }
     public static class UnpHand
     {
         // UNP45 の左手：MPS-5 の持ち方・リロードのままだと、太い弾倉に指が 14mm、ハンドガードに手が 9mm 入っていた（ユーザー指摘 2026-12-23）。
@@ -105,16 +148,16 @@ namespace FPNewWeapon
         }
         public static void Apply(DemoWeapon w)
         {
-            var probe = FamsReload.Joints(0)[0]; if (probe == null || probe.localRotation == _last) return;   // ゲームが書き直していなければ重ねない
-            var root = w.transform; if (_of != w.Pointer) { _of = w.Pointer; _mag = root.Find(Guns.Mp5Mag); }
+            var probe = FamsReload.Joints(0)[0]; if (probe == null || Grips.Same(probe.localRotation, _last)) return;   // ゲームが書き直していなければ重ねない
+            var root = w.transform; if (_of != w.Pointer || _mag == null || !_mag.IsChildOf(root)) { _of = w.Pointer; _mag = root.Find(Guns.Mp5Mag); }   // 消えた武器と同じ番地が使い回されることがある
             var h = Hands.Left.Hand; bool grip = root.Find("FPC_vgrip") != null || root.Find("FPC_agrip") != null;
             float n = 0f;
             if (_mag != null && Bones(h))
             {
-                Vector3 pa = _mag.TransformPoint(AtLow), pb = _mag.TransformPoint(AtMag), ab = pb - pa; float k = Mathf.Clamp01(Vector3.Dot(h.position - pa, ab) / Mathf.Max(1e-8f, ab.sqrMagnitude)); n = Near(h.position, pa + ab * k, 0.06f);
+                Vector3 pa = _mag.TransformPoint(AtLow), pb = _mag.TransformPoint(AtMag), ab = pb - pa; float k = Mathf.Clamp01(Vector3.Dot(h.position - pa, ab) / Mathf.Max(1e-8f, ab.sqrMagnitude)); n = Near(h.position, pa + ab * k, Grips.Reach);
             }
             float o = grip ? 0f : Near(root.InverseTransformPoint(h.position), AtHold, 0.05f) * (1f - n); GrabForTest = n; HoldForTest = o;
-            if (n + o < 0.001f) return; var elbow = Hands.Left.Low.position;
+            var elbow = Hands.Left.Low.position;
             if (o >= 0.001f)
             {
                 FamsReload.Curl(f => FamsReload.Of(HoldC, f, o)); var r = HoldR * o;
@@ -122,14 +165,35 @@ namespace FPNewWeapon
             }
             if (n >= 0.001f)
             {
-                Hands.Reach(Hands.Left, Vector3.Lerp(h.position, _mag.TransformPoint(GripP), n), Quaternion.Slerp(h.rotation, _mag.rotation * GripR, n), elbow);
-                for (int i = 0; i < 15; i++)   // 付け根から順に。骨は関節の子なので、骨が決めた向きになるように関節を回す
-                {
-                    var b = _bones[i]; var j = b.parent; j.rotation = Quaternion.Slerp(b.rotation, h.rotation * GripF[i], n) * Quaternion.Inverse(b.localRotation);
-                }
+                Grips.Blend(90001, _mag, GripP, GripR, GripF, n);   // 離す・つかむ途中は指を開く
             }
-            _last = probe.localRotation;
+            if (_mag != null && Bones(h)) Home(root, h, n);
+            _last = n + o >= 0.001f || _step == 3 ? probe.localRotation : default;   // 何も変えていない形を覚えると、動かない構えの間ずっと「前のまま」と見なされて手が直らない
         }
+        // 構えへ戻る道：MPS-5 の手はハンドガードの上から下りてくるので、太い UNP45 では指が 7〜9mm 銃を通り抜けていた（ユーザー指摘 2026-12-24）→ 左の外側を回って、下から握る
+        //   段階 0 構え・1 弾倉を持っている・2 弾倉を入れてレバーを叩きに行く（空のときだけ）・3 構えへ戻る
+        static readonly HandPath.Way Tac = new(new(-0.1091f, -0.0336f, -0.0139f), new(-0.0006f, -0.0079f, 0.0221f), 20f), Emp = new(new(-0.0882f, -0.1830f, -0.0195f), new(-0.0472f, -0.0119f, 0.0062f), 59f);
+        const float BackTime = 0.42f;
+        static int _step; static IntPtr _homeOf; static bool _tac; static float _still, _k, _top, _fade; static Vector3 _at, _rest = new(-0.0026f, -0.0685f, 0.1065f); static HandPath.Pose _idle, _shown, _from; static readonly HandPath.Pose[] _known = new HandPath.Pose[2]; public static int HomeForTest; public static bool LogForTest = Environment.GetEnvironmentVariable("FP_UNP_LOG") == "1";
+        static void Home(Transform root, Transform h, float n)
+        {
+            var p = root.InverseTransformPoint(h.position); var mag = root.InverseTransformPoint(_mag.position);
+            if (_homeOf != _of) { _homeOf = _of; _step = 0; _still = 0f; _shown = null; _idle = null; }
+            bool grip = root.Find("FPC_vgrip") != null || root.Find("FPC_agrip") != null; if (_idle == null && _step == 0) _idle = _known[grip ? 1 : 0];   // 持ち替えてすぐのリロード：前に覚えた同じ持ち方を使う
+            _still = (p - _at).sqrMagnitude < 9e-8f ? _still + Time.deltaTime : 0f; _at = p;
+            if (_step < 3 && _still > 0.15f && n < 0.01f && (p - AtHold).magnitude < 0.09f) { _step = 0; _idle = _known[grip ? 1 : 0] = HandPath.Get(root); _rest = mag; }
+            if (_step == 0 && _idle != null && n > 0.9f && (mag - _rest).magnitude > 0.04f) { _step = 1; _tac = ReloadSpeed.TacticalRunning; }
+            else if (_step == 1 && n < 0.985f && (mag - _rest).magnitude < 0.004f) { if (_tac) Go(); else { _step = 2; _top = -1f; } }
+            else if (_step == 2) { _top = Mathf.Max(_top, p.y); if (_top > 0.055f && p.y < _top - 0.002f && p.y < 0.061f) Go(); }
+            if (_step == 3)
+            {
+                _k += Time.deltaTime * ReloadSpeed.CurrentSpeed / BackTime; if (_k >= 1f && ((p - _idle.P).magnitude < 0.003f || _k > 2f)) _fade += Time.deltaTime / 0.12f;
+                if (_fade >= 1f) _step = 0; else HandPath.Put(root, HandPath.At(_from, _idle, _tac ? Tac : Emp, Mathf.SmoothStep(0f, 1f, _k)), 1f - _fade);
+            }
+            _shown = _step is 1 or 2 ? HandPath.Get(root) : null;
+            if (LogForTest && Time.frameCount % 6 == 0) Core.Log($"[unp] step {_step} n {n:0.00} o {HoldForTest:0.00} hand {p * 1000f:F0} mag {(mag - _rest).magnitude * 1000f:0} still {_still:0.00} idle {_idle != null} tac {_tac} k {_k:0.00} dt {Time.deltaTime:0.000}");
+        }
+        static void Go() { if (_shown == null) { _step = 0; return; } _step = 3; _from = _shown; _k = _fade = 0f; HomeForTest++; }
     }
 
     public static class Pd90Reload
@@ -193,7 +257,7 @@ namespace FPNewWeapon
 
         static DemoWeapon _w; static float _t = -1f, _outAt; static bool _tac, _first; static Transform _mag, _handle; static bool _moved;
         public static bool Running => _t >= 0f; public static float TimeForTest => _t; public static float ReachForTest;
-        public static void Start(DemoWeapon w) { if (!Ready) return; Restore(); _w = w; _quit = false; _pc = w._playablesController?.TryCast<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSPlayablesController>(); _clip = w.reloadClip?.clip; _t = 0f; _first = true; _tac = false; _outAt = -1f; _mag = w.transform.Find("AR75_mag"); _handle = w.transform.Find("AR75_handle"); ReachForTest = 0f; }
+        public static void Start(DemoWeapon w) { if (!Ready) return; Restore(); _w = w; _quit = false; _pc = w._playablesController?.TryCast<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSPlayablesController>(); _clip = w.reloadClip?.clip; _t = 0f; _first = true; _tac = false; _outAt = -1f; _seat = null; _mag = w.transform.Find("AR75_mag"); _handle = w.transform.Find("AR75_handle"); ReachForTest = 0f; }
         static Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSPlayablesController _pc; static bool _quit; static AnimationClip _clip; public static int StoppedForTest;
         static void Stop() { _t = -1f; _quit = true; Restore(); if (_mag != null) { _mag.localPosition = Vector3.zero; _mag.localRotation = Quaternion.identity; } if (_handle != null) _handle.localPosition = Vector3.zero; _w = null; }
         // リロードが終わった・途中で持ち替えたら、腕の再生に残っている（重みほぼ 0 の）動きを止める。後から始まった別の動きは止めない
@@ -219,12 +283,13 @@ namespace FPNewWeapon
             float leave = _tac ? Cut : 2.62f, w1 = Mathf.SmoothStep(0f, 1f, _t / 0.26f) * (1f - Mathf.SmoothStep(0f, 1f, (_t - leave) / (_tac ? Out : 0.38f)));
             if (_t >= (_tac ? Cut + Out : Len)) { Stop(); return; }
             float t = _tac ? Mathf.Min(_t, Cut + 0.02f) : _t, tilt = _tac ? 1f - Mathf.SmoothStep(0f, 1f, (_t - Cut) / Out) : 1f;
-            _aBone.localPosition = BoneP; _aBone.localRotation = BoneR; _arm.SampleAnimation(_a, Mathf.Min(t, Grab)); _gun.SampleAnimation(_b, t);
-            var bone = w.transform.parent; _p0 = w.transform.localPosition; _r0 = w.transform.localRotation;
+            _aBone.localPosition = BoneP; _aBone.localRotation = BoneR; _arm.SampleAnimation(_a, Mathf.Min(t, _tac ? Grab : Go)); _gun.SampleAnimation(_b, t);
+            var bone = w.transform.parent; _p0 = w.transform.localPosition; _r0 = w.transform.localRotation; bool lever = !_tac && UnpHand.Bones(Hands.Left.Hand); var idle = lever ? HandPath.Get(w.transform) : null;
             // 銃の傾き：PD-90 の本体の動きを、AR75 の同じ所を中心に
             var R = Rot(_bBody) * Quaternion.Inverse(_bodyR0); var b = C2(_bBody.position); var piv = _body0 + ToMag; Vector3 P(Vector3 v) => b + ToMag + R * (v - piv);
             // レバーを引く間：レバーが目の近くにあるので、銃を少し前・下へ出す
             var push = _tac ? Vector3.zero : new Vector3(0.015f, -0.020f, 0.095f) * (Mathf.SmoothStep(0f, 1f, (t - 1.90f) / 0.40f) * (1f - Mathf.SmoothStep(0f, 1f, (t - 2.62f) / 0.40f)));
+            float pl = _tac ? 0f : Mathf.SmoothStep(0f, 1f, (t - 2.37f) / 0.14f) * (1f - Mathf.Clamp01((t - Rel) / 0.035f)); push += R * new Vector3(0f, 0f, -0.012f) * pl;   // 引く力で銃も少し下がる
             var gr = Quaternion.Slerp(Quaternion.identity, R, tilt); var gp = Vector3.Lerp(Vector3.zero, P(Vector3.zero), tilt) + push;
             var hr = Hands.Right.Hand; var rp = bone.InverseTransformPoint(hr.position); var rr = Quaternion.Inverse(bone.rotation) * hr.rotation;
             w.transform.localPosition = gp + gr * _p0; w.transform.localRotation = gr * _r0; _moved = true;
@@ -235,16 +300,10 @@ namespace FPNewWeapon
             var mt = Matrix4x4.Translate(ToMag + add) * m * Matrix4x4.Translate(-ToMag);
             if (_mag != null) { _mag.localPosition = mt.GetColumn(3); _mag.localRotation = mt.rotation; }
             // 引くレバー
-            float pull = Mathf.Max(0f, (_slide0 - _bBody.InverseTransformPoint(_bSlide.position)).magnitude * _bBody.lossyScale.x); if (_handle != null) _handle.localPosition = _tac ? Vector3.zero : new Vector3(0f, 0f, -Mathf.Min(0.032f, pull * 0.62f));
+            if (_handle != null) _handle.localPosition = new Vector3(0f, 0f, -Travel * pl);
             // 左手：PD-90 の左手を弾倉・レバーの位置の差だけずらす
-            float s = _tac ? 0f : Mathf.SmoothStep(0f, 1f, (t - 1.98f) / 0.27f); var lp = _aBone.InverseTransformPoint(_aHand.position) + Head + ToMag; var lr = Quaternion.Inverse(_aBone.rotation) * _aHand.rotation; var le = _aBone.InverseTransformPoint(_aElbow.position) + Head + ToMag;
+            var lp = _aBone.InverseTransformPoint(_aHand.position) + Head + ToMag; var lr = Quaternion.Inverse(_aBone.rotation) * _aHand.rotation; var le = _aBone.InverseTransformPoint(_aElbow.position) + Head + ToMag;
             var sh = R * add; lp += sh + push; le += sh * 0.6f + push;
-            if (s > 0f)
-            {
-                // レバー：つまむ指先（人差し指と親指の先の間）を AR75 のレバーの左の角へ。手は横から添える
-                var tip = lp + lr * TipIn(); var q = Quaternion.AngleAxis(50f, R * Vector3.up); var lever = LeverAt + (_handle != null ? _handle.localPosition : Vector3.zero); var to = w.transform.localPosition + w.transform.localRotation * lever;
-                lp = Vector3.Lerp(lp, to + q * (lp - tip), s); le = Vector3.Lerp(le, lp + new Vector3(-0.16f, -0.18f, -0.02f), s); lr = Quaternion.Slerp(lr, q * lr, s);
-            }
             var h = Hands.Left.Hand; var hp = Vector3.Lerp(bone.InverseTransformPoint(h.position), lp, w1); var hq = Quaternion.Slerp(Quaternion.Inverse(bone.rotation) * h.rotation, lr, w1); var el = Vector3.Lerp(bone.InverseTransformPoint(Hands.Left.Low.position), le, w1);
             // 戻りの道：弾倉（銃の上）・レバー（銃の左上）から構え（銃の下）へまっすぐ戻すと銃の中を通るので、左へふくらませて回り込む（2026-12-23 ユーザー指摘）
             float bk = Mathf.Clamp01((_t - leave) / (_tac ? Out : 0.38f)), bulge = Mathf.Sin(Mathf.PI * Mathf.SmoothStep(0f, 1f, bk)); var bp = gr * (_tac ? BackTac : BackEmpty) * bulge + gr * new Vector3(-0.022f, 0f, 0f) * (Mathf.SmoothStep(0f, 1f, (_t - 0.08f) / 0.2f) * (1f - Mathf.SmoothStep(0f, 1f, (_t - 0.38f) / 0.14f)));
@@ -253,15 +312,18 @@ namespace FPNewWeapon
             bp += gr * new Vector3(0f, 0.010f * U(0.10f, 0.26f, 0.32f, 0.44f) + 0.006f * U(1.74f, 1.84f, 1.92f, 2.02f), 0f); if (!_tac) bp += gr * new Vector3(-0.012f * U(1.86f, 1.95f, 2.62f, 2.78f), 0.008f * U(1.86f, 1.93f, 2.00f, 2.12f), 0f); hp += bp; el += bp * 0.5f;
             var want = bone.TransformPoint(hp); Hands.Reach(Hands.Left, want, bone.rotation * hq, bone.TransformPoint(el)); ReachForTest = Mathf.Max(ReachForTest, (h.position - want).magnitude);
             for (int i = 0; i < _aFingers.Length; i++) if (_aFingers[i] != null) { var f = Hands.Left.Fingers[i]; f.localRotation = Quaternion.Slerp(f.localRotation, _aFingers[i].localRotation, w1); }
+            float op = U(0.10f, 0.22f, 0.30f, 0.42f); if (op > 0.01f) FamsReload.Curl(f => f == 4 ? (-20f * op, -10f * op, 0f) : (-30f * op, -20f * op, -10f * op));   // 弾倉へ近づく間は指を開いておく
+            Grips.Ar75Mag(_mag, _tac ? U(0.26f, 0.42f, 1.84f, 1.98f) : U(0.26f, 0.42f, 9f, 10f));   // 弾倉を持っている間は、弾倉の幅に合わせた握り
+            if (!lever) return; if (t < Go || _seat == null) { _seat = HandPath.Get(w.transform); if (t < Go) return; }
+            // 弾倉を押し込んだ手 → レバーをつまむ → 引く → 放して、左の外側を回って構えへ（前は手が機関部の上に乗るだけで、引く動きも見えなかった。ユーザー指摘 2026-12-24）
+            LeverForTest = pl; var hook = new HandPath.Pose { P = LevP, R = LevR, E = LevE, F = LevF };
+            HandPath.Put(w.transform, t < Rel ? HandPath.At(_seat, hook, Up, Mathf.SmoothStep(0f, 1f, (t - Go) / (On - Go))).Shift(new Vector3(0f, 0f, -Travel * pl)) : HandPath.At(hook.Shift(new Vector3(0f, 0f, -Travel)), idle, Back, Mathf.SmoothStep(0f, 1f, (t - Rel) / (Len - 0.04f - Rel))));
         }
-        static Vector3 BackTac = new(-0.115f, 0.02f, 0f), BackEmpty = new(-0.085f, 0f, 0f);
-        static readonly Vector3 LeverAt = new(-0.027f, 0.036f, -0.094f);   // レバーの左の端（模型は中心から 29mm）。-0.014 では指先が機関部に 17mm 入っていた
-        static Vector3 _tip; static bool _tipOk;
-        static Vector3 TipIn()   // 手首から見た指先（人差し指と親指）
-        {
-            if (_tipOk) return _tip; Vector3 v = Vector3.zero; int n = 0;
-            foreach (var f in _aFingers) if (f != null && (f.name == "Left_IndexDistal" || f.name == "Left_ThumbDistal")) { v += Quaternion.Inverse(_aHand.rotation) * (f.position - _aHand.position); n++; }
-            _tip = n > 0 ? v / n * 1.12f : new Vector3(0f, 0f, 0.1f); _tipOk = true; Core.Log($"[nw] AR75 finger tips {_tip:F3} from {n}"); return _tip;
-        }
+        static readonly Vector3 BackTac = new(-0.115f, 0.02f, 0f), BackEmpty = new(-0.085f, 0f, 0f);
+        // レバーの手：Go 弾倉から離れる・On つまむ・Rel 放す（音に合わせた時刻）。銃の座標
+        const float Go = 1.86f, On = 2.34f, Rel = 2.625f, Travel = 0.032f; static HandPath.Pose _seat; public static float LeverForTest;
+        static readonly Vector3 LevP = new(-0.11300f, -0.02747f, -0.11428f), LevE = new(-0.13211f, -0.16634f, -0.33748f); static readonly Quaternion LevR = new(-0.08823f, -0.86121f, -0.47942f, 0.14380f);
+        static readonly Quaternion[] LevF = { new(0.94619f, -0.29877f, 0.12109f, 0.02816f), new(0.98860f, 0.12030f, -0.08796f, 0.02156f), new(0.98404f, 0.15235f, -0.08562f, 0.03346f), new(0.91050f, -0.37880f, 0.08215f, 0.14404f), new(0.94949f, 0.24469f, -0.13949f, 0.13835f), new(0.91568f, 0.34826f, -0.16630f, 0.11224f), new(0.85280f, -0.50500f, 0.00778f, 0.13287f), new(0.95625f, 0.19444f, -0.17286f, 0.13379f), new(0.82348f, 0.47497f, -0.27700f, 0.13983f), new(0.85390f, -0.49983f, -0.01256f, 0.14447f), new(0.97250f, -0.00036f, -0.19680f, 0.12457f), new(0.85451f, 0.36036f, -0.36359f, 0.08810f), new(-0.35151f, 0.70126f, -0.14368f, 0.60335f), new(-0.47332f, 0.13071f, -0.30433f, 0.81625f), new(-0.50441f, -0.06667f, -0.59400f, 0.62313f) };   // 人差し指と中指をレバーの前、親指を後ろに当ててつまむ（research/rh/arpinch.py。人差し指だけで引くのは変、とユーザー指摘 2026-12-24）
+        static readonly HandPath.Way Up = new(new(-0.0139f, 0.0128f, -0.0180f), new(0.0159f, 0.0974f, 0.0915f), 32f), Back = new(new(-0.0538f, -0.0416f, 0.0381f), new(-0.0261f, -0.0845f, -0.0746f), 40f);
     }
 }

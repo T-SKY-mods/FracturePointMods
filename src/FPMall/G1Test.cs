@@ -77,6 +77,7 @@ namespace FPMall
         {
             var s = new List<(string, Action)>();
             Wait(s, 4, "wait hub");
+            if (int.TryParse(Environment.GetEnvironmentVariable("FP_MALL_Q0"), out var q0)) { s.Add(("first quality", () => { QualTest.Apply(q0); QualTest.Diag(q0); })); Wait(s, 3); }   // その画質のまま始めたときの見た目
             s.Add(("start run", () =>
             {
                 try { Type.GetType("FPRarity.EndlessBoss, FPRarity")?.GetField("ForceNormalForTest", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.SetValue(null, true); } catch { }

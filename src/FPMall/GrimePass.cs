@@ -92,6 +92,7 @@ namespace FPMall
                         var bx = Ex(P(cl, "Cardboard_Box", U(r, -0.22f, 0.22f), U(r, -0.18f, 0.18f), U(r, 0f, 360f)));
                         if (bx == null) continue;
                         if (k == 0) bx.transform.localRotation = Quaternion.Euler(0f, U(r, 0f, 360f), 90f);   // 横倒し
+                        { var lb0 = LocalBounds(bx.transform, g.transform); bx.transform.localPosition += Vector3.up * (0.002f - lb0.min.y); }   // 底の中心で回るので下半分が床に埋まっていた（2026-12-24）
                         // play2：箱どうし・棚と 10〜25 cm 重なっていた → 空いていなければ置かない
                         //   部屋は作る間は非表示で物理の問い合わせが効かない → 置いた物の箱（部屋の座標）で見る
                         var bb = LocalBounds(bx.transform, g.transform); bb.Expand(-0.03f); bool clash = false;
@@ -142,11 +143,9 @@ namespace FPMall
                 var l = Lib.CC0(g, "ph_mounted_fluorescent_lights", false); if (l != null) { l.transform.localPosition = new Vector3(p.x, ch - 0.02f, p.z); l.transform.localRotation = Quaternion.Euler(0f, 90f, 0f); }
                 Panel(new Vector3(p.x, ch - 0.075f, p.z)); return new Vector3(p.x, ch - 0.95f, p.z);
             }
-            // 高い天井：ケーブルで下げた笠つきの灯り（本体は自作の単純な筒と笠）
-            float y = 3.9f; Lib.Tube(g, "lamp cable", new Vector3(p.x, (ch + y + 0.2f) / 2f, p.z), ch - y - 0.2f, 0.016f, 1, DarkSteel);
-            var hl = Lib.CC0(g, "ph_hanging_industrial_lamp", false);
-            if (hl != null) { hl.transform.localPosition = Vector3.zero; var lb = LocalBounds(hl.transform, g.transform); hl.transform.localPosition = new Vector3(p.x - lb.center.x, y + 0.22f - lb.max.y, p.z - lb.center.z); return new Vector3(p.x, y + 0.12f - lb.size.y, p.z); }
-            return new Vector3(p.x, y, p.z);
+            // 高い天井：天井に埋め込んだ平らな照明（2026-12-24 ユーザー指定：ケーブルで下げた工場の笠つきの灯りはモールに無い）。天窓の下は空の光なので器具なし。光の高さは前と同じ（明るさを変えない）
+            if (ch < H - 0.01f) Panel(new Vector3(p.x, ch - 0.012f, p.z));
+            return new Vector3(p.x, 2.665f, p.z);
         }
         static int PosterOf(string type) => type switch { "Pharmacy" => 0, "Grocery" => 1, "Electronics" => 2, "Bank" => 4, "Apparel" => 5, "Outdoor" => 6, "FoodCourt" => 7, _ => 3 };
         static void Poster(GameObject o, Vector3 c, Vector3 n, int k)
