@@ -52,18 +52,19 @@ Nine mods in one package. Install once, then turn each mod on or off in **Settin
 - While aiming, handgun bullets go where the sights point
 
 ### New weapon mod (FPNewWeapon)
-Adds five main weapons, each with its own magazine and its own tuned gunshot.
+Adds six main weapons, each with its own magazine and its own tuned gunshot.
 
 | Weapon | Type | Magazine | Fire rate | Character |
 |---|---|---|---|---|
 | **UNP45** | .45 ACP submachine gun | 25 | ~600 rpm | Slow but hard-hitting, very little recoil. Slow to aim |
-| **Vityag** | 9mm submachine gun | 30 | ~720 rpm | Lowest recoil of the five and quick to aim. Lighter hits |
+| **Vityag** | 9mm submachine gun | 30 | ~720 rpm | Lowest recoil of the six and quick to aim. Lighter hits |
 | **AR75** | 5.7mm, magazine on top | 50 | ~800 rpm | Big magazine and rifle-like bullet speed. Strong recoil |
-| **SG 552** | short 5.56mm assault rifle | 30 | ~700 rpm | Hardest hit per shot of the five, and the strongest recoil |
+| **SG 552** | short 5.56mm assault rifle | 30 | ~700 rpm | Hard-hitting, with the strongest recoil of the six |
 | **FAMS** | 5.56mm bullpup assault rifle | 30 | ~1200 rpm | Very fast fire. Lighter hits and slow to aim |
+| **PM40** | old-school 9mm submachine gun | 30 | ~450 rpm | Slow, but the hardest hit per shot of the six. Recoil climbs up and to the right. Fairly quick to aim |
 
 - Base rarity: Vityag is Rare, the others are Elite. Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
-- They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS)
+- They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS, no grip or stock on the PM40)
 - New weapons are kept in `UserData\FPNewWeapon`, not in the game's save. They disappear while the mod is off or removed and come back with it. **Deleting that folder deletes the new weapons you own**
 
 ### Endless tuning mod (FPEndless)
@@ -142,18 +143,19 @@ Details: `README.txt` in the zip.
 - ハンドガンはエイム中、照準どおりに弾が飛びます
 
 ### 新武器mod（FPNewWeapon）
-メイン武器を 5 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。
+メイン武器を 6 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。
 
 | 武器 | 種類 | 装弾数 | 連射速度 | 特徴 |
 |---|---|---|---|---|
 | **UNP45** | .45 ACP サブマシンガン | 25 | 約 600rpm | 連射はゆっくりでも 1 発が重く、反動はとても小さめ。構えるのは遅め |
-| **Vityag** | 9mm サブマシンガン | 30 | 約 720rpm | 反動は 5 丁で一番小さく、構えるのも速い。1 発は軽め |
+| **Vityag** | 9mm サブマシンガン | 30 | 約 720rpm | 反動は 6 丁で一番小さく、構えるのも速い。1 発は軽め |
 | **AR75** | 5.7mm、銃の上に寝かせるマガジン | 50 | 約 800rpm | 大容量で、弾速はライフル並み。反動は大きめ |
-| **SG 552** | 5.56mm の短いアサルトライフル | 30 | 約 700rpm | 1 発の威力は 5 丁で一番。反動も一番大きい |
+| **SG 552** | 5.56mm の短いアサルトライフル | 30 | 約 700rpm | 1 発が重く、反動は 6 丁で一番大きい |
 | **FAMS** | 5.56mm ブルパップ型アサルトライフル | 30 | 約 1200rpm | とても速い連射。1 発は軽めで、構えるのは遅い |
+| **PM40** | 昔ながらの 9mm サブマシンガン | 30 | 約 450rpm | 連射はゆっくりでも 1 発の威力は 6 丁で一番。反動は右上へ流れる。構えるのはやや速め |
 
 - 元のレアリティは Vityag がレア、ほかはエリートです。ショップで買えるほか、エンドレスの床や武器箱・ボス部屋・サバイバルの武器箱・モールの武器部屋から出ます
-- マズル・グリップ・サイト・レーザー・マガジン・ストックを付けられます（FAMS はストックなし）
+- マズル・グリップ・サイト・レーザー・マガジン・ストックを付けられます（FAMS はストックなし、PM40 はグリップとストックなし）
 - 新武器はゲームのセーブではなく `UserData\FPNewWeapon` に保存します。MOD をオフにしたり外したりしている間は消え、戻すと返ってきます。**このフォルダを消すと、持っている新武器はなくなります**
 
 ### エンドレス調節mod（FPEndless）
@@ -199,7 +201,7 @@ C# (MelonLoader 0.7.3 / Il2CppInterop / Harmony). Build notes: [docs/BUILD.txt](
 
 ## Credits / クレジット
 - 3D models: free models from Sketchfab (CC BY 4.0 / CC0), edited. Authors and links / 作者とリンク: [docs/CREDITS_FPCustom.txt](docs/CREDITS_FPCustom.txt), [docs/CREDITS_FPRarity.txt](docs/CREDITS_FPRarity.txt)
-- The five new weapons, main-weapon stocks and more: edited from "Low Poly Modular Weapon Bundle - Pack Alpha" by KK Models (Unity Asset Store, standard EULA; built into the mod, not shipped as model files) / 新武器 5 丁とメイン武器のストックなど: KK Models「Low Poly Modular Weapon Bundle - Pack Alpha」（Unity Asset Store、標準 EULA。MOD に組み込み、モデルのファイルとしては配布していません）
+- The six new weapons, main-weapon stocks and more: edited from "Low Poly Modular Weapon Bundle - Pack Alpha" by KK Models (Unity Asset Store, standard EULA; built into the mod, not shipped as model files) / 新武器 6 丁とメイン武器のストックなど: KK Models「Low Poly Modular Weapon Bundle - Pack Alpha」（Unity Asset Store、標準 EULA。MOD に組み込み、モデルのファイルとしては配布していません）
 - Some models are edited versions of the game's own models / 一部のモデルは、ゲームのモデルを加工したものです
 - Made with the help of AI (Claude) / AI（Claude）の支援で作成
 

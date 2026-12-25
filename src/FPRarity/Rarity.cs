@@ -223,6 +223,7 @@ namespace FPRarity
         const int Sg552Id = 90004; const float Sg552Damage = 1.219f;   // 新武器mod の SG 552：反動が大きい分を見てレジェンダリーの平均 265。他のレアリティも同じ割合（2026-12-24 ユーザー指定。前は 1.305 = 288）
         const int Unp45Id = 90001; const float Unp45Damage = 1.205f;   // 新武器mod の UNP45：レジェンダリーの平均 247。他のレアリティも同じ割合（2026-12-23 ユーザー指定）
         const int FamsId = 90005; const float FamsDamage = 1.256f;   // 新武器mod の FAMS：反動が大きい分を見てレジェンダリーの平均 147（2026-12-24 ユーザー指定。前は 1.555 = 181。コントロールを 69 → 64 に下げた分のダメージの上乗せ 2% は引いてある）
+        const int Pm40Id = 90006; static readonly float[] Pm40Damage = { 1.02f, 1.02f, 1.02f, 1.02f, 1.205f };   // 新武器mod の PM40：平均 エリート 250・レジェンダリー 300（2026-12-25 ユーザー指定。レジェンダリーだけ 1 発の上限に当たるので、同じ倍率だとエリートと差が付かない）
         static (float oldBase, float newBase, float oldSpecial)? ChangeV17(int id) => id switch { Ar75Id => (173f, 167f, 1.18f), Sg552Id => (280f, 206f, 1.305f), FamsId => (140f, 114f, 1.523f), _ => null };   // newBase は FPNewWeapon の Guns.cs の Damage と同じ値
         public static float SpecialDamage(int weaponId, Tier tier) => weaponId switch
         {
@@ -234,6 +235,7 @@ namespace FPRarity
             Sg552Id => Sg552Damage,
             Unp45Id => Unp45Damage,
             FamsId => FamsDamage,
+            Pm40Id => Pm40Damage[(int)tier],
             Hunter32Id => Hunter32Damage[(int)tier],
             Hunter12Id => Hunter12Damage[(int)tier],
             _ => 1f,

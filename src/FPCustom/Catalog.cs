@@ -47,10 +47,11 @@ namespace FPCustom
             [35] = new[] { "suppressor", "pd90_supp", "muzzle_brake", "flash_hider", "bipod", "sr20_scope", "laser", "laser_blue", "laser_green" },                                                    // SR-20S（ボルトアクション。スコープは最初のまま）
             [36] = new[] { "suppressor", "pd90_supp", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "vertical_grip", "angled_grip", "kac_grip", "stubby_grip", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe", "stock_glcore",
                            "m16t_scope", "holo", "ak_sight", "ace_sight", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // M16 Tactical（Burris は付けない：ユーザー指定 2026-12-19 3 回目）
+            [90006] = new[] { "suppressor", "pd90_supp", "muzzle_brake", "arrowhead", "flash_cone", "flash_hider", "pd90_dot", "holo", "ak_sight", "ace_sight", "m16t_scope", "sr20_scope", "laser", "laser_blue", "laser_green", "ext_mag", "fast_mag" },   // PM40（新武器mod）：サイト・サイドレール・マズル・マガジンだけ（2026-12-25 ユーザー指定）
             [37] = new[] { "p_suppressor", "p_pd90_supp", "p_compensator", "p_arrowhead", "p_linear_comp", "p_flash_hider", "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock", "p_dot", "p_light", "p_laser", "p_laser_blue", "p_laser_green", "p_ext_mag", "p_fast_mag" },           // F-57（サプレッサーは最初から付いている。外せる。ハンマーの無い形なので VP70 ストックも）
         };
         // 見た目の位置を確かめた Update 23 の武器
-        public static readonly HashSet<int> Fitted = new() { 30, 31, 32, 33, 34, 35, 36, 37, 90001, 90002, 90003, 90004, 90005 };
+        public static readonly HashSet<int> Fitted = new() { 30, 31, 32, 33, 34, 35, 36, 37, 90001, 90002, 90003, 90004, 90005, 90006 };
 
         // レーザーの色違い（色相だけ。明るさ・濃さはゲームの赤の光線のまま）
         public static readonly UnityEngine.Color BlueBeam = new(0.10f, 0.35f, 1f), GreenBeam = new(0.15f, 1f, 0.20f);

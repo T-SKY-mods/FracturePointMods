@@ -38,6 +38,8 @@ namespace FPCustom
         static string GivenFile => Path.Combine(Main.Dir, "debug_given.txt");
         static bool Given(int id) { try { return File.Exists(GivenFile) && File.ReadAllLines(GivenFile).Contains(id.ToString()); } catch { return false; } }
         static bool OnlyNew() { try { return File.ReadAllText(Path.Combine(Main.Dir, "debug")).Trim() == "new"; } catch { return false; } }
+        static int _helper = -1;    // 付与の間だけ手に持つ銃（本編は、手持ちが 1 丁だけだと保管庫へ移せない。2026-12-25）
+        static bool _waitLogged;
         static int _pending = -1;   // 手持ちに入れて、保管庫へ移すのを待っている武器
 
         public static void Tick()
@@ -57,7 +59,22 @@ namespace FPCustom
                 }
                 bool only = OnlyNew();
                 var w = Tracker.Inv.WeaponData.Weapons.ToArray().FirstOrDefault(x => Catalog.Eligible(x) && (!only || x.Id >= FirstNewId)
+                    && !(only && Tracker.Held.Any(h => h.Roll.WeaponId == x.Id))   // 手に持っている物は、保管庫へしまわれてから渡す
                     && (only && !Given(x.Id) || !Tracker.Stash.Any(r => r.WeaponId == x.Id) && !Tracker.Held.Any(h => h.Roll.WeaponId == x.Id)));
+                if (w == null && only)
+                {
+                    if (_helper >= 0) { Refs.Bag.MoveWeaponToStash(Tracker.ItemById(_helper)); Main.Log($"[debug] helper {Tracker.NameOf(_helper)} -> stash"); _helper = -1; return; }
+                    var left = Tracker.Held.Where(h => h.Roll.WeaponId >= FirstNewId && !Given(h.Roll.WeaponId)).Select(h => Tracker.NameOf(h.Roll.WeaponId)).ToArray();
+                    if (left.Length > 0) { if (!_waitLogged) Main.Log("[debug] in hand, given once stashed: " + string.Join(", ", left)); _waitLogged = true; return; }
+                }
+                if (w != null && only && Tracker.Held.Count <= 1)
+                {
+                    var big = Tracker.Held.Any(h => Tracker.ItemById(h.Roll.WeaponId)?.Type == WeaponItem.SlotType.Big);
+                    var hw = Tracker.Inv.WeaponData.Weapons.ToArray().FirstOrDefault(x => Catalog.Eligible(x) && x.Id < FirstNewId && !Tracker.Held.Any(h => h.Roll.WeaponId == x.Id)
+                        && Tracker.ItemById(x.Id) is { } hi && (hi.Type == WeaponItem.SlotType.Small) == big);
+                    if (hw == null || !Tracker.Inv.AddWeapon(Tracker.ItemById(hw.Id))) { _done = true; Main.Log("[debug] no helper weapon could be added"); return; }
+                    _helper = hw.Id; Main.Log($"[debug] helper {hw.GetName()} in hand"); return;
+                }
                 if (w == null) { _done = true; Main.Log(only ? "[debug] every new weapon is in the stash or in hand" : "[debug] every weapon is in the stash or in hand"); return; }
                 if (only)   // 手持ちは動かさず、レジェンダリーで保管庫へ直接。弾の入った弾倉も 2 本（保管庫の武器と一緒に入る枠）
                 {

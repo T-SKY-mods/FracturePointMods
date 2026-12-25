@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using FPModOption;
@@ -54,7 +54,7 @@ namespace FPNewWeapon
             a.Hand.rotation = rot;
         }
 
-        public static void Before(Component animator) { Pd90Reload.Restore(); FamsReload.Restore(); Grips.Undo(); }
+        public static void Before(Component animator) { Pd90Reload.Restore(); FamsReload.Restore(); Pm40Reload.Restore(); Grips.Undo(); }
 
         public static void After(Component animator)
         {
@@ -65,6 +65,7 @@ namespace FPNewWeapon
         {
             if (g.Bullpup) { FamsReload.Hold(w); Grips.Hold(w, g.Id); if (FamsReload.Running) FamsReload.Apply(w, animator.transform); return; }
             Grips.Hold(w, g.Id);
+            if (g.MagHold) { Pm40Reload.Hold(w); if (Pm40Reload.Running) Pm40Reload.Apply(w); return; }
             if (g.Pd90Reload) { if (Pd90Reload.Running) Pd90Reload.Apply(w, animator.transform); return; }
             if (g.Id == 90001) { if (!Grips.RawLeftForTest) UnpHand.Apply(w); return; }
             Grips.Reload(w, g.Id);
@@ -172,23 +173,26 @@ namespace FPNewWeapon
         }
         // 構えへ戻る道：MPS-5 の手はハンドガードの上から下りてくるので、太い UNP45 では指が 7〜9mm 銃を通り抜けていた（ユーザー指摘 2026-12-24）→ 左の外側を回って、下から握る
         //   段階 0 構え・1 弾倉を持っている・2 弾倉を入れてレバーを叩きに行く（空のときだけ）・3 構えへ戻る
-        static readonly HandPath.Way Tac = new(new(-0.1091f, -0.0336f, -0.0139f), new(-0.0006f, -0.0079f, 0.0221f), 20f), Emp = new(new(-0.0882f, -0.1830f, -0.0195f), new(-0.0472f, -0.0119f, 0.0062f), 59f);
+        //   道と持ち方の値は GripWay（グリップの種類ごと。research/rh/gway.py が作る）
         const float BackTime = 0.42f;
-        static int _step; static IntPtr _homeOf; static bool _tac; static float _still, _k, _top, _fade; static Vector3 _at, _rest = new(-0.0026f, -0.0685f, 0.1065f); static HandPath.Pose _idle, _shown, _from; static readonly HandPath.Pose[] _known = new HandPath.Pose[2]; public static int HomeForTest; public static bool LogForTest = Environment.GetEnvironmentVariable("FP_UNP_LOG") == "1";
+        static int _step; static IntPtr _homeOf; static bool _tac; static float _still, _k, _top, _fade; static Vector3 _at, _rest = new(-0.0026f, -0.0685f, 0.1065f); static HandPath.Pose _idle, _shown, _from; static readonly HandPath.Pose[] _known = new HandPath.Pose[3]; static int _kind;   // _kind：0 グリップなし・1 縦のグリップ（バーティカル・スタビー・KAC）・2 アングル
+        public static int HomeForTest; public static bool LogForTest = Environment.GetEnvironmentVariable("FP_UNP_LOG") == "1";
         static void Home(Transform root, Transform h, float n)
         {
             var p = root.InverseTransformPoint(h.position); var mag = root.InverseTransformPoint(_mag.position);
             if (_homeOf != _of) { _homeOf = _of; _step = 0; _still = 0f; _shown = null; _idle = null; }
-            bool grip = root.Find("FPC_vgrip") != null || root.Find("FPC_agrip") != null; if (_idle == null && _step == 0) _idle = _known[grip ? 1 : 0];   // 持ち替えてすぐのリロード：前に覚えた同じ持ち方を使う
+            // 戻る先は、いま付いているグリップの持ち方。前は「グリップなしの手の近く」でしか覚えなかったので、グリップを付けると覚えられず、グリップなしの位置へ戻ってから握り直していた（ユーザー指摘 2026-12-25）
+            int kind = root.Find("FPC_vgrip") != null ? 1 : root.Find("FPC_agrip") != null ? 2 : 0; if (_step == 0 && (_idle == null || kind != _kind)) { _kind = kind; _idle = _known[kind] ?? GripWay.Idle[kind]; }
             _still = (p - _at).sqrMagnitude < 9e-8f ? _still + Time.deltaTime : 0f; _at = p;
-            if (_step < 3 && _still > 0.15f && n < 0.01f && (p - AtHold).magnitude < 0.09f) { _step = 0; _idle = _known[grip ? 1 : 0] = HandPath.Get(root); _rest = mag; }
+            if (_step < 3 && _still > 0.15f && n < 0.01f && (p - (kind == 0 ? AtHold : GripWay.Idle[kind].P)).magnitude < (kind == 0 ? 0.09f : 0.05f)) { _step = 0; _kind = kind; _idle = _known[kind] = HandPath.Get(root); _rest = mag; }
             if (_step == 0 && _idle != null && n > 0.9f && (mag - _rest).magnitude > 0.04f) { _step = 1; _tac = ReloadSpeed.TacticalRunning; }
             else if (_step == 1 && n < 0.985f && (mag - _rest).magnitude < 0.004f) { if (_tac) Go(); else { _step = 2; _top = -1f; } }
             else if (_step == 2) { _top = Mathf.Max(_top, p.y); if (_top > 0.055f && p.y < _top - 0.002f && p.y < 0.061f) Go(); }
+            if (_step == 3 && _k >= 1f && n > 0.5f) _step = 0;   // 戻り終わってすぐ次のリロードが始まった（本編の手は、リロードが終わってからグリップへ移る。着くまで待つので、その間のため）
             if (_step == 3)
             {
-                _k += Time.deltaTime * ReloadSpeed.CurrentSpeed / BackTime; if (_k >= 1f && ((p - _idle.P).magnitude < 0.003f || _k > 2f)) _fade += Time.deltaTime / 0.12f;
-                if (_fade >= 1f) _step = 0; else HandPath.Put(root, HandPath.At(_from, _idle, _tac ? Tac : Emp, Mathf.SmoothStep(0f, 1f, _k)), 1f - _fade);
+                _k += Time.deltaTime * ReloadSpeed.CurrentSpeed / BackTime; if (_k >= 1f && ((p - _idle.P).magnitude < 0.003f || _k > 5f)) _fade += Time.deltaTime / 0.12f;
+                if (_fade >= 1f) _step = 0; else HandPath.Put(root, HandPath.At(_from, _idle, (_tac ? GripWay.Tac : GripWay.Emp)[_kind], Mathf.SmoothStep(0f, 1f, _k)), 1f - _fade);
             }
             _shown = _step is 1 or 2 ? HandPath.Get(root) : null;
             if (LogForTest && Time.frameCount % 6 == 0) Core.Log($"[unp] step {_step} n {n:0.00} o {HoldForTest:0.00} hand {p * 1000f:F0} mag {(mag - _rest).magnitude * 1000f:0} still {_still:0.00} idle {_idle != null} tac {_tac} k {_k:0.00} dt {Time.deltaTime:0.000}");
@@ -322,8 +326,9 @@ namespace FPNewWeapon
         static readonly Vector3 BackTac = new(-0.115f, 0.02f, 0f), BackEmpty = new(-0.085f, 0f, 0f);
         // レバーの手：Go 弾倉から離れる・On つまむ・Rel 放す（音に合わせた時刻）。銃の座標
         const float Go = 1.86f, On = 2.34f, Rel = 2.625f, Travel = 0.032f; static HandPath.Pose _seat; public static float LeverForTest;
-        static readonly Vector3 LevP = new(-0.11300f, -0.02747f, -0.11428f), LevE = new(-0.13211f, -0.16634f, -0.33748f); static readonly Quaternion LevR = new(-0.08823f, -0.86121f, -0.47942f, 0.14380f);
-        static readonly Quaternion[] LevF = { new(0.94619f, -0.29877f, 0.12109f, 0.02816f), new(0.98860f, 0.12030f, -0.08796f, 0.02156f), new(0.98404f, 0.15235f, -0.08562f, 0.03346f), new(0.91050f, -0.37880f, 0.08215f, 0.14404f), new(0.94949f, 0.24469f, -0.13949f, 0.13835f), new(0.91568f, 0.34826f, -0.16630f, 0.11224f), new(0.85280f, -0.50500f, 0.00778f, 0.13287f), new(0.95625f, 0.19444f, -0.17286f, 0.13379f), new(0.82348f, 0.47497f, -0.27700f, 0.13983f), new(0.85390f, -0.49983f, -0.01256f, 0.14447f), new(0.97250f, -0.00036f, -0.19680f, 0.12457f), new(0.85451f, 0.36036f, -0.36359f, 0.08810f), new(-0.35151f, 0.70126f, -0.14368f, 0.60335f), new(-0.47332f, 0.13071f, -0.30433f, 0.81625f), new(-0.50441f, -0.06667f, -0.59400f, 0.62313f) };   // 人差し指と中指をレバーの前、親指を後ろに当ててつまむ（research/rh/arpinch.py。人差し指だけで引くのは変、とユーザー指摘 2026-12-24）
-        static readonly HandPath.Way Up = new(new(-0.0139f, 0.0128f, -0.0180f), new(0.0159f, 0.0974f, 0.0915f), 32f), Back = new(new(-0.0538f, -0.0416f, 0.0381f), new(-0.0261f, -0.0845f, -0.0746f), 40f);
+        // PM40 と同じ：手の甲を上にしてかぶせ、握りこぶしの横の穴（人差し指と親指の輪）にレバーを通して引く（2026-12-25 ユーザー指定。research/pm40/arhood.py・path7r.py。前のつまむ手は backup/before_pm40_lever_1225）
+        static readonly Vector3 LevP = new(-0.12615f, -0.01791f, -0.09279f), LevE = new(-0.34870f, -0.13314f, -0.13072f); static readonly Quaternion LevR = new(0.37219f, 0.89034f, 0.10375f, 0.24083f);
+        static readonly Quaternion[] LevF = { new(0.94219f, -0.30925f, 0.12594f, 0.02794f), new(0.90177f, 0.37827f, -0.20748f, 0.02611f), new(0.68552f, 0.65744f, -0.31151f, 0.02828f), new(0.95115f, -0.26930f, 0.04267f, 0.14482f), new(0.85727f, 0.45837f, -0.20322f, 0.11702f), new(0.61712f, 0.73264f, -0.28205f, 0.05337f), new(0.89842f, -0.41491f, -0.02642f, 0.14138f), new(0.90674f, 0.34313f, -0.21306f, 0.12122f), new(0.68767f, 0.64764f, -0.30550f, 0.11977f), new(0.91292f, -0.37368f, -0.07898f, 0.14391f), new(0.87713f, 0.35039f, -0.32041f, 0.07212f), new(0.64296f, 0.63717f, -0.42288f, 0.04227f), new(-0.21016f, 0.84795f, -0.37439f, 0.31089f), new(-0.60255f, 0.34842f, -0.47935f, 0.53457f), new(-0.64705f, 0.27930f, -0.63102f, 0.32425f) };
+        static readonly HandPath.Way Up = new(new(-0.0169f, 0.0108f, -0.0341f), new(-0.0097f, 0.0954f, 0.0855f), 30f), Back = new(new(-0.0391f, -0.0588f, 0.0852f), new(-0.0236f, -0.1009f, -0.0978f), 26f);
     }
 }

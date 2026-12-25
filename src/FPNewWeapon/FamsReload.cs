@@ -21,6 +21,41 @@ namespace FPNewWeapon
         static Key[] _gun = { new(0f, 0f, 0f, 0f), new(0.40f, -0.03f, 0.17f, 0.08f, -22f, -12f, -45f), new(0.51f, -0.03f, 0.17f, 0.08f, -22f, -12f, -46f), new(0.63f, -0.03f, 0.18f, 0.08f, -24f, -12f, -45f), new(1.3f, -0.03f, 0.172f, 0.08f, -22f, -12f, -46f), new(1.9f, -0.03f, 0.17f, 0.08f, -22f, -12f, -45f), new(2.04f, -0.03f, 0.184f, 0.078f, -24f, -12f, -45f), new(2.16f, -0.03f, 0.17f, 0.08f, -22f, -12f, -45f), new(2.73f, 0.01f, -0.01f, 0.06f, -8f, -4f, -14f), new(2.85f, 0.01f, -0.01f, 0.06f, -8f, -4f, -14f), new(3.00f, 0.01f, -0.014f, 0.04f, -10f, -4f, -14f), new(3.11f, 0.01f, -0.01f, 0.062f, -7f, -4f, -13f), new(3.66f, 0f, 0f, 0f) };
         // 弾倉（差さった位置からのずれ。銃から見て）
         static Key[] _magK = { new(0.48f, 0f, 0f, 0f), new(0.59f, -0.006f, -0.05f, 0.004f, 0f, 0f, -3f), new(0.77f, -0.075f, -0.19f, 0f, 8f, 0f, -16f), new(1.02f, -0.19f, -0.42f, -0.06f, 20f, 0f, -34f), new(1.34f, -0.19f, -0.42f, -0.04f, 20f, 0f, -34f), new(1.66f, -0.05f, -0.13f, 0.006f, 5f, 0f, -12f), new(1.82f, -0.008f, -0.062f, 0.003f, 0f, 0f, -3f), new(1.94f, 0f, -0.018f, 0f), new(2.04f, 0f, 0f, 0f) };
+        // ---- 躍動感のある動き（2026-12-25 ユーザー指摘「全ての動きが一定で人間味を感じない」）----
+        //   前の動きは、銃の傾く速さが本編の半分以下で、39% の時間ほぼ止まっていた（AKSU 9%・M16 0%。research/fmot/an.py）。
+        //   銃：振り上げの行き過ぎ・弾倉を抜くときに引かれる・差し込み口をのぞく・押し込みで跳ねる・レバーで引かれて前へ戻る、を付ける。弾倉と手の、銃から見た道筋はほぼ前のまま（めり込みを増やさない）
+        //   戻すには：UserData\FPNewWeapon\fams_reload_old.txt を置く（次のリロードから前の動き）か、Lively の既定を false にする
+        public static bool Lively = true; static bool _live = true; static float _amp = 1f, _phase;
+        static readonly Key[] _gunL = { new(0f, 0f, 0f, 0f), new(0.07f, 0.004f, -0.007f, -0.004f, 1.6f, 0.5f, 2.5f), new(0.30f, -0.034f, 0.180f, 0.080f, -26f, -14f, -53f), new(0.43f, -0.028f, 0.163f, 0.080f, -19f, -10f, -42f), new(0.50f, -0.029f, 0.167f, 0.080f, -21f, -11f, -44f),
+            new(0.61f, -0.040f, 0.148f, 0.082f, -14f, -15f, -35f), new(0.76f, -0.024f, 0.180f, 0.076f, -27f, -8f, -52f), new(0.98f, -0.031f, 0.164f, 0.082f, -20f, -12f, -40f), new(1.22f, -0.022f, 0.156f, 0.086f, -17f, -6f, -33f), new(1.50f, -0.036f, 0.176f, 0.077f, -25f, -17f, -55f), new(1.72f, -0.030f, 0.166f, 0.080f, -20f, -13f, -47f),
+            new(1.93f, -0.032f, 0.158f, 0.082f, -17f, -14f, -50f), new(2.05f, -0.025f, 0.184f, 0.075f, -28f, -9f, -40f), new(2.17f, -0.031f, 0.163f, 0.081f, -18f, -12f, -47f), new(2.27f, -0.026f, 0.160f, 0.080f, -21f, -10f, -43f),
+            new(2.60f, 0.014f, -0.018f, 0.064f, -3f, -1f, -5f), new(2.78f, 0.009f, -0.006f, 0.058f, -10f, -5f, -17f), new(2.99f, 0.013f, -0.020f, 0.032f, -14f, -9f, -23f), new(3.05f, 0.013f, -0.019f, 0.034f, -13f, -8f, -22f), new(3.13f, 0.007f, -0.002f, 0.071f, -3f, -1f, -7f), new(3.24f, 0.010f, -0.010f, 0.050f, -9f, -4f, -13f),
+            new(3.52f, -0.002f, -0.010f, -0.004f, 2.4f, 1f, 4f), new(3.64f, 0.001f, 0.002f, 0.002f, -0.7f, 0f, -1f), new(3.75f, 0f, 0f, 0f) };
+        // 弾倉：こじってから一気に抜く。新しい弾倉は速く持ってきて、口の手前で一度合わせ、ためてから押し込む（入り口より中の道筋は前と同じ、まっすぐ）
+        static readonly Key[] _magL = { new(0.46f, 0f, 0f, 0f), new(0.54f, -0.001f, -0.012f, 0.001f, 0f, 0f, -0.5f), new(0.62f, -0.008f, -0.062f, 0.004f, 0f, 0f, -4f), new(0.74f, -0.078f, -0.195f, 0f, 9f, 0f, -17f), new(0.95f, -0.19f, -0.42f, -0.06f, 22f, 0f, -36f), new(1.30f, -0.19f, -0.42f, -0.04f, 20f, 0f, -36f),
+            new(1.55f, -0.052f, -0.135f, 0.006f, 7f, 0f, -14f), new(1.68f, -0.020f, -0.088f, 0.004f, 1f, 0f, -4f), new(1.80f, -0.007f, -0.060f, 0.003f, 0f, 0f, -3f), new(1.89f, 0f, -0.026f, 0f), new(1.97f, 0f, -0.021f, 0f), new(2.04f, 0f, 0f, 0f) };
+        // 当たったときの揺れ（弾倉が抜ける・入る・レバーが戻る）：すぐ消える振動。t0・強さ（度）
+        static readonly (float t, float a)[] _hits = { (0.60f, 1.3f), (2.04f, 2.2f), (3.10f, 1.9f) };
+        // 出だしが速く、終わりに落ち着く緩急
+        internal static float Snap(float t, float a, float b) { float u = Mathf.Clamp01((t - a) / (b - a)); u = 1f - Mathf.Pow(1f - u, 1.45f); return Mathf.SmoothStep(0f, 1f, u); }
+        // Snap で動く手が、前の緩急（Ease a0〜b0）のどの時刻と同じ所にいるか
+        static float Old(float t, float a, float b, float a0, float b0) { float u = Mathf.Clamp01((t - a) / (b - a)); return a0 + (b0 - a0) * (1f - Mathf.Pow(1f - u, 1.45f)); }
+        static float Bump(float t, float a, float m, float b) => t < m ? Mathf.SmoothStep(0f, 1f, (t - a) / (m - a)) : 1f - Mathf.SmoothStep(0f, 1f, (t - m) / (b - m));
+        // 弾倉をつかむ直前・離した直後・構えに戻る直前の一瞬だけ、かすめる指を開く（持っている間の形は変えない。research/fmot/open.py で計算）
+        static void Clear(float t)
+        {
+            float i0 = Bump(t, 0.28f, 0.335f, 0.43f), th = Bump(t, 0.25f, 0.32f, 0.40f), i1 = _tac ? 0f : Bump(t, 2.14f, 2.19f, 2.28f), i2 = _tac ? Bump(t, 2.10f, 2.165f, 2.25f) : 0f, h = _tac ? 0f : Bump(t, 3.34f, 3.42f, 3.50f);
+            if (i0 + th + i1 + i2 + h <= 0f) return; float a = -10f * i1, b = -14f * i0 - 20f * i1 - 34f * i2;
+            Curl(f => f == 0 ? (a, b, 0.7f * b) : f == 4 ? (-9f * h, 18f * th, 18f * th) : (0f, 0f, 0f));
+        }
+        static void Life(float t, float end, ref Vector3 p, ref Quaternion r)
+        {
+            float shake = 0f; foreach (var h in _hits) if (t > h.t) { float x = t - h.t; shake += h.a * Mathf.Exp(-13f * x) * Mathf.Sin(58f * x); }
+            // 支える腕の小さな揺れ（毎回少し違う）。始めと終わりは 0
+            float w = Mathf.SmoothStep(0f, 1f, t / 0.35f) * Mathf.SmoothStep(0f, 1f, (end - t) / 0.45f), a = Mathf.Sin(7.3f * t + _phase), b = Mathf.Sin(11.9f * t + 1.7f * _phase), c = Mathf.Sin(5.1f * t + 2.3f * _phase);
+            r = r * Quaternion.Euler(shake + w * (0.9f * a + 0.4f * b), w * 0.7f * c, -0.7f * shake + w * (1.2f * c - 0.5f * b)); p += new Vector3(0.0012f * c, 0.0015f * a, -0.0006f * shake) * w;
+        }
+
         // 左手：弾倉をつかむ位置（弾倉の中心から手首まで。銃から見て）、レバーに掛ける位置（レバーから手首まで）と手の向き
         static Vector3 _grab = new(-0.05f, -0.08f, -0.008f), _grabTurn = new(0f, 20f, 0f), _hook = new(-0.124f, 0.01f, -0.0627f), _hookY = new(0.7392f, -0.0925f, 0.6671f), _hookX = new(-0.5843f, 0.4043f, 0.7036f), _elbow = new(-0.14f, -0.22f, -0.10f);
         static float _pull = 0.085f;
@@ -124,7 +159,7 @@ namespace FPNewWeapon
             float h = k[i + 1].T - k[i].T, u = (t - k[i].T) / h, u2 = u * u, u3 = u2 * u;
             return (2 * u3 - 3 * u2 + 1) * f(k[i]) + (u3 - 2 * u2 + u) * h * Tan(i) + (3 * u2 - 2 * u3) * f(k[i + 1]) + (u3 - u2) * h * Tan(i + 1);
         }
-        static (Vector3 p, Quaternion r) At(Key[] k, float t)
+        internal static (Vector3 p, Quaternion r) At(Key[] k, float t)
         {
             if (t <= k[0].T) return (k[0].P, Quaternion.Euler(k[0].R)); if (t >= k[^1].T) return (k[^1].P, Quaternion.Euler(k[^1].R)); int i = 0; while (t > k[i + 1].T) i++;
             return (new(Cubic(k, i, t, x => x.P.x), Cubic(k, i, t, x => x.P.y), Cubic(k, i, t, x => x.P.z)), Quaternion.Euler(Cubic(k, i, t, x => x.R.x), Cubic(k, i, t, x => x.R.y), Cubic(k, i, t, x => x.R.z)));
@@ -136,6 +171,7 @@ namespace FPNewWeapon
         public static void Start(DemoWeapon w)
         {
             if (!Ready) return; Restore(); _w = w; _quit = false; _pc = w._playablesController?.TryCast<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSPlayablesController>(); _clip = w.reloadClip?.clip;
+            _live = Lively && !File.Exists(Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "FPNewWeapon", "fams_reload_old.txt")); _amp = UnityEngine.Random.Range(0.92f, 1.08f); _phase = UnityEngine.Random.Range(0f, 6.28f);
             _t = 0f; _first = true; _tac = false; ReachForTest = 0f; GripGap = 0f; _mag = w.transform.Find("FAMS_mag"); _handle = w.transform.Find("FAMS_handle");
         }
         // 右手：弾倉がグリップのすぐ後ろにあるので、手首を外へ少し回し、ひじを右へ開いて、前腕を弾倉の右横に通す（構え・照準・リロードの全部）
@@ -174,9 +210,16 @@ namespace FPNewWeapon
             if (_first) { _first = false; _tac = ReloadSpeed.TacticalRunning; } else _t += Time.deltaTime * ReloadSpeed.CurrentSpeed;
             if (FreezeForTest >= 0f) { _t = FreezeForTest; _tac = TacForTest; }
             if (_t >= (_tac ? Cut + Back : End)) { Stop(); return; }
-            float t = _t, back = _tac ? Ease(t, Cut, Cut + Back) : 0f; var bone = w.transform.parent; _p0 = w.transform.localPosition; _r0 = w.transform.localRotation;
+            float t = _t, back = _tac ? (_live ? Snap(t, Cut, Cut + Back) : Ease(t, Cut, Cut + Back)) : 0f; var bone = w.transform.parent; _p0 = w.transform.localPosition; _r0 = w.transform.localRotation;
             // 銃：グリップの所を中心に傾ける。右手は銃に付いたまま
-            var (gp, gr) = At(_gun, _tac ? Mathf.Min(t, Cut) : t); gp = Vector3.Lerp(gp, Vector3.zero, back); gr = Quaternion.Slerp(gr, Quaternion.identity, back);
+            var (gp, gr) = At(_live ? _gunL : _gun, _tac ? Mathf.Min(t, _live ? 2.27f : Cut) : t); if (_live) gr = Quaternion.SlerpUnclamped(Quaternion.identity, gr, 1f + (_amp - 1f) * 0.6f);
+            gp = Vector3.Lerp(gp, Vector3.zero, back); gr = Quaternion.Slerp(gr, Quaternion.identity, back);
+            if (_live)
+            {
+                Life(t, _tac ? Cut + Back : End, ref gp, ref gr);
+                // 弾が残っているとき：構えに戻った勢いで少し沈んでから止まる
+                if (_tac && t > Cut) { float x = (t - Cut) / Back, d = Mathf.Sin(Mathf.PI * Mathf.Clamp01((x - 0.35f) / 0.65f)); d *= d; gp += new Vector3(0f, -0.007f * d, -0.004f * d); gr = Quaternion.Euler(2.2f * d, 0f, 3f * d) * gr; }
+            }
             var hr = Hands.Right.Hand; var hl = Hands.Left.Hand; Vector3 In(Transform x) => w.transform.InverseTransformPoint(x.position); Quaternion Rin(Transform x) => Quaternion.Inverse(w.transform.rotation) * x.rotation;
             var rp = In(hr); var rr = Rin(hr); var lp0 = In(hl); var lr0 = Rin(hl); var el0 = bone.InverseTransformPoint(Hands.Left.Low.position);
             var piv = _p0 + _r0 * Pivot; w.transform.localPosition = piv + gp + gr * (_p0 - piv); w.transform.localRotation = gr * _r0; _moved = true;
@@ -184,11 +227,11 @@ namespace FPNewWeapon
             float sh = Ease(t, 0.06f, 0.42f) * (_tac ? 1f - back : 1f - Ease(t, 3.13f, 3.66f)); _up = Hands.Right.Up; _up0 = _up.localPosition; _up.position += bone.TransformVector(_shoulder * sh);
             var rw = w.transform.TransformPoint(rp); Hands.Reach(Hands.Right, rw, w.transform.rotation * rr, rw + w.transform.rotation * _open); GripGap = Mathf.Max(GripGap, (hr.position - rw).magnitude);
             // 弾倉・レバー
-            var (mp, mr) = At(_magK, t); float pull = _tac ? 0f : _pull * Ease(t, 2.81f, 2.98f) * (1f - Mathf.Clamp01((t - 3.05f) / 0.05f));
+            var (mp, mr) = At(_live ? _magL : _magK, t); float pull = _tac ? 0f : _pull * Ease(t, 2.81f, 2.98f) * (1f - Mathf.Clamp01((t - 3.05f) / 0.05f));
             var seat = MagAt; Parts(mp + seat - mr * seat, mr, pull);
             // 左手（銃から見て）：構え → 弾倉 →（空のとき）レバー → 構え
             var gripP = seat + mp + mr * (_solid ? GripP - seat : _grab); var gripR = mr * (_solid ? GripR : Quaternion.Euler(_grabTurn) * _gripRot);
-            float a = Ease(t, 0.06f, 0.45f), leave = _tac ? back : Ease(t, 2.14f, 2.71f), home = _tac ? 0f : Ease(t, 3.11f, 3.59f);   // レバーと弾倉の時刻はリロードの音に合わせた（抜く 0.48・引く 2.83〜2.95・戻る 3.10）
+            float a = _live ? Snap(t, 0.05f, 0.44f) : Ease(t, 0.06f, 0.45f), leave = _tac ? back : _live ? Snap(t, 2.15f, 2.73f) : Ease(t, 2.14f, 2.71f), home = _tac ? 0f : _live ? Snap(t, 3.12f, 3.62f) : Ease(t, 3.11f, 3.59f);   // レバーと弾倉の時刻はリロードの音に合わせた（抜く 0.48・引く 2.83〜2.95・戻る 3.10）
             var hookR = Quaternion.LookRotation(Vector3.Cross(_hookX, _hookY), _hookY); var hookP = LeverAt + new Vector3(0f, 0f, -pull) + _hook - hookR * Palm; if (_solid) { hookR = HookR; hookP = HookP - new Vector3(0f, 0f, pull); }
             Vector3 lp; Quaternion lr; (lp, lr) = Along(_in, lp0, lr0, gripP, gripR, a);
             if (leave > 0f) { (lp, lr) = _tac ? Along(_back, gripP, gripR, lp0, lr0, leave) : Along(_up2, gripP, gripR, hookP, hookR, leave); }
@@ -205,10 +248,12 @@ namespace FPNewWeapon
             else if (leave > 0f) { shape = Ease(leave, 0.35f, 0.7f); open = Ease(leave, 0f, way.F0) * (1f - Ease(leave, way.F1, 1f)); hold = 1f; }
             else { open = 1f - Ease(a, way.F1, 1f); hold = Ease(a, 0f, way.F0); }
             for (int i = 0; i < _fingers.Length; i++) { var f = Hands.Left.Fingers[i]; f.localRotation = Quaternion.Slerp(f.localRotation, Quaternion.Slerp(Quaternion.Slerp(_fingers[i], _hookF[i], shape), _openF[i], open), hold); }
+            if (_live) Clear(t);
             // 縦のグリップ：閉じた指がグリップを突き抜けないよう、離す時と戻す時は指を開いたまま通し、最後に握る（research/fams の openv2.py）
             if (w.transform.Find("FPC_vgrip") != null)
             {
-                float e = _tac ? Cut + Back : 3.62f, u = _tac ? e - 0.25f : e - 0.33f, v = -48f * Mathf.Max(Ease(t, 0f, 0.07f) * (1f - Ease(t, 0.18f, 0.30f)), Ease(t, u, u + 0.08f) * (1f - Ease(t, e - 0.08f, e)));
+                float q = !_live ? t : t < 0.5f ? Old(t, 0.05f, 0.44f, 0.06f, 0.45f) : _tac ? (t > Cut ? Old(t, Cut, Cut + Back, Cut, Cut + Back) : t) : t > 3.12f ? Old(t, 3.12f, 3.62f, 3.11f, 3.59f) + Mathf.Max(0f, t - 3.62f) : t;   // 手が同じ所にいたときの、前の動きの時刻
+                float e = _tac ? Cut + Back : 3.62f, u = _tac ? e - 0.25f : e - 0.33f, v = -48f * Mathf.Max(Ease(q, 0f, 0.07f) * (1f - Ease(q, 0.18f, 0.30f)), Ease(q, u, u + 0.08f) * (1f - Ease(q, e - 0.08f, e)));
                 if (v < -0.1f) Curl(f => f == 4 ? (v * -0.6f, v * -0.3f, 0f) : (v, v * 0.6f, v * 0.3f));
             }
         }

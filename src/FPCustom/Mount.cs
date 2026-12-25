@@ -325,6 +325,11 @@ namespace FPCustom
                 FitTable.Nudge(root, lg, id, sr.Id);
                 // 動く部分に付ける武器（Double-12 の折れる銃身）：その骨の子に（位置はそのまま）
                 if (lg != null && LaserBody.TryGetValue(id, out var lb) && root.Find(lb) is { } lbt) lg.transform.SetParent(lbt, true);
+                if (lg != null && !sr.Pistol && Fits.SideRails.TryGetValue(id, out var rail))
+                {
+                    var rg = ModelLoader.Spawn("rail_riser", root, inst.layer); rg.name = Prefix + "siderail";
+                    rg.transform.localPosition = rail.At; rg.transform.localRotation = Quaternion.Euler(0f, 0f, -90f); rg.transform.localScale = new Vector3(0.53f, 0.53f, rail.Length);
+                }
                 if (lg != null) added.Add(sr.Id);
                 else Main.Log($"[mount] {sr.Id}: game part not found");
             }

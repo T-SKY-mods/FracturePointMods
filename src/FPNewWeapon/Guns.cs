@@ -27,7 +27,7 @@ namespace FPNewWeapon
         public FireSound.Tone Tone;
         // 遊底：Ride＝骨に付けて動かす量の割合、Cycle＝撃ったときに自分で往復させる距離
         public float Ride = 1f, Cycle; public Vector3 PullShift;   // リロードの最後にハンドルを引く右手をずらす量
-        public bool Pd90Reload, Bullpup; public Vector3 View;   // View：構えたときの銃の位置（本編の武器ごとの設定に足す。x 右・y 上・z 前）
+        public bool Pd90Reload, Bullpup, MagHold /* 構えで左手が弾倉を握る（PM40） */; public Vector3 View;   // View：構えたときの銃の位置（本編の武器ごとの設定に足す。x 右・y 上・z 前）
 
         public string Prefix => Name.Replace(" ", "");
         public string PrefabName => Prefix + "_" + Id;
@@ -82,9 +82,24 @@ namespace FPNewWeapon
             Parts = new[] { ("body", "", ""), ("muz", "", ""), ("front", "", ""), ("rear", "", ""), ("handle", "", ""), ("mag", "", "") },
             Tone = new() { Pitch = 1.04f, Low = 0.22f, Thump = 0.18f, ThumpHz = 78f, Cut = 6900f, Clack1 = 0.022f, Clack2 = 0.044f, Clack = 1.1f, Seed = 8400, From = 21 },
         };
+        // PM40（2026-12-25 ユーザー指定）：9x19 のサブマシンガン。450rpm・高威力。反動はやや大きく右上へ流れる。構えはやや速い。左手は弾倉を握る（Pm40Reload.cs）
+        static readonly Gun Pm40 = new()
+        {
+            Id = 90006, Donor = 11, LootLike = 27, AmmoLike = 27 /* 9x19 */, FeelLike = 27, Name = "PM40", Key = "pm40", Rarity = RarityData.LootRarity.Elite,
+            Damage = 233f /* エリートの平均。レジェンダリーの平均 300 */, FireRate = 450f, BulletSpeed = 600f, AimSpeed = 2.64f, Weight = 3.9f, Caliber = 9f, Rounds = 30, Price = 7200, MagPrice = 45, Ergo = 64, Control = 48,
+            KickPivot = new(-0.0078f, -0.0566f, 0.1320f), RecoilH = new(-0.3f, 1.8f) /* 右へ流れる */, RecoilV = new(-1.9f, -2.7f), Muzzle = new(0f, 0.006f, 0.457f), Port = new(0.0185f, 0.012f, 0.178f), Aim = new(-0.0006f, 0.0302f, -0.2350f), Sight = new(0f, 0.0304f), HandShift = new(0.0013f, -0.1294f, 0.0225f), Cycle = 0.085f, MagHold = true,
+            Parts = new[] { ("body", "", ""), ("muz", "", ""), ("stock", "", ""), ("front", "", ""), ("rear", "", ""), ("handle", "", ""), ("trigger", "", ""), ("mag", "", "") },
+            Tone = new() { From = 27, With = 33, Mix = new FireSound.Layer[]   // MPS-5 を土台に PP-41 の機械音を重ね、MP40 に寄せる（2026-12-25 ユーザーが候補 A を選択。research/pm40/lay.py）
+            {
+                new() { Gain = 0.95f, Pitch = 0.90f, Hi = 11000f, Hold = 0.05f, Tau = 0.05f, Floor = 0.22f },
+                new() { Gain = 0.45f, Pitch = 0.90f, Lo = 300f, Hi = 1500f, Hold = 0.05f, Tau = 0.045f, Floor = 0.15f } /* こもった中音 */,
+                new() { Src = 1, Gain = 0.60f, Pitch = 0.86f, Lo = 1500f, Hi = 12000f, Hold = 0.03f, Tau = 0.025f, Floor = 0.05f },
+                new() { Src = 1, Gain = 1.6f, Pitch = 0.86f, Lo = 1100f, Hi = 8000f, At = 0.078f, A = 0.118f, B = 0.152f, Tau = 9f, Floor = 0f } /* ボルトが下がりきる音：Pm40Reload の BackT と同じころ */,
+            } },
+        };
         static (string, string, string)[] AkParts(string bolt) => new[] { ("body", "", ""), ("muz", "", ""), ("stock", "", ""), ("front", "", ""), ("rear", "", ""), (bolt, Ak + "Charge", "Charge"), ("mag", Ak + "Mag", "Mag") };
 
-        public static readonly Gun[] All = { Unp45, Vityag, Ar75, Sg552, Fams };
+        public static readonly Gun[] All = { Unp45, Vityag, Ar75, Sg552, Fams, Pm40 };
         public static Gun Of(int id) { foreach (var g in All) if (g.Id == id) return g; return null; }
         public static bool Is(int id) => Of(id) != null;
         public static bool In(string text) { foreach (var g in All) if (text.Contains(g.Id.ToString())) return true; return false; }
@@ -108,8 +123,8 @@ namespace FPNewWeapon
             var src = item(g.Donor); var like = item(g.AmmoLike)?.Weapon;
             var w = UnityEngine.Object.Instantiate(src.Weapon.gameObject, Holder.transform); w.name = g.PrefabName;
             var dw = w.GetComponent<DemoWeapon>();
-            Dress(g, w.transform); Values(g, w, dw, like, item(g.FeelLike)?.Weapon, item(g.Tone.From >= 0 ? g.Tone.From : g.AmmoLike)?.Weapon, item(g.ShakeLike)?.Weapon); Points(g, w.transform, dw);
-            if (g.Pd90Reload) Pd90Reload.Setup(dw, item(34)?.Weapon); if (g.Bullpup) FamsReload.Setup(dw);
+            Dress(g, w.transform); Values(g, w, dw, like, item(g.FeelLike)?.Weapon, item(g.Tone.From >= 0 ? g.Tone.From : g.AmmoLike)?.Weapon, item(g.ShakeLike)?.Weapon, item(g.Tone.With)?.Weapon); Points(g, w.transform, dw);
+            if (g.Pd90Reload) Pd90Reload.Setup(dw, item(34)?.Weapon); if (g.Bullpup) FamsReload.Setup(dw); if (g.MagHold) Pm40Reload.Setup(dw);
             var pickup = Clone(g, src.Prefab, "Pickup"); Dress(g, pickup.transform);
             g.Item = new WeaponItem
             {
@@ -152,10 +167,10 @@ namespace FPNewWeapon
 
         static T Own<T>(T src, string name) where T : UnityEngine.Object { var c = UnityEngine.Object.Instantiate(src); c.name = name; c.hideFlags = HideFlags.DontUnloadUnusedAsset; return c; }
 
-        static void Values(Gun g, GameObject w, DemoWeapon dw, DemoWeapon like, DemoWeapon feel, DemoWeapon voice, DemoWeapon shake)
+        static void Values(Gun g, GameObject w, DemoWeapon dw, DemoWeapon like, DemoWeapon feel, DemoWeapon voice, DemoWeapon shake, DemoWeapon voice2)
         {
             dw.fireRate = g.FireRate; dw.supportsAuto = true; dw.supportsBurst = false;
-            if (voice != null) FireSound.Add(g, dw, voice);   // 同じ種類の弾の銃声を加工して独自の音に
+            if (voice != null) FireSound.Add(g, dw, voice, voice2);   // 同じ種類の弾の銃声を加工して独自の音に
             if (feel != null) { dw.recoilData = feel.recoilData; dw.cameraShake = shake?.cameraShake ?? feel.cameraShake; }
             // 反動の回転の中心は武器の根元から見た位置なので、元の武器と目の高さ・前後が違う分だけ動かす。借りたままだと、撃っている間サイトが着弾点から 1.3〜5 度外れた（既存の武器は 0.3〜0.6 度。ユーザー指摘 2026-12-23）
             if (g.KickPivot is { } kp && dw.recoilData != null) { var rd = Own(dw.recoilData, "Recoil_" + g.Prefix); rd.aimPivotOffset = kp; dw.recoilData = rd; }
@@ -245,16 +260,20 @@ namespace FPNewWeapon
 
         // ---------- 遊底 ----------
         const float CycleTime = 0.075f;
-        static DemoWeapon _w; static Gun _g; static Transform _bolt, _bone, _root; static Vector3 _bolt0; static float _bone0; static int _ammo = -1; static float _fired = -1f;
-        public static float MaxBack;   // 確認用：ボルトが下がった最大の距離
+        static DemoWeapon _w; static Gun _g; static Transform _bolt, _bone, _root; static Vector3 _bolt0; static float _bone0; static int _ammo = -1; static float _fired = -1f, _loaded; static bool _open;   // _open：撃ち切って遊底が後ろで止まっている（UNP45、実銃の UMP と同じ）
+        // 撃った合図：銃声が鳴った瞬間（Main の Sound_Post が数える）。弾の減りで見ると、弾が減らない射撃場で動かない（2026-12-25 ユーザー指摘）
+        public static int Shots; public static IntPtr SoundPtr; static int _shots;
+        public static float BackForTest, MaxBack;   // 確認用：ボルトが下がった最大の距離
         // 骨が後ろへ動いた距離（手の補正が使う）
         public static float PullNow(DemoWeapon w) { var b = w.transform.Find(Ak + "Charge"); return b == null ? 0f : Mathf.Max(0f, M(Hold["Charge"]).GetColumn(3).z - w.transform.InverseTransformPoint(b.position).z); }
+        // 銃声の合図。合図が来ないとき（銃声が無いなど）は弾の減りで見る。弾が 1 コマ遅れて減っても 2 回に数えない
+        public static bool Fired(ref int seen, int before, int now, float last) { bool s = Shots != seen && before != 0; seen = Shots; return s || before > 0 && now == before - 1 && (last < 0f || Time.time - last > 0.04f); }
         public static void LateTick()
         {
-            var w = Weapons.Active(); var g = w == null ? null : Of(Weapons.IdOf(w)); if (g == null) { _w = null; _g = null; return; }
+            var w = Weapons.Active(); var g = w == null ? null : Of(Weapons.IdOf(w)); if (g == null) { _w = null; _g = null; SoundPtr = IntPtr.Zero; return; } SoundPtr = w.fireSound?.Pointer ?? IntPtr.Zero;
             if (_w == null || _w.Pointer != w.Pointer)
             {
-                _w = w; _g = g; _root = w.transform; _ammo = -1; _fired = -1f; _bolt = _bone = null;
+                _w = w; _g = g; _root = w.transform; _ammo = -1; _shots = Shots; _fired = -1f; _open = w.SelectedMag != null && w.SelectedMag.AmmoCount == 0; _bolt = _bone = null; if (g.MagHold) return;
                 string bone = g.Id == 90001 ? Mp5 + "Root/bolt" : g.Pd90Reload || g.Bullpup ? null : Ak + "Charge", bolt = g.Id == 90001 ? Mp5 + "Root/UNP45_bolt" : g.Pd90Reload || g.Bullpup ? null : Ak + "Charge/" + g.Prefix + "_bolt";
                 if (bone == null) return;
                 _bone = _root.Find(bone); _bolt = _root.Find(bolt); if (_bolt == null || _bone == null) return;
@@ -265,12 +284,15 @@ namespace FPNewWeapon
             if (g.Cycle > 0f)
             {
                 // UNP45：ハンドルを引いた分だけ後ろへ。撃つと一往復
-                back = Mathf.Min(back, g.Cycle); int a = w.SelectedMag?.AmmoCount ?? -1; if (_ammo > 0 && a == _ammo - 1) _fired = Time.time; _ammo = a;
-                if (_fired >= 0f) { float k = (Time.time - _fired) / CycleTime; if (k >= 1f) _fired = -1f; else back = Mathf.Max(back, g.Cycle * (k < 0.4f ? k / 0.4f : (1f - k) / 0.6f)); }
+                back = Mathf.Min(back, g.Cycle); int a = w.SelectedMag?.AmmoCount ?? -1; if (Fired(ref _shots, _ammo, a, _fired)) _fired = Time.time; if (_ammo == 1 && a == 0) _open = true; _ammo = a;
+                // リロードでハンドルが後ろまで引かれたら、そこからはハンドルと一緒に前へ戻る。引かないまま弾が入っていたら 4 秒で閉じる
+                if (a <= 0) _loaded = Time.time; if (back > g.Cycle * 0.95f || Time.time - _loaded > 4f) _open = false;
+                if (_fired >= 0f) { float k = (Time.time - _fired) / CycleTime; if (k >= 1f) _fired = -1f; else back = Mathf.Max(back, g.Cycle * (k < 0.4f ? k / 0.4f : _open ? 1f : (1f - k) / 0.6f)); }
+                if (_open && _fired < 0f) back = g.Cycle;
                 _bolt.localPosition = _bolt0 + _bolt.parent.InverseTransformVector(_root.TransformVector(new Vector3(0f, 0f, -back)));
             }
             else { _bolt.localPosition = _bolt0 + _bone.InverseTransformVector(_root.TransformVector(new Vector3(0f, 0f, back * (1f - g.Ride)))); back *= g.Ride; }   // 骨の動く距離は AK の物なので、この銃の溝の長さに縮める
-            if (back > MaxBack) MaxBack = back;
+            BackForTest = back; if (back > MaxBack) MaxBack = back;
         }
     }
 }

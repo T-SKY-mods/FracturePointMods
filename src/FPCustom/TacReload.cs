@@ -36,7 +36,7 @@ namespace FPCustom
             Add(Ak, 0, 2, 3, 4, 11, 12, 14, 16, 17, 18, 19, 90002, 90004);
             Add(Ar, 10, 15, 20, 21, 36);
             Add(Pistol, 1, 5, 6, 7, 8, 9, 13, 22, 23, 24, 25, 37);
-            Add(Mps, 27, 28, 29, 90001); Add(Mp9, 32); Add(Pp41, 33); Add(Pd90, 34); Add(Ar75, 90003); Add(Fams, 90005); Add(Sr20, 35);
+            Add(Mps, 27, 28, 29, 90001); Add(Mp9, 32); Add(Pp41, 33); Add(Pd90, 34); Add(Ar75, 90003); Add(Fams, 90005, 90006); Add(Sr20, 35);
         }
 
         public static bool OffForTest;

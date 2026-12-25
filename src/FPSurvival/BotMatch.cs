@@ -304,7 +304,7 @@ namespace FPSurvival
                 if (low.Contains("saiga")) { w.Range = 14f; w.Mag = 8; w.Reload = 2.8f; muzzle *= 4f; }
                 else if (low.Contains("751") || low.Contains("howa")) { w.Range = 90f; w.Mag = 5; w.Reload = 3f; }
                 else if (low.Contains("pkp")) { w.Mag = 100; w.Reload = 5f; w.Range = 60f; }
-                else if (low.Contains("mp5") || low.Contains("unp45") || low.Contains("vityag") || low.Contains("ar75")) { w.Range = 30f; }
+                else if (low.Contains("mp5") || low.Contains("unp45") || low.Contains("vityag") || low.Contains("ar75") || low.Contains("pm40")) { w.Range = 30f; }
                 // Update 23 の武器：二連銃（2 発ずつ・散弾。ダメージは 2 発分の合計）、ボルトアクション
                 else if (low.Contains("double barrel")) { w.Range = 14f; w.Mag = 2; w.Reload = 3f; }
                 else if (low.Contains("sr20")) { w.Range = 90f; w.Mag = 5; w.Reload = 3f; }
@@ -312,7 +312,7 @@ namespace FPSurvival
                 w.Damage = muzzle * 0.82f;
                 w.Kick = Mathf.Lerp(0.14f, 0.02f, Mathf.Clamp01(wi.Control / 100f));
                 // 構えと反動（ゲームのエルゴノミクス・コントロールの値から）
-                w.Kind = (low.Contains("saiga") || low.Contains("double barrel")) ? "shotgun" : (low.Contains("751") || low.Contains("howa") || low.Contains("sr20")) ? "sniper" : low.Contains("pkp") ? "lmg" : sub ? "pistol" : (low.Contains("mp5") || low.Contains("unp45") || low.Contains("vityag") || low.Contains("ar75") || low.Contains("aksu") || low.Contains("vector") || low.Contains("uzi") || low.Contains("p90") || low.Contains("mp9") || low.Contains("ppsh")) ? "smg" : "rifle";
+                w.Kind = (low.Contains("saiga") || low.Contains("double barrel")) ? "shotgun" : (low.Contains("751") || low.Contains("howa") || low.Contains("sr20")) ? "sniper" : low.Contains("pkp") ? "lmg" : sub ? "pistol" : (low.Contains("mp5") || low.Contains("unp45") || low.Contains("vityag") || low.Contains("ar75") || low.Contains("pm40") || low.Contains("aksu") || low.Contains("vector") || low.Contains("uzi") || low.Contains("p90") || low.Contains("mp9") || low.Contains("ppsh")) ? "smg" : "rifle";
                 w.Ergo = wi.Ergonomic;
                 float ergo01 = Mathf.Clamp01(wi.Ergonomic / 100f);
                 float baseAds = w.Kind switch { "sniper" => 0.45f, "lmg" => 0.5f, "shotgun" => 0.3f, "smg" => 0.22f, "pistol" => 0.16f, _ => 0.3f };

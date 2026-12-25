@@ -52,6 +52,7 @@ namespace FPNewWeapon
                 // 手の補正と AR75 のリロード（入らなければ AR75 も元の武器のリロードのまま）
                 var fa = typeof(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator);
                 Hands.Hooked = SafePatcher.Patch(HarmonyInstance, fa, "LateUpdate", null, nameof(Rig_Pre), nameof(Rig_Post), typeof(Main)) && SafePatcher.Patch(HarmonyInstance, typeof(Il2CppDemo.Scripts.Runtime.Item.Weapon), "OnReload", null, null, nameof(Reload_Post), typeof(Main));
+                if (!SafePatcher.Patch(HarmonyInstance, typeof(FireSoundController), "Fire", null, null, nameof(Sound_Post), typeof(Main))) Core.Log("[nw] gunshot hook missing: bolts follow the ammo count");
                 Active = true;
                 // 武器の一覧を読む前に足す
                 P(typeof(SavesManager), "Load", nameof(Early), null);
@@ -70,12 +71,13 @@ namespace FPNewWeapon
         public override void OnLateUpdate()
         {
             if (!Active || CoopGuard.Off) return;
-            try { if (!FireSound.Tick()) ModelLoader.LoadNext(); Guns.LateTick(); Pd90Reload.LateTick(); FamsReload.LateTick(); } catch (Exception e) { Core.LogOnce("nw-bolt", "[nw] bolt: " + e.Message); }
+            try { if (!FireSound.Tick()) ModelLoader.LoadNext(); Guns.LateTick(); Pd90Reload.LateTick(); FamsReload.LateTick(); Pm40Reload.LateTick(); } catch (Exception e) { Core.LogOnce("nw-bolt", "[nw] bolt: " + e.Message); }
         }
 
         static void Rig_Pre(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator __instance) { try { Hands.Before(__instance); } catch (Exception e) { Core.LogOnce("nw-hand0", "[nw] hands: " + e); } }
         static void Rig_Post(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator __instance) { try { Hands.After(__instance); } catch (Exception e) { Core.LogOnce("nw-hand", "[nw] hands: " + e); } }
-        static void Reload_Post(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance, bool __result) { try { if (!__result) return; var g = Guns.Of(FPModOption.Weapons.IdOf(__instance)); if (g == null) return; if (g.Pd90Reload) Pd90Reload.Start(__instance); if (g.Bullpup) FamsReload.Start(__instance); } catch (Exception e) { Core.LogOnce("nw-rel", "[nw] reload: " + e); } }
+        static void Sound_Post(FireSoundController __instance) { if (__instance.Pointer == Guns.SoundPtr) Guns.Shots++; }
+        static void Reload_Post(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance, bool __result) { try { if (!__result) return; var g = Guns.Of(FPModOption.Weapons.IdOf(__instance)); if (g == null) return; if (g.Pd90Reload) Pd90Reload.Start(__instance); if (g.Bullpup) FamsReload.Start(__instance); if (g.MagHold) Pm40Reload.Start(__instance); } catch (Exception e) { Core.LogOnce("nw-rel", "[nw] reload: " + e); } }
 
         // ---------- 武器の一覧・弾倉の一覧・床の抽選に足す ----------
         static void Early()

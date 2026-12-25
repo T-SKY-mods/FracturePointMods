@@ -141,6 +141,8 @@ namespace FPCustom
             // UNP45（新武器mod）：もとからある上のレール
             // Vityag・AR75・SG 552：上のレールの歯の上
             [90002] = new Spot { Z = -0.098f, BaseY = 0.0450f }, [90003] = new Spot { Z = -0.093f, BaseY = 0.0529f, Hide = new[] { "AR75_rear", "AR75_front" } }, [90004] = new Spot { Z = -0.018f, BaseY = 0.0508f }, [90005] = new Spot { X = 0.0016f, Z = -0.045f, BaseY = 0.1168f, Hide = new[] { "FAMS_rear", "FAMS_front" } },
+            // PM40：機関部の筒の上、照門の後ろに短いレール（サイトを付けたときだけ出る）
+            [90006] = new Spot { Z = -0.060f, BaseY = 0.0265f, Parts = new[] { new Part { Model = "rail_riser", Pos = new Vector3(0f, 0.0215f, -0.060f), Scale = new Vector3(0.53f, 0.53f, 0.55f) } } },
             [90001] = new Spot { Z = 0.055f, BaseY = 0.001f, Body = "mp5/Armature/Root" },
             // MPS-5 系：MP5 用のクローマウント
             // Viper M5A3：MPS-5 と同じ模型。最初のホロの台座の高さでは低すぎるので、MPS-5 と同じクローマウントに
@@ -279,7 +281,7 @@ namespace FPCustom
         public static readonly Dictionary<int, float> GunRoll = new();
         // 爪の埋め込み（m）。かさ上げの台に載せたときだけ
         //   2026-12-19 断面の絵で測った値（爪がライザーの上面から Burris 1.3〜1.5mm・ACE 1.1mm 上）。docs/attach_fix.md
-        static readonly Dictionary<(int, string), float> SightDrop = new() { [(90001, "holo")] = 0.0048f, [(90002, "holo")] = 0.0048f, [(90003, "holo")] = 0.0048f, [(90004, "holo")] = 0.0048f, [(90005, "holo")] = 0.0048f, [(90001, "ace_sight")] = 0.0067f, [(90002, "ace_sight")] = 0.0067f, [(90003, "ace_sight")] = 0.0067f, [(90004, "ace_sight")] = 0.0067f, [(90005, "ace_sight")] = 0.0067f,   // 新武器：足の先だけ乗って浮いて見えた（ユーザー指摘 2026-12-23）。本体の底がレールの歯に付くまで下げる
+        static readonly Dictionary<(int, string), float> SightDrop = new() { [(90001, "holo")] = 0.0048f, [(90002, "holo")] = 0.0048f, [(90003, "holo")] = 0.0048f, [(90004, "holo")] = 0.0048f, [(90005, "holo")] = 0.0048f, [(90006, "holo")] = 0.0017f, [(90001, "ace_sight")] = 0.0067f, [(90002, "ace_sight")] = 0.0067f, [(90003, "ace_sight")] = 0.0067f, [(90004, "ace_sight")] = 0.0067f, [(90005, "ace_sight")] = 0.0067f, [(90006, "ace_sight")] = 0.0055f, [(90006, "sr20_scope")] = -0.0012f,   // 新武器：足の先だけ乗って浮いて見えた（ユーザー指摘 2026-12-23）。本体の底がレールの歯に付くまで下げる
             [(33, "holo")] = 0.0017f, [(33, "ace_sight")] = 0.0055f, [(32, "ace_sight")] = 0.0029f,   // ACE：中央のすき間（2.4・3.0mm）＋0.5mm（2026-12-19 ユーザー OK）
              [(33, "sr20_scope")] = -0.0012f };
         static readonly Dictionary<string, float> ClawEmbed = new() { ["sr20_scope"] = 0.0018f, ["ace_sight"] = 0.0014f };
