@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.9.0
+﻿Fracture Point fan MOD set 1.9.1
 =====================================
 
 Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3

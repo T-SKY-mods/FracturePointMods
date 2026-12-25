@@ -41,7 +41,7 @@ namespace FPMall
                 if (ok) Link.MallChance = () => Kit.Failed ? -1f : Floor.ChanceNow;
                 Probe.Register();
                 G1Test.Register();
-                GraphProbe.Register(); PlayTest.Register(); PerfTest.Register(); ReRunTest.Register(); QualTest.Register(); Play6Test.Register(); KitProf.Register(); KeyProbe.Register(); KeycardTest.Register(); ShowTest.Register(); RideTest.Register(); Play7Test.Register();
+                GraphProbe.Register(); PlayTest.Register(); PerfTest.Register(); WalkPerf.Register(); ReRunTest.Register(); QualTest.Register(); Play6Test.Register(); KitProf.Register(); KeyProbe.Register(); KeycardTest.Register(); ShowTest.Register(); RideTest.Register(); Play7Test.Register();
                 if (!ok) Floor.Degrade("the floor hooks could not be installed (game update?)");
                 Log($"loaded, floor hook {(ok ? "ok" : "FAILED")}, chance {Config.Chance}");
             }

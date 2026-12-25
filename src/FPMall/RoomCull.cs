@@ -15,20 +15,38 @@ namespace FPMall
     {
         public static float Max = float.TryParse(Environment.GetEnvironmentVariable("FP_MALL_FAR"), out var f) ? f : 130f;
         public static float Fixed;   // テスト：0 以外ならこの距離に固定
-        sealed class Cam { public Camera c; public float was, wrote; }
+        sealed class Cam { public Camera c; public float was, wrote; public float limit = -1f; }
+        // Camera.layerCullDistances は変換の部品が壊れていて使えない（配列を作れず例外）ので、エンジンの関数を直接呼ぶ。ゲームはこの設定を使わない（全部 0）
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct Span { public IntPtr p; public int n; }
+        [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)] delegate void SetCall(IntPtr cam, ref Span v);
+        static SetCall _set; static bool _noSet; static readonly float[] _dist = new float[32]; public static bool LayersOk => _set != null;
+        static void SetLayers(Camera cam)
+        {
+            if (_noSet) return;
+            try
+            {
+                _set ??= Il2CppInterop.Runtime.IL2CPP.ResolveICall<SetCall>("UnityEngine.Camera::SetLayerCullDistances_Injected"); var h = System.Runtime.InteropServices.GCHandle.Alloc(_dist, System.Runtime.InteropServices.GCHandleType.Pinned);
+                try { var v = new Span { p = h.AddrOfPinnedObject(), n = 32 }; _set(cam.m_CachedPtr, ref v); } finally { h.Free(); }
+            }
+            catch (Exception ex) { _noSet = true; Main.Log("[view] layer distances not available: " + ex.Message); }
+        }
+        public static int Shell = -1; public static float Base = 1000f;   // Shell：遠くまで描くレイヤー（部屋の壁・床・天井と本編の部品が使う物）。ほかのレイヤー（敵・武器・落とし物）はゲームの描画距離で止める。Base：ゲームの描画距離
         static readonly Dictionary<IntPtr, Cam> _cams = new();
-        public static void Tick(Camera cam, float want)
+        public static void Tick(Camera cam, float want, bool limit = false)
         {
             if (cam == null || Max <= 0f) return; float now = cam.farClipPlane;
             if (!_cams.TryGetValue(cam.Pointer, out var e)) { _cams[cam.Pointer] = e = new Cam { c = cam, was = now, wrote = now }; Main.Log($"[view] camera {cam.name} far {now:0}, in the mall up to {Max:0}"); }
             else if (Mathf.Abs(now - e.wrote) > 0.01f) e.was = now;   // ゲームが新しい値を入れた
             if (Fixed > 0f) want = Fixed; float to = Mathf.Max(e.was, Mathf.Min(want, Max));
-            if (Mathf.Abs(now - to) > 0.01f) cam.farClipPlane = to; e.wrote = to;
+            if (Mathf.Abs(now - to) > 0.01f) cam.farClipPlane = to; e.wrote = to; Base = e.was;
+            float lim = limit && to > e.was + 0.01f ? e.was : 0f; if (lim == e.limit) return; if (e.limit < 0f && lim == 0f) { e.limit = 0f; return; }
+for (int i = 0; i < 32; i++) _dist[i] = lim > 0f && (Shell & (1 << i)) == 0 ? lim : 0f; SetLayers(cam); e.limit = lim;
         }
         // モールを出た：変えたままなら戻す（ゲームが新しい値を入れていたら触らない）
         public static void Restore()
         {
             if (_cams.Count == 0) return;
+            foreach (var e in _cams.Values) if (e.c != null && e.limit > 0f) { Array.Clear(_dist, 0, 32); SetLayers(e.c); }
             foreach (var e in _cams.Values) if (e.c != null && Mathf.Abs(e.c.farClipPlane - e.wrote) < 0.01f) { e.c.farClipPlane = e.was; Main.Log($"[view] camera {e.c.name} far back to {e.was:0}"); }
             _cams.Clear();
         }
@@ -37,33 +55,33 @@ namespace FPMall
     // 奥の部屋は、出入口越しに見える向きの範囲にかかる物だけを描く（Cone）。出入口を左右に DoorPad 広げて見るので、目が 1 フレームで動く分は隠れない
     public sealed class RoomCull
     {
-        const float DoorPad = 0.3f; public static bool NoCone; public static int HiddenObjs;   // NoCone：テスト用
-        sealed class Obj { public Renderer r; public float x, z, rad; public bool keep, off; }
+        const float DoorPad = 0.3f, ShellSize = 3f; public static bool NoCone; public static int HiddenObjs;   // NoCone：テスト用
+        sealed class Obj { public Renderer r; public float x, z, rad; public bool keep, off, small; public Bounds b; public int[] near; }   // near：境目に接する部屋（その部屋が見える間は、自分の部屋を止めていても描く）
         struct Cone { public float ax, az, bx, bz; }   // 範囲の両端の内向きの法線
         public static bool Off, Instant;   // テスト：全部描く／待たずに止める
         public static int Swaps; public static int HiddenRooms, HiddenLights;
         sealed class Door { public Vector2 a, b; public int room, other = -1, grp = -1; public Vector3 pos; }
         sealed class Room
         {
-            public Transform t; public Bounds box, full; public List<Obj> rs = new(); public List<Cone> cones = new(); public bool full360; public List<Lamp> lamps = new(); public List<Door> doors = new();
+            public Transform t; public Vector3 p0; public Quaternion q0; public Bounds box, full; public List<Obj> rs = new(); public List<Cone> cones = new(); public bool full360; public List<Lamp> lamps = new(); public List<Door> doors = new();
             public bool shown = true; public float last;
         }
-        sealed class Lamp { public Light l; public Vector3 p; public float r; public bool shadow, hid; }
+        sealed class Lamp { public Light l; public Vector3 p; public float r; public bool shadow, hid, outside; public bool[] touch; }
         readonly List<Room> _rooms = new(); readonly List<Door> _out = new(); readonly List<Bounds> _outBoxes = new(); bool[] _vis; bool _outVis; Vector3 _pos = new(1e9f, 0f, 0f);
         static int Outside => -1;
 
         public static void Build(Transform lp, IEnumerable<Transform> mall)
         {
             if (Environment.GetEnvironmentVariable("FP_MALL_CULL") == "0") return;
-            var c = new RoomCull(); var ptr = new HashSet<IntPtr>();
+            var c = new RoomCull(); var ptr = new HashSet<IntPtr>(); int shell = 0, small = 0;
             foreach (var t in mall)
             {
                 var i = Kit.InfoOf(t.name.Replace("(Clone)", "").Trim()); if (i == null) { Main.Log($"[cull] {t.name}: no size, always drawn"); continue; }
-                var r = new Room { t = t }; ptr.Add(t.Pointer); r.box = Box(t, i); r.full = r.box; c._rooms.Add(r);
+                var r = new Room { t = t, p0 = t.position, q0 = t.rotation }; ptr.Add(t.Pointer); r.box = Box(t, i); r.full = r.box; c._rooms.Add(r);
                 foreach (Renderer x in t.GetComponentsInChildren<Renderer>(true))
                 {
                     if (x == null || Moves(x.transform, t)) continue; var ob = new Obj { r = x, keep = true }; r.rs.Add(ob);
-                    if (x.enabled && x.gameObject.activeInHierarchy) { var b = x.bounds; if (b.size.sqrMagnitude < 3600f) r.full.Encapsulate(b); ob.x = b.center.x; ob.z = b.center.z; ob.rad = new Vector2(b.extents.x, b.extents.z).magnitude; ob.keep = Slides(x.transform, t); }
+                    if (x.enabled && x.gameObject.activeInHierarchy) { var b = x.bounds; if (b.size.sqrMagnitude < 3600f) r.full.Encapsulate(b); ob.x = b.center.x; ob.z = b.center.z; ob.rad = new Vector2(b.extents.x, b.extents.z).magnitude; ob.keep = Slides(x.transform, t); var z = b.size; ob.b = b; float big = Mathf.Max(z.x, Mathf.Max(z.y, z.z)); ob.small = big < ShellSize && !(big >= 0.9f && Edge(b, r.box)); if (!ob.small) shell |= 1 << x.gameObject.layer; else small++; }
                 }
                 foreach (var l in t.GetComponentsInChildren<Light>(true))
                     if (l != null && (l.type == LightType.Point || l.type == LightType.Spot) && !Moves(l.transform, t)) r.lamps.Add(new Lamp { l = l, p = l.transform.position, r = l.range, shadow = l.shadows != LightShadows.None });
@@ -86,10 +104,21 @@ namespace FPMall
             for (int i = 0; i < lp.childCount; i++)
             {
                 var o = lp.GetChild(i); if (ptr.Contains(o.Pointer)) continue; bool any = false; var b = new Bounds();
-                foreach (var x in o.GetComponentsInChildren<Renderer>(false)) { if (!x.enabled || Moves(x.transform, o)) continue; if (!any) { any = true; b = x.bounds; } else b.Encapsulate(x.bounds); }
+                foreach (var x in o.GetComponentsInChildren<Renderer>(false)) { if (!x.enabled || Moves(x.transform, o)) continue; shell |= 1 << x.gameObject.layer; if (!any) { any = true; b = x.bounds; } else b.Encapsulate(x.bounds); }
                 if (any) c._outBoxes.Add(b);
             }
-            c.Groups(); c._vis = new bool[c._rooms.Count]; if (Environment.GetEnvironmentVariable("FP_MALL_CULLTRACE") == "1") { Trace = true; foreach (var r in c._rooms) Main.Log($"[cull] {r.t.name} box {r.box.min:F1}..{r.box.max:F1} drawn {r.full.min:F1}..{r.full.max:F1} doors {string.Join(" ", r.doors.Select(d => $"({d.pos.x:0.0},{d.pos.z:0.0})>{(d.other < 0 ? "other" : c._rooms[d.other].t.name.Replace("(Clone)", ""))}"))}"); }
+            int edge = 0;
+            for (int i = 0; i < c._rooms.Count; i++) foreach (var ob in c._rooms[i].rs)
+            {
+                if (ob.small || ob.b.size.sqrMagnitude < 0.01f) continue; List<int> nb = null; Vector3 a0 = ob.b.min, a1 = ob.b.max;
+                for (int k = 0; k < c._rooms.Count; k++) { if (k == i) continue; Vector3 u = c._rooms[k].box.min, v = c._rooms[k].box.max; const float m = 0.4f; if (a0.x < v.x + m && a1.x > u.x - m && a0.z < v.z + m && a1.z > u.z - m && a0.y < v.y + m && a1.y > u.y - m) (nb ??= new()).Add(k); }
+                if (nb != null) { ob.near = nb.ToArray(); edge++; }
+            }
+            Main.Log($"[cull] {edge} wall parts on the border of another room stay with that room");
+            ViewFar.Shell = shell; Main.Log($"[cull] far things: {small} small objects stop at the game's distance, layers drawn far: {string.Join(", ", Enumerable.Range(0, 32).Where(i => (shell & (1 << i)) != 0).Select(i => i + " " + LayerMask.LayerToName(i)))}");
+            c.Groups(); c._vis = new bool[c._rooms.Count];
+            foreach (var q in c._rooms) foreach (var l in q.lamps) { l.touch = new bool[c._rooms.Count]; for (int k = 0; k < l.touch.Length; k++) l.touch[k] = Touch(c._rooms[k].full, l); foreach (var b in c._outBoxes) if (Touch(b, l)) { l.outside = true; break; } }
+            if (Environment.GetEnvironmentVariable("FP_MALL_CULLTRACE") == "1") { Trace = true; foreach (var r in c._rooms) Main.Log($"[cull] {r.t.name} box {r.box.min:F1}..{r.box.max:F1} drawn {r.full.min:F1}..{r.full.max:F1} doors {string.Join(" ", r.doors.Select(d => $"({d.pos.x:0.0},{d.pos.z:0.0})>{(d.other < 0 ? "other" : c._rooms[d.other].t.name.Replace("(Clone)", ""))}"))}"); }
             Main.Log($"[cull] rooms {c._rooms.Count}, openings {all.Count} (between rooms {pairs}, to other parts {c._out.Count}), drawn objects {c._rooms.Sum(r => r.rs.Count)}, lights {c._rooms.Sum(r => r.lamps.Count)}");
             MelonLoader.MelonCoroutines.Start(c.Run());
         }
@@ -113,6 +142,12 @@ namespace FPMall
             }
             return false;
         }
+        // 部屋の外側の壁・天井に接する物（消すと、その向こうの空が見える）
+        static bool Edge(Bounds b, Bounds q)
+        {
+            const float m = 0.45f; Vector3 a = b.min, c = b.max, u = q.min, v = q.max;
+            return a.x < u.x + m || c.x > v.x - m || a.z < u.z + m || c.z > v.z - m || c.y > v.y - m;
+        }
         // 扉のように位置が変わる物
         static bool Slides(Transform t, Transform room) { for (var p = t; p != null && p != room; p = p.parent) { var n = p.name.ToLowerInvariant(); if (n.Contains("door") || n.Contains("gate") || n.Contains("shutter")) return true; } return false; }
         static Bounds Box(Transform t, Kit.Info i)
@@ -129,11 +164,110 @@ namespace FPMall
             {
                 yield return null;
                 if (_rooms.TrueForAll(r => r.t == null)) { if (!Air.On) ViewFar.Restore(); yield break; }
-                try { Tick(); } catch (Exception e) { if (++fails == 1) Main.Log("[cull] " + e); if (fails > 5) { try { ShowAll(); } catch { } Main.Log("[cull] stopped, everything is drawn"); yield break; } }
+                try { Follow(); Tick(); } catch (Exception e) { if (++fails == 1) Main.Log("[cull] " + e); if (fails > 5) { try { ShowAll(); } catch { } Main.Log("[cull] stopped, everything is drawn"); yield break; } }
             }
         }
+        // 組み立ての後、ゲームは階全体をエレベーターの所へ動かす（2 階目からは 1000 m 以上）。覚えた場所も同じだけ動かす（2026-12-26：動かしていなかったので、2 階目からは近くの物が消えた。前の版では部屋の判定が外れて、何も止まらず 130 m 先まで描いていた）
+        int _movesHere; Transform _ref; Vector3 _refPos; Quaternion _refRot; public static bool NoFollow; public static int Moves_; public static float MovedBy;
+        void Follow()
+        {
+            if (NoFollow) return;   // テスト：直す前の動き
+            if (_ref == null) { foreach (var r in _rooms) if (r.t != null) { _ref = r.t; _refPos = r.p0; _refRot = r.q0; break; } if (_ref == null) return; }
+            Vector3 at = _ref.position; float dx = at.x - _refPos.x, dy = at.y - _refPos.y, dz = at.z - _refPos.z; if (dx * dx + dy * dy + dz * dz < 0.0001f) return;
+            var turn = _ref.rotation * Quaternion.Inverse(_refRot); Vector3 from = _refPos; Vector3 P(Vector3 v) => at + turn * (v - from);
+            Bounds B(Bounds b) { Vector3 e = b.extents, x = turn * new Vector3(e.x, 0f, 0f), y = turn * new Vector3(0f, e.y, 0f), z = turn * new Vector3(0f, 0f, e.z); return new Bounds(P(b.center), new Vector3(Math.Abs(x.x) + Math.Abs(y.x) + Math.Abs(z.x), Math.Abs(x.y) + Math.Abs(y.y) + Math.Abs(z.y), Math.Abs(x.z) + Math.Abs(y.z) + Math.Abs(z.z)) * 2f); }
+            Vector3 ex = turn * new Vector3(1f, 0f, 0f), ez = turn * new Vector3(0f, 0f, 1f); int off = 0;
+            foreach (var r in _rooms)
+            {
+                var want = P(r.p0); if (r.t != null && (r.t.position - want).sqrMagnitude > 0.01f) off++; r.p0 = want; r.q0 = turn * r.q0;
+                r.box = B(r.box); r.full = B(r.full);
+                foreach (var o in r.rs) { float ox = o.x - from.x, oz = o.z - from.z; o.x = at.x + ox * ex.x + oz * ez.x; o.z = at.z + ox * ex.z + oz * ez.z; }
+                foreach (var l in r.lamps) l.p = P(l.p);
+                foreach (var d in r.doors) { d.pos = P(d.pos); var a = P(new Vector3(d.a.x, from.y, d.a.y)); var b = P(new Vector3(d.b.x, from.y, d.b.y)); d.a = new Vector2(a.x, a.z); d.b = new Vector2(b.x, b.z); }
+            }
+            for (int i = 0; i < _outBoxes.Count; i++) _outBoxes[i] = B(_outBoxes[i]);
+            _refPos = at; _refRot = turn * _refRot; _cells.Clear(); _cell = null; _key = long.MinValue; _pos = new Vector3(1e9f, 0f, 0f); Moves_++; MovedBy = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (++_movesHere <= 3) Main.Log($"[cull] the floor was moved {MovedBy:0.0} m after it was built: places follow (rooms out of line {off})");
+        }
         Camera _cam;
+        // ---------- 1 m のマスごとに覚える（2026-12-25：歩いている間、毎フレーム計算していて重かった） ----------
+        public static int Mode; int _modeWas; public static long TTick, TNew; public static int NNew, NTick;   // テスト：0 マスごと／1 前の版（毎フレーム）／2 何もしない
+        sealed class Cell { public bool[] vis; public float far; }
+        readonly Dictionary<long, Cell> _cells = new(); long _key = long.MinValue; Cell _cell; bool _pending; int _frame; bool _here;
+        static int Fl(float v) => (int)Math.Floor(v);
+        Cell CellAt(Vector3 p, long key)
+        {
+            if (_cells.TryGetValue(key, out var c)) return c;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp(); c = new Cell { vis = new bool[_rooms.Count] }; float cx = Fl(p.x) + 0.5f, cz = Fl(p.z) + 0.5f;
+            for (int i = 0; i < 5; i++)
+            {
+                var q = new Vector3(cx + (i == 0 ? 0f : i < 3 ? -0.5f : 0.5f), p.y, cz + (i == 0 ? 0f : i % 2 == 0 ? -0.5f : 0.5f)); See(q);
+                for (int k = 0; k < _vis.Length; k++) c.vis[k] |= _vis[k]; c.far = Math.Max(c.far, Far(q));
+            }
+            _cells[key] = c; NNew++; TNew += System.Diagnostics.Stopwatch.GetTimestamp() - t0; return c;
+        }
         void Tick()
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (Mode != _modeWas) { _modeWas = Mode; _key = long.MinValue; _pos = new Vector3(1e9f, 0f, 0f); foreach (var r in _rooms) { r.cones.Clear(); r.full360 = true; } ShowAll(); if (Mode == 2) ViewFar.Restore(); }
+            if (Mode == 1) TickOld(); else if (Mode == 0 || Mode == 4) TickCells(); else if (Mode == 3) { if (_cam == null) _cam = Camera.main; ViewFar.Tick(_cam, 130f); }
+            TTick += System.Diagnostics.Stopwatch.GetTimestamp() - t0; NTick++;
+        }
+        void TickCells()
+        {
+            if (_cam == null || !_cam.isActiveAndEnabled) { _cam = Camera.main; _key = long.MinValue; } if (_cam == null) return;
+            var p = _cam.transform.position; float now = Time.unscaledTime;
+            long key = ((long)(Fl(p.x) + 100000) << 40) | ((long)(Fl(p.z) + 100000) << 16) | (long)(Fl(p.y) + 1000); bool moved = key != _key;
+            if (moved || (++_frame & 31) == 0)
+            {
+                _here = Air.On; if (!_here) foreach (var r in _rooms) if (r.t != null && r.full.Contains(p)) { _here = true; break; }
+                if (!_here) ViewFar.Restore();
+            }
+            if (Off) { if (_here) ViewFar.Tick(_cam, ViewFar.Max); if (moved || _pending) ShowAll(); _key = key; _pending = true; _cell = null; return; }
+            if (moved || _cell == null) { _key = key; _cell = CellAt(p, key); _pending = true; }
+            if (_here) ViewFar.Tick(_cam, Mode == 4 ? 0f : _cell.far, true);
+            if (moved || _lim != ViewFar.Base || _nn != NoNear) Near(p);
+            if (!_pending) return;
+            bool change = false, wait = false;
+            for (int k = 0; k < _rooms.Count; k++)
+            {
+                var r = _rooms[k];
+                if (_cell.vis[k]) { r.last = now; if (!r.shown) { Show(r, true); change = true; } }
+                else if (r.shown) { if (!change && (Instant || now - r.last > 1f)) { Show(r, false); change = !Instant; if (Instant) _lampsDirty = true; } else wait = true; }   // 止めるのは 1 フレームに 1 部屋
+            }
+            if (_border) { _border = false; foreach (var r in _rooms) if (!r.shown) foreach (var o in r.rs) if (o.near != null) Set(o, !Border(o)); }
+            if (change || _lampsDirty) { _lampsDirty = false; LightsNew(); } _pending = wait;
+        }
+        public static bool NoNear; bool _nn;   // テスト：小さい物も遠くまで描く
+        bool _lampsDirty; float _lim;
+        // 描いている部屋の小さい物のうち、ゲームの描画距離より遠い物を止める（カメラの距離は壁・床・天井のために伸ばしてある）
+        void Near(Vector3 p)
+        {
+            _lim = ViewFar.Base; _nn = NoNear; float cx = Fl(p.x) + 0.5f, cz = Fl(p.z) + 0.5f;
+            foreach (var r in _rooms) if (r.shown) foreach (var o in r.rs) if (o.small) Set(o, Far2(o, cx, cz));
+        }
+        bool Far2(Obj o, float cx, float cz) { float dx = o.x - cx, dz = o.z - cz, m = _lim + o.rad + 0.8f; return !NoNear && dx * dx + dz * dz > m * m; }
+        bool _border; bool Border(Obj o) { if (o.near != null) foreach (int k in o.near) if (_rooms[k].shown) return true; return false; }
+        static void Set(Obj o, bool off) { if (o.off == off) return; o.off = off; HiddenObjs += off ? 1 : -1; if (o.r != null) o.r.forceRenderingOff = off; }
+        void Show(Room r, bool on)
+        {
+            r.shown = on; Swaps++; int n = 0; foreach (var q in _rooms) if (!q.shown) n++; HiddenRooms = n;
+            var p = _cam.transform.position; float cx = Fl(p.x) + 0.5f, cz = Fl(p.z) + 0.5f; foreach (var o in r.rs) Set(o, on ? o.small && Far2(o, cx, cz) : !Border(o)); _border = true;
+        }
+        // 描いている部屋のどこかに届く明かりだけを残す（どの部屋に届くかは最初に調べてある）
+        void LightsNew()
+        {
+            int n = 0;
+            foreach (var r in _rooms) foreach (var l in r.lamps)
+            {
+                bool need = l.outside; for (int k = 0; !need && k < _rooms.Count; k++) need = l.touch[k] && _rooms[k].shown;
+                if (need == l.hid && l.l != null) { if (need) { l.hid = false; l.l.enabled = true; } else if (l.l.enabled) { l.hid = true; l.l.enabled = false; } }
+                else if (!need && !l.hid && l.l != null && l.l.enabled) { l.hid = true; l.l.enabled = false; }
+                if (l.hid) n++;
+            }
+            HiddenLights = n;
+        }
+        void TickOld()
         {
             if (_cam == null || !_cam.isActiveAndEnabled) _cam = Camera.main; if (_cam == null) return;
             bool here = Air.On; if (!here) { var cp = _cam.transform.position; foreach (var r in _rooms) if (r.t != null && r.full.Contains(cp)) { here = true; break; } }

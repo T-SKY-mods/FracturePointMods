@@ -223,6 +223,7 @@ namespace FPMall
                     yield return null;   // 前の階の部屋が消えるのを待つ（消えた物の番地は使い回されるので、番号で覚え直す）
                     if (el != null && el.levelParent != null) { OldRooms.Clear(); lp = el.levelParent; for (int i = 0; i < lp.childCount; i++) { var c = lp.GetChild(i); if (!fresh.Contains(c.GetInstanceID())) OldRooms.Add(c.gameObject.Pointer); } }
                 }
+                if (el != null && float.TryParse(Environment.GetEnvironmentVariable("FP_MALL_SHIFT"), out var sh)) { el.levelParent.position += new Vector3(sh, 0f, sh * 0.6f); Physics.SyncTransforms(); Main.Log($"floor: test shift {sh:0} m"); }   // テスト：離れた所で組み立てる（実際のプレイの 2 階目以降で起きる）
                 if (el != null) run = new Slice.Runner(AssembleSteps(el, seed));
                 while (run != null)
                 {
