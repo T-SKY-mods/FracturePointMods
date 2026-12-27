@@ -16,7 +16,7 @@ namespace FPNewWeapon
     public sealed class Gun
     {
         // 番号：ゲームの武器は 0 から順に増える（今 37 まで）ので、ぶつからない離れた番号に。プレハブの名前も武器の見分けに使われるので独自の名前に
-        public int Id, Donor, LootLike, AmmoLike, FeelLike = -1, ShakeLike = -1; public string Name, Key;
+        public int Id, Donor, LootLike, AmmoLike, BulletLike = -1 /* 弾の重さ・太さ・空気抵抗だけ借りる武器（-1 = AmmoLike） */, FeelLike = -1, ShakeLike = -1; public string Name, Key;
         public RarityData.LootRarity Rarity;
         public float Damage, FireRate, BulletSpeed, AimSpeed, Weight, Caliber; public int Rounds, Price, MagPrice, Ergo, Control;
         public Vector2 RecoilH, RecoilV; public Vector3? KickPivot;   // 照準中の反動で銃が回る中心（RecoilAnimData の aimPivotOffset）
@@ -41,7 +41,7 @@ namespace FPNewWeapon
         // UNP45：.45 ACP のサブマシンガン。低い連射速度・高いダメージ・小さい反動・低いエルゴ（2026-12-22 ユーザー指定）
         static readonly Gun Unp45 = new()
         {
-            Id = 90001, Donor = 27, LootLike = 27, AmmoLike = 25 /* .45 ACP の 1911 Works */, Name = "UNP45", Key = "unp45", Rarity = RarityData.LootRarity.Elite,
+            Id = 90001, Donor = 27, LootLike = 27, AmmoLike = 25 /* .45 ACP の 1911 Works */, BulletLike = 27 /* 拳銃の重い弾を 600m/s で撃つと、体に入るダメージがほかの SMG の約4割になる（実測 2026-12-27） */, Name = "UNP45", Key = "unp45", Rarity = RarityData.LootRarity.Elite,
             Damage = 185f, FireRate = 600f, BulletSpeed = 600f, AimSpeed = 1.8f, Weight = 2.5f, Caliber = 45f, Rounds = 25, Price = 6900, MagPrice = 45, Ergo = 40, Control = 90,
             RecoilH = new(-0.5f, 0.5f), RecoilV = new(-0.45f, -0.6f), Muzzle = new(-0.0055f, -0.051f, 0.362f), Port = new(0.0150f, -0.047f, 0.115f), Aim = new(-0.0055f, 0.0155f, -0.165f), Sight = new(-0.0055f, 0.0159f), Cycle = 0.055f,
             Parts = new[] { ("body", Mp5 + "Root", "Root"), ("stock", Mp5 + "Root", "Root"), ("front", Mp5 + "Root", "Root"), ("rear", Mp5 + "Root", "Root"), ("bolt", Mp5 + "Root", "Root"), ("handle", Mp5 + "Root/bolt", "bolt"), ("mag", Mp5 + "mag", "mag") },
@@ -120,10 +120,10 @@ namespace FPNewWeapon
         public static void Make(Gun g, Func<int, WeaponItem> item, Mag srcMag)
         {
             if (Holder == null) { Holder = new GameObject("FPNewWeapon_Prefabs"); Holder.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(Holder); }   // 止めた親の下なので Awake は動かない
-            var src = item(g.Donor); var like = item(g.AmmoLike)?.Weapon;
+            var src = item(g.Donor);
             var w = UnityEngine.Object.Instantiate(src.Weapon.gameObject, Holder.transform); w.name = g.PrefabName;
             var dw = w.GetComponent<DemoWeapon>();
-            Dress(g, w.transform); Values(g, w, dw, like, item(g.FeelLike)?.Weapon, item(g.Tone.From >= 0 ? g.Tone.From : g.AmmoLike)?.Weapon, item(g.ShakeLike)?.Weapon, item(g.Tone.With)?.Weapon); Points(g, w.transform, dw);
+            Dress(g, w.transform); Values(g, w, dw, item(g.FeelLike)?.Weapon, item(g.Tone.From >= 0 ? g.Tone.From : g.AmmoLike)?.Weapon, item(g.ShakeLike)?.Weapon, item(g.Tone.With)?.Weapon, item(g.BulletLike >= 0 ? g.BulletLike : g.AmmoLike)?.Weapon); Points(g, w.transform, dw);
             if (g.Pd90Reload) Pd90Reload.Setup(dw, item(34)?.Weapon); if (g.Bullpup) FamsReload.Setup(dw); if (g.MagHold) Pm40Reload.Setup(dw);
             var pickup = Clone(g, src.Prefab, "Pickup"); Dress(g, pickup.transform);
             g.Item = new WeaponItem
@@ -167,14 +167,14 @@ namespace FPNewWeapon
 
         static T Own<T>(T src, string name) where T : UnityEngine.Object { var c = UnityEngine.Object.Instantiate(src); c.name = name; c.hideFlags = HideFlags.DontUnloadUnusedAsset; return c; }
 
-        static void Values(Gun g, GameObject w, DemoWeapon dw, DemoWeapon like, DemoWeapon feel, DemoWeapon voice, DemoWeapon shake, DemoWeapon voice2)
+        static void Values(Gun g, GameObject w, DemoWeapon dw, DemoWeapon feel, DemoWeapon voice, DemoWeapon shake, DemoWeapon voice2, DemoWeapon bullet)
         {
             dw.fireRate = g.FireRate; dw.supportsAuto = true; dw.supportsBurst = false;
             if (voice != null) FireSound.Add(g, dw, voice, voice2);   // 同じ種類の弾の銃声を加工して独自の音に
             if (feel != null) { dw.recoilData = feel.recoilData; dw.cameraShake = shake?.cameraShake ?? feel.cameraShake; }
             // 反動の回転の中心は武器の根元から見た位置なので、元の武器と目の高さ・前後が違う分だけ動かす。借りたままだと、撃っている間サイトが着弾点から 1.3〜5 度外れた（既存の武器は 0.3〜0.6 度。ユーザー指摘 2026-12-23）
             if (g.KickPivot is { } kp && dw.recoilData != null) { var rd = Own(dw.recoilData, "Recoil_" + g.Prefix); rd.aimPivotOffset = kp; dw.recoilData = rd; }
-            var b = w.GetComponentInChildren<Il2CppBallistics.Weapon>(true); var lb = like?.GetComponentInChildren<Il2CppBallistics.Weapon>(true);
+            var b = w.GetComponentInChildren<Il2CppBallistics.Weapon>(true); var lb = bullet?.GetComponentInChildren<Il2CppBallistics.Weapon>(true);
             b.MuzzleDamage = g.Damage; b.MaxBulletSpeed = g.BulletSpeed;
             if (lb != null) { b.BulletMass = lb.BulletMass; b.Diameter = lb.Diameter; b.DragCoefficient = lb.DragCoefficient; }
             // 反動・構えの設定はほかの武器と共有しているので、複製してから変える

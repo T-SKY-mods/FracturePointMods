@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.9.1
+﻿Fracture Point fan MOD set 1.10.0
 =====================================
 
 Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3
@@ -35,6 +35,7 @@ Japanese: README_JA.txt
       Ergonomics and control are shown from the real aiming speed and recoil (same number = same performance)
     - Weapon mastery (Lv1-100): kills level it up; every 10 levels gives an upgrade point (free respec)
     - Endless mode floors sometimes become a boss room (stronger every 10 floors)
+    - The Eagle .50 landed far less than its shown damage because its bullet is so fast. It now lands about as much of it as other handguns
     - Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them
       (in the game's default sort)
     - Stats are shown on the game's own stat cards and tooltips. Stat table: Docs\Weapon_Stats.xlsx
@@ -42,7 +43,7 @@ Japanese: README_JA.txt
   [Survival mode mod] (FPSurvival)
     - Endgame content: fight endless enemy waves on the rooftop
     - Start it from the endless-mode terminal in your room: pick "SURVIVAL MODE" on the home screen. Escape through the emergency
-      exit during a break to keep the money, the crate weapons and the Broken Weapon Parts enemies dropped.
+      exit during a break to keep the money, the crate weapons, and the Broken Weapon Parts and Armory Keycards you found.
       You never lose what you brought in (if you go down, that run's pickups and money are lost)
     - With the rarity mod ON, crate weapons get a rarity based on the wave you reached
     - The lighter your loadout, the better the crate rewards tend to be
@@ -60,10 +61,10 @@ Japanese: README_JA.txt
 
   [Weapon customization mod] (FPCustom)
     - Add and remove attachments on the "CUSTOMIZE" page of the stash
-      Rifles / SMGs / shotguns: 27 attachments (muzzle 6, grip 5, sight 6, laser 3, stock 5, magazine 2)
+      Rifles / SMGs / shotguns: 32 attachments (muzzle 8, grip 8, sight 6, laser 3, stock 5, magazine 2)
         Stocks fit weapons that come with a stock
       The Update 23 weapons take only the parts that would fit the real gun
-      Handguns: 16 attachments (muzzle 6, stock 4, sight 1, laser 3, magazine 2)
+      Handguns: 17 attachments (muzzle 7, stock 4, sight 1, laser 3, magazine 2)
     - Unlocking needs "Broken Weapon Parts" (per weapon type)
     - Each attachment changes stats such as recoil, ergonomics and reload
     - Weapons whose sight can be removed get ergonomics +6 with no sight
@@ -88,6 +89,7 @@ Japanese: README_JA.txt
                  The recoil climbs up and to the right, and it is fairly quick to aim
     - Base rarity: Vityag is Rare, the others are Elite (with the rarity mod ON, other rarities drop too)
     - Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
+    - You can sell them at any rarity, and buying one back keeps its stats
     - They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS, no grip or stock on the PM40; customization mod)
     - New weapons are not written into the game's save but into UserData\FPNewWeapon. While the mod is off or removed they
       disappear from your hands and stash, your save stays fine, and they come back when the mod is back
@@ -116,6 +118,9 @@ Japanese: README_JA.txt
     - NOTE: the first endless run after starting the game builds the map, so its start loading takes about a minute longer
       (depends on your PC) and may look frozen. It is not stuck; please wait. It does not stop during the run (elevators),
       and later runs in the same session start normally
+
+  [Range dummy mod] (FPRange)
+    Mannequins of the game's enemies stand in the three lanes on the right of the shooting range at your base (from the right: special forces, gallery security, office security). They have the same hit areas, damage multipliers and armor as the real enemies. Shoot it and the damage appears next to where you hit: yellow = head, white = body, blue = arms and hands. A shield means the armor was hit (0 = stopped, slashed shield = went through). The buttons of each lane move its mannequin closer or farther.
 
   [Hit marker mod] (FPHitMarker)
     - Shows a marker in the middle of the screen when you hit an enemy (double for the head, red for a kill, a shield for armor)
@@ -177,7 +182,7 @@ Japanese: README_JA.txt
   Start the game with the survival mode ON, enter your room to get your items back, then uninstall.
 
   Manual removal
-    Delete FPModOption.dll, FPRarity.dll, FPSurvival.dll, FPCustom.dll, FPOptimize.dll, FPEndless.dll, FPExtraMaps.dll, FPNewWeapon.dll and FPHitMarker.dll (and FPMall.dll, its old name) from <game folder>\Mods\.
+    Delete FPModOption.dll, FPRarity.dll, FPSurvival.dll, FPCustom.dll, FPOptimize.dll, FPEndless.dll, FPExtraMaps.dll, FPNewWeapon.dll, FPRange.dll and FPHitMarker.dll (and FPMall.dll, its old name) from <game folder>\Mods\.
     (Optional) also delete the FPModOption, FPRarity, FPSurvival, FPCustom, FPOptimize, FPEndless, FPExtraMaps, FPNewWeapon and FPMall folders in <game folder>\UserData\.
     This also deletes the mod data (rarities, mastery, attachments, survival record, new weapons you own, settings)
 

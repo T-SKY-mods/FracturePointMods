@@ -10,7 +10,7 @@ namespace FPCustom
     //   サプレッサー：KK Models の MuzzleDevice_25（1 種類）。ハンドガンのコンペンセイター：1911 用
     public static class AssetParts
     {
-        public sealed class Model { public string Name; public bool Flip, Part; public float Scale = 1f; }   // Flip：模型の前が -Z のもの（Y で 180 度回す）。Part：ほかのアタッチメントと同じ質感（銃身の続きでない部品）。Scale：大きさの倍率
+        public sealed class Model { public string Name; public bool Flip, Part; public float Scale = 1f; public bool Own; }   // Flip：模型の前が -Z のもの（Y で 180 度回す）。Part：ほかのアタッチメントと同じ質感（銃身の続きでない部品）。Scale：大きさの倍率
 
         static readonly HashSet<int> NoSuppressor = new();        // サプレッサーを付けられない武器（今は無し。散弾銃の Hunter-12 にも付けてよい：2026-10-30 ユーザー確認）
 
@@ -22,7 +22,7 @@ namespace FPCustom
             "suppressor" => new Model { Name = "rsupp_kk", Part = true, Scale = RifleScale(id) },
             "p_compensator" => new Model { Name = "pcomp" },
             // アローヘッドブレーキ：Firearms Kit（CC0）の muzzle.005（先が矢じり形の 2 ポートのブレーキ）。模型は前が -Z
-            "arrowhead" => new Model { Name = "arrowhead", Flip = true, Part = true, Scale = RifleScale(id) },
+            "arrowhead" => new Model { Name = "arrowhead", Flip = true, Part = true, Scale = id == 35 ? 0.78f /* SR-20S：後ろの筒が銃身より一回り太い（銃身 13.2mm・筒 15mm） */ : RifleScale(id) },
             // ハンドガン用のアローヘッドブレーキ：矢じり形の大きなブレーキはハンドガンに付けないので、先のとがったハンドガン用のブレーキ（tools/make_pmuzzle.py。左右にポート 3 つずつ）
             "p_arrowhead" => new Model { Name = "p_arrowhead", Part = true, Scale = PistolScale(id) },
             // フラッシュコーン（円すい形のフラッシュハイダー。クリンコフ型のコーン）：Firearms Kit（CC0）の先が広がった銃口部品。模型は広がった口が -Z。
@@ -31,8 +31,14 @@ namespace FPCustom
             // リニアコンペンセイター（ハンドガン用。発砲の爆風を前へ逃がす筒）（make_pmuzzle.py。後ろに手で回す刻み、前に逃がしの穴）
             "p_linear_comp" => new Model { Name = "p_lincomp", Part = true, Scale = PistolScale(id) },
             // フラッシュハイダー：同じキットの muzzle.010（先が割れた筒。後ろの銃身の部分は切る）。模型は前が -Z
-            "flash_hider" => new Model { Name = "fhider", Flip = true, Part = true, Scale = RifleScale(id) },
+            "flash_hider" => new Model { Name = "fhider", Flip = true, Part = true, Scale = Slim(id, "fhider") },
             // ハンドガン用のフラッシュハイダー：9mm の 3 本爪のハイダー（make_pmuzzle.py）
+            // VR-05T（ユーザーの指定の絵：銀色の筒に大きな丸穴。自作の模型 tools/make_muzzles.py）。太い銃身では銃身に合わせて大きく
+            "vr05t" => new Model { Name = "vr05t", Own = true, Scale = id == 35 ? 0.76f /* SR-20S：銃口の細い猟銃。太いと浮く（2026-12-26 ユーザー指摘） */ : VrScale(id) },
+            // TJ's Custom（ハンドガンのスライドの続きに見える箱形。上に大きな穴 2 つ。自作）
+            "p_tjs" => new Model { Name = "p_tjs", Own = true, Scale = PistolScale(id) },
+            // ショットガンのチョーク：散弾の武器だけ（自作の模型。銃身 21.4mm の Hunter-12 に合わせた太さ）
+            "choke" when Effects.IsShotgun(id) => new Model { Name = "sgchoke", Own = true, Scale = Fits.Barrel.TryGetValue(id, out var cd) ? cd / 0.0214f : 1f },
             "p_flash_hider" => new Model { Name = "p_fhider", Part = true, Scale = PistolScale(id) },
             _ => null,
         };
@@ -44,6 +50,18 @@ namespace FPCustom
         // メイン武器用の部品の倍率：模型は銃身の太さ 16.4mm（M16）に合う大きさ。細い銃身（Type 89・AK-12 等）では銃身の太さに合わせて小さく（0.8 倍まで）
         const float RefBarrel = 0.0164f;
         static float RifleScale(int id) => Fits.Barrel.TryGetValue(id, out var d) ? UnityEngine.Mathf.Clamp(d / RefBarrel, 0.8f, 1f) : 1f;
+
+        // ブレーキ・ハイダー：細い銃身（Fits.MaxBrake）では銃身に合う太さまで細く
+        static float Slim(int id, string model)
+        {
+            float s = RifleScale(id);
+            if (!Fits.MaxBrake.ContainsKey(id) || !Has(model)) return s;
+            var z = ModelLoader.Load(Path.Combine(Guards.ModelDir, model)).Bounds.size;
+            return Fits.BrakeScale(id, UnityEngine.Mathf.Max(z.x, z.y), s);
+        }
+        // VR-05T：外径は倍率 1 で 23.8mm。銃身が 20mm 以下なら 1 倍まで（太いと銃から浮く。2026-12-26 ユーザー指摘）
+        static float VrScale(int id) => Fits.Barrel.TryGetValue(id, out var d) && d <= 0.0201f ? UnityEngine.Mathf.Min(1f, ThickScale(id, RefBarrel)) : ThickScale(id, RefBarrel);
+        static float ThickScale(int id, float refD) => Fits.Barrel.TryGetValue(id, out var d) ? UnityEngine.Mathf.Clamp(d / refD, 0.8f, 1.15f) : 1f;
 
         public static bool Has(string model) => ModelLoader.FileExists(Path.Combine(Guards.ModelDir, model, "model.json"));
 
@@ -213,11 +231,20 @@ namespace FPCustom
         //   PK-Prime は 12mm（10.0mm、後ろ 11.5mm）。その分だけ後ろへずらして、首で細い所を隠す
         static readonly System.Collections.Generic.Dictionary<int, float> SuppBack = new() { [16] = 0.025f, [17] = 0.011f, [30] = 0.013f, [90001] = 0.030f };
 
+        // 銃身がスライドの前へ出ているハンドガン（Model 92・Compact CV-1・GSH）：箱形をスライドの前の面のすぐ前まで下げる
+        // PD-90：元の溝入りの銃口部品（約 30mm）を中に隠す。MP-9C：先の溝を隠す
+        static readonly System.Collections.Generic.Dictionary<int, float> VrBack = new() { [34] = 0.030f, [32] = 0.012f };
+        static readonly System.Collections.Generic.Dictionary<int, float> TjsBack = new() { [7] = 0.0065f, [23] = 0.0075f, [24] = 0.0035f };
         public static float ThinBack(int id) => SuppBack.TryGetValue(id, out var sb) ? sb : 0f;
         public static float SuppScale(int id) => Catalog.IsPistol(id) ? (id == 5 ? 0.85f : 0.75f) : RifleScale(id);   // PD-90 サプレッサー（太さ 43mm）：ハンドガンは元のサプレッサーに近い太さ（32mm）に
         public static float RearZ(int id, Model m, float tip, float back)
         {
             if (m.Name == "rsupp_kk" && SuppBack.TryGetValue(id, out var sb)) return RearZ0(id, m, tip, back) - sb;
+            // VR-05T・チョーク（2026-12-26）：同じく細い段を中に入れてくびれを隠す。窓から銃身が見えない深さまで
+            if (m.Name == "vr05t" && VrBack.TryGetValue(id, out var vb)) return RearZ0(id, m, tip, back) - Mathf.Min(vb, 0.0315f * m.Scale);
+            if (m.Name == "vr05t" && SuppBack.TryGetValue(id, out sb)) return RearZ0(id, m, tip, back) - Mathf.Min(sb, 0.0315f * m.Scale);
+            if (m.Name == "p_tjs" && TjsBack.TryGetValue(id, out var tb)) return RearZ0(id, m, tip, back) - tb;
+            if (id == 19 && (m.Name is "vr05t" or "sgchoke")) return RearZ0(id, m, tip, back) - 0.021f;
             return RearZ0(id, m, tip, back);
         }
 
@@ -245,16 +272,19 @@ namespace FPCustom
             go.transform.localScale = Vector3.one * m.Scale;
             go.transform.localPosition = rear - new Vector3(c.x, c.y, c.z - b.extents.z * m.Scale);
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            if (m.Own) { go.transform.localPosition = rear; Skin.MatchGun(go, root); return Capped(go, root); }   // 焼き込んだ自前の絵に、銃の色とつやを合わせる。原点＝銃身の軸の後ろの面（箱形は範囲の中心が軸とずれる）
             if (m.Part) Skin.ApplyPart(go, root, Skin.Role.Body); else Skin.Apply(go, root, Skin.Role.Barrel);
             if (sw.Elapsed.TotalMilliseconds > 30) Main.Log($"[parts] slow skin {name} part {m.Part}: {sw.Elapsed.TotalMilliseconds:0}ms");
             RearCap(go, root);
             return go;
         }
 
+        static GameObject Capped(GameObject go, Transform root) { RearCap(go, root, true); return go; }
+
         // 銃口の部品の後ろの端のふた：模型の後ろの端は筒が開いていて（サプレッサーの首は内径 18mm）、銃身の細い武器（SR-20S・M16 Tactical）では
         //   後ろからのぞくと中の銃身の先が見えた（2026-12-19 ユーザー指摘）。後ろの端の輪切り（3mm）の外径の 97% の円板で、穴をふさぐ（後ろ向きだけ描く）
         public static int CapsForTest;
-        static void RearCap(GameObject go, Transform root)
+        static void RearCap(GameObject go, Transform root, bool own = false)
         {
             try
             {
@@ -273,6 +303,13 @@ namespace FPCustom
                 c /= n;
                 float r = 0f;
                 foreach (var p in pts) if (p.z < tmin + 0.003f) r = Mathf.Max(r, (new Vector2(p.x, p.y) - c).magnitude);
+                if (own)
+                {
+                    // 自作の模型は頂点の並びが片寄るので平均は中心にならない（円板が 1.4mm はみ出していた）。範囲の中心と、狭い方の半分の幅で
+                    float x0 = float.MaxValue, x1 = float.MinValue, y0 = float.MaxValue, y1 = float.MinValue;
+                    foreach (var p in pts) if (p.z < tmin + 0.003f) { x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); y0 = Mathf.Min(y0, p.y); y1 = Mathf.Max(y1, p.y); }
+                    c = new Vector2((x0 + x1) / 2f, (y0 + y1) / 2f); r = Mathf.Min(x1 - x0, y1 - y0) / 2f;
+                }
                 r *= 0.97f;
                 if (r < 0.002f) return;
                 var tex = mr.sharedMaterial != null && mr.sharedMaterial.HasProperty("_BaseMap") ? mr.sharedMaterial.GetTexture("_BaseMap") : null;

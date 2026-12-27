@@ -434,7 +434,7 @@ namespace FPSurvival
                     "・ウェーブの合間にエレベーター前の扉を調べると終了。武器箱で大型・小型武器を 1 つずつ受け取り、エレベーターで拠点へ戻ります",
                     "・持ち込む装備を絞るほど、武器箱から良い報酬が出やすくなります",
                     "・ハードはウェーブ 40 の敵から始まり、武器箱の報酬も早く良くなります",
-                    "・ダウンしても持ち込んだ物は失いませんが、稼いだドルは持ち帰れません",
+                    "・ダウンしても持ち込んだ物は失いませんが、稼いだドルと拾った物は持ち帰れません",
                     "・持ち込まなかったドル・ルーブル・弾薬・回復アイテム・戦利品は預かり、拠点に戻ると返却します",
                 }
                 : new[]
@@ -448,7 +448,7 @@ namespace FPSurvival
                     "- Between waves, use the door to the elevator room to end the run. Take one big and one small weapon from the Weapon Crate, then return to the hub by elevator",
                     "- The lighter your loadout, the better the Weapon Crate rewards tend to be",
                     "- Hard starts with the enemies of wave 40, and Weapon Crate rewards improve sooner",
-                    "- If you go down, you keep what you brought, but the dollars you earned are lost",
+                    "- If you go down, you keep what you brought, but the dollars you earned and the items you found are lost",
                     "- The dollars, roubles, ammo, health items and loot you did not bring are kept safe and returned at the hub",
                 });
             return string.Join("\n", lines);

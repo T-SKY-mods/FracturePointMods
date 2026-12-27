@@ -16,19 +16,20 @@ For game Update 27 (Steam build 27559293). The mods turn themselves off in co-op
 
 ## English
 
-Nine mods in one package. Install once, then turn each mod on or off in **Settings > MOD** on the title screen.
+Ten mods in one package. Install once, then turn each mod on or off in **Settings > MOD** on the title screen.
 
 ### Rarity mod (FPRarity)
 - Every weapon you find gets a rarity (Common to Legendary) and its own stats: damage, fire rate, control, ergonomics. Deeper floors drop higher rarities more often
 - Control +1 = recoil about -3%, ergonomics +1 = aiming speed +2%
 - Weapon mastery (Lv1-100): kills level it up, and every 10 levels gives an upgrade point (free respec)
 - Endless mode floors sometimes become a boss room (stronger every 10 floors)
+- The Eagle .50 landed far less than its shown damage because its bullet is so fast. It now lands about as much of it as other handguns
 - Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them (in the game's default sort)
 - Stats are shown on the game's own stat cards and tooltips
 
 ### Survival mode mod (FPSurvival)
 - Endgame content: fight endless enemy waves on the rooftop
-- Start it from the endless-mode terminal in your room (home screen → "SURVIVAL MODE"). Escape through the emergency exit during a break to keep the money, crate weapons and Broken Weapon Parts you earned
+- Start it from the endless-mode terminal in your room (home screen → "SURVIVAL MODE"). Escape through the emergency exit during a break to keep the money, crate weapons, Broken Weapon Parts and Armory Keycards you earned
 - You never lose what you brought in (if you go down, only that run's pickups and money are lost)
 - The lighter your loadout, the better the crate rewards tend to be
 - Hard mode: pick it on the terminal before you start. Enemies start at wave 40 strength and crate rewards get better sooner (separate best record)
@@ -41,8 +42,8 @@ Nine mods in one package. Install once, then turn each mod on or off in **Settin
 
 ### Weapon customization mod (FPCustom)
 - Add and remove attachments on the "CUSTOMIZE" page of the stash
-  - **Rifles / SMGs / shotguns**: 27 attachments (muzzle 6, grip 5, sight 6, laser 3, stock 5, magazine 2). Stocks fit weapons that come with a stock. The Update 23 weapons take only the parts that would fit the real gun
-  - **Handguns**: 16 attachments (muzzle 6, stock 4, sight 1, laser 3, magazine 2)
+  - **Rifles / SMGs / shotguns**: 32 attachments (muzzle 8, grip 8, sight 6, laser 3, stock 5, magazine 2). Stocks fit weapons that come with a stock. The Update 23 weapons take only the parts that would fit the real gun
+  - **Handguns**: 17 attachments (muzzle 7, stock 4, sight 1, laser 3, magazine 2)
 - Unlock attachments with "Broken Weapon Parts" (per weapon type)
 - Each attachment has its own effect: recoil, ergonomics, reload, fire rate, damage and more
 - Weapons whose sight can be removed get ergonomics +6 with no sight
@@ -64,6 +65,7 @@ Adds six main weapons, each with its own magazine and its own tuned gunshot.
 | **PM40** | old-school 9mm submachine gun | 30 | ~450 rpm | Slow, but the hardest hit per shot of the six. Recoil climbs up and to the right. Fairly quick to aim |
 
 - Base rarity: Vityag is Rare, the others are Elite. Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
+- You can sell them at any rarity, and buying one back keeps its stats
 - They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS, no grip or stock on the PM40)
 - New weapons are kept in `UserData\FPNewWeapon`, not in the game's save. They disappear while the mod is off or removed and come back with it. **Deleting that folder deletes the new weapons you own**
 
@@ -78,6 +80,10 @@ Adds six main weapons, each with its own magazine and its own tuned gunshot.
 - **Armory**: a shuttered room on the mall's second floor holds Legendary weapons (3 primary, 3 secondary). Open it with an **Armory Keycard**, rarely found when searching defeated enemies. A keycard is used up on opening and lost if you die
 - Keycards are not written into the game's save, so removing the mod is safe
 - The first endless run after starting the game takes about a minute longer to load (the map is built). It is not frozen
+
+### Range dummy mod (FPRange)
+
+Mannequins of the game's enemies stand in the three lanes on the right of the shooting range at your base (from the right: special forces, gallery security, office security). They have the same hit areas, damage multipliers and armor as the real enemies. Shoot it and the damage appears next to where you hit: yellow = head, white = body, blue = arms and hands. A shield means the armor was hit (0 = stopped, slashed shield = went through). The buttons of each lane move its mannequin closer or farther.
 
 ### Hit marker mod (FPHitMarker)
 - Shows a marker when you hit an enemy (double for the head, red for a kill, a shield for armor). Off at first
@@ -107,19 +113,20 @@ Details: `README.txt` in the zip.
 
 ## 日本語
 
-9 つの MOD をまとめたセットです。一度入れたら、タイトル画面の **設定 > MOD** で MOD ごとにオン・オフできます。
+10 個の MOD をまとめたセットです。一度入れたら、タイトル画面の **設定 > MOD** で MOD ごとにオン・オフできます。
 
 ### レアリティmod（FPRarity）
 - 拾った武器 1 本ごとに、レアリティ（コモン〜レジェンダリー）と性能（ダメージ・連射速度・コントロール・エルゴ）が付きます。深い階ほど高レアが出やすくなります
 - コントロール +1 で反動 約 -3%、エルゴ +1 で構える速さ +2%
 - 武器熟練度（Lv1〜100）。キルで上がり、10 レベルごとの強化ポイントで武器を強くできます（振り直し自由）
 - エンドレスモードの階が、ときどきボス部屋になります（10 階ごとに強くなります）
+- イーグル .50 は、弾速が速すぎて表示よりずっと低いダメージしか入らないため、ほかのハンドガンと同じくらい入るように直しています
 - 保管庫の武器は 名前 → レアリティ（低い順）→ 入れた順 に並びます（ゲームの標準の並び順のとき）
 - 性能はゲーム本来の性能カードやツールチップに出ます
 
 ### サバイバルモードmod（FPSurvival）
 - 屋上で、終わりのない敵のウェーブと戦い続けるエンドコンテンツです
-- 拠点のエンドレスモードの端末から始めます（ホーム画面で「サバイバルモード」）。休憩中に非常口から脱出すると、稼いだお金・武器箱の武器・壊れた武器部品を持ち帰れます
+- 拠点のエンドレスモードの端末から始めます（ホーム画面で「サバイバルモード」）。休憩中に非常口から脱出すると、稼いだお金・武器箱の武器・壊れた武器部品・武器庫カードキーを持ち帰れます
 - 倒れても持ち込んだ物は失いません（その回に拾った物と稼いだお金はなくなります）
 - 持ち込む装備を絞るほど、武器箱から良い報酬が出やすくなります
 - ハードモード: 始める前に端末で選べます。ウェーブ 40 の強さの敵から始まり、武器箱の報酬も早く良くなります（記録はノーマルとは別）
@@ -132,8 +139,8 @@ Details: `README.txt` in the zip.
 
 ### 武器カスタマイズmod（FPCustom）
 - 保管庫の「カスタマイズ」ページで、武器にアタッチメントを付け外しできます
-  - **ライフル・SMG・ショットガン**: 27 種類（マズル 6・グリップ 5・サイト 6・レーザー 3・ストック 5・マガジン 2）。ストックは、元からストックのある武器に付けられます。アップデート23 の新武器には、実物で付けられる物だけを付けられます
-  - **ハンドガン**: 16 種類（マズル 6・ストック 4・サイト 1・レーザー 3・マガジン 2）
+  - **ライフル・SMG・ショットガン**: 32 種類（マズル 8・グリップ 8・サイト 6・レーザー 3・ストック 5・マガジン 2）。ストックは、元からストックのある武器に付けられます。アップデート23 の新武器には、実物で付けられる物だけを付けられます
+  - **ハンドガン**: 17 種類（マズル 7・ストック 4・サイト 1・レーザー 3・マガジン 2）
 - 解放には「壊れた武器部品」が必要です（武器の種類ごと）
 - アタッチメントごとに効果があります（反動・エルゴ・リロード・連射速度・ダメージなど）
 - サイトを外せる武器は、サイトなしにするとエルゴノミクス +6 になります
@@ -155,6 +162,7 @@ Details: `README.txt` in the zip.
 | **PM40** | 昔ながらの 9mm サブマシンガン | 30 | 約 450rpm | 連射はゆっくりでも 1 発の威力は 6 丁で一番。反動は右上へ流れる。構えるのはやや速め |
 
 - 元のレアリティは Vityag がレア、ほかはエリートです。ショップで買えるほか、エンドレスの床や武器箱・ボス部屋・サバイバルの武器箱・モールの武器部屋から出ます
+- どのレアリティでもショップに売れます。買い戻しても性能は変わりません
 - マズル・グリップ・サイト・レーザー・マガジン・ストックを付けられます（FAMS はストックなし、PM40 はグリップとストックなし）
 - 新武器はゲームのセーブではなく `UserData\FPNewWeapon` に保存します。MOD をオフにしたり外したりしている間は消え、戻すと返ってきます。**このフォルダを消すと、持っている新武器はなくなります**
 
@@ -169,6 +177,10 @@ Details: `README.txt` in the zip.
 - **武器部屋**: モールの 2 階に、シャッターの閉まった部屋があり、Legendary の武器（メイン 3 丁・サブ 3 丁）が置かれています。シャッターは **武器庫カードキー** で開きます。カードキーは倒した敵を漁るとまれに見つかり、1 回使うとなくなります。倒れると失われます
 - カードキーは本編のセーブには書き込まれません（MOD を外してもセーブは壊れません）
 - ゲームを起動して最初のエンドレスランだけ、マップを作るため読み込みが約 1 分長くなります。固まってはいません
+
+### 射撃場マネキンmod（FPRange）
+
+拠点の射撃場の右側 3 レーンに、ゲーム内の敵のマネキンが立ちます（右から、特殊部隊・美術館の警備・警備員）。当たり判定・部位ごとの倍率・防具は本物の敵と同じです。撃つと、当たった所の横にダメージが出ます（黄 = 頭、白 = 体、青 = 腕と手）。盾の印は防具に当たったしるしです（0 = 止められた、斜線つき = 貫いた）。レーンのボタンで前後に動かせます。
 
 ### ヒットマーカーmod（FPHitMarker）
 - 敵に弾が当たると、画面の中央に印が出ます（頭は二重、倒すと赤、防具に当たると盾のマーク）。最初はオフです

@@ -11,6 +11,33 @@ namespace FPModOption
     {
         static Dictionary<IntPtr, int> _ptrCount;
 
+        // 入らなかった差し替え（Mod・関数・理由）。GameVersion.WriteReport が compat.txt に書く
+        public static readonly List<(string Mod, string Name, string Why)> Failed = new();
+        public static int Installed;
+        public static void Track(string mod, string name, string why) { if (!Failed.Contains((mod, name, why))) Failed.Add((mod, name, why)); }
+
+        // 関数の本体（機械語）が読んでいる小数の定数を、出てくる順に返す。op：0x10 = 読む、0x59 = 掛ける。
+        //   ゲームの更新で置き場所が変わっても、使っている関数から探せる
+        public static List<float> CodeFloats(Type type, string method, byte op, int max = 0x2000)
+        {
+            var l = new List<float>();
+            var m = AccessTools.Method(type, method); if (m == null) return l;
+            var field = Il2CppInterop.Common.Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(m);
+            var p = field == null ? IntPtr.Zero : ReadNativePtr(field); if (p == IntPtr.Zero) return l;
+            var mod = System.Diagnostics.Process.GetCurrentProcess().Modules.Cast<System.Diagnostics.ProcessModule>().FirstOrDefault(x => string.Equals(x.ModuleName, "GameAssembly.dll", StringComparison.OrdinalIgnoreCase));
+            if (mod == null) return l;
+            long lo = mod.BaseAddress.ToInt64(), hi = lo + mod.ModuleMemorySize, at = p.ToInt64(); if (at < lo || at + max + 8 > hi) return l;
+            var b = new byte[max]; System.Runtime.InteropServices.Marshal.Copy(p, b, 0, max);
+            for (int i = 0; i + 8 <= max; i++)
+            {
+                if (i > 32 && b[i] == 0xCC && b[i + 1] == 0xCC && b[i + 2] == 0xCC) break;   // 関数の終わり（詰め物）
+                if (b[i] != 0xF3 || b[i + 1] != 0x0F || b[i + 2] != op || (b[i + 3] & 0xC7) != 0x05) continue;
+                long t = at + i + 8 + BitConverter.ToInt32(b, i + 4); if (t < lo || t + 4 > hi) continue;
+                l.Add(BitConverter.Int32BitsToSingle(System.Runtime.InteropServices.Marshal.ReadInt32(new IntPtr(t)))); i += 7;
+            }
+            return l;
+        }
+
         static void BuildIndex()
         {
             _ptrCount = new Dictionary<IntPtr, int>();
@@ -61,16 +88,17 @@ namespace FPModOption
                                  string prefix = null, string postfix = null, Type patchClass = null, bool gate = true)
         {
             if (_ptrCount == null) BuildIndex();
-            var name = $"{type.Name}.{method}";
+            var name = $"{type.Name}.{method}"; var who = patchClass?.Assembly.GetName().Name ?? "?";
             var m = args == null ? AccessTools.Method(type, method) : AccessTools.Method(type, method, args);
-            if (m == null) { Core.Log($"[patch] NOT FOUND {name}"); return false; }
+            if (m == null) { Core.Log($"[patch] NOT FOUND {name}"); Track(who, name, "not found"); return false; }
 
             var field = Il2CppInterop.Common.Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(m);
             var ptr = field == null ? IntPtr.Zero : ReadNativePtr(field);
-            if (ptr == IntPtr.Zero) { Core.Log($"[patch] no native ptr {name}"); return false; }
+            if (ptr == IntPtr.Zero) { Core.Log($"[patch] no native ptr {name}"); Track(who, name, "no native code"); return false; }
             if (_ptrCount.TryGetValue(ptr, out var cnt) && cnt > 1)
             {
                 Core.Log($"[patch] SHARED native body, skipped {name} @0x{ptr.ToInt64():X} (x{cnt})");
+                Track(who, name, "shared code");
                 return false;
             }
 
@@ -80,12 +108,12 @@ namespace FPModOption
             try
             {
                 h.Patch(m, Hm(prefix), Hm(postfix));
-                Core.Log($"[patch] ok {name}");
+                Core.Log($"[patch] ok {name}"); Installed++;
                 return true;
             }
             catch (Exception e)
             {
-                Core.Log($"[patch] FAIL {name}: {e}");
+                Core.Log($"[patch] FAIL {name}: {e}"); Track(who, name, e.GetType().Name);
                 return false;
             }
         }

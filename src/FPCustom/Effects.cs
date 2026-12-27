@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using FPModOption;
@@ -61,8 +61,18 @@ namespace FPCustom
         public const float MoeTime = 10f, MoeControl = 5f, MoeErgo = 7f;   // MOE：リロードを終えてから MoeTime 秒のコントロール・エルゴ
         static readonly string[] SlowLoadStocks = { "stock_mcx", "stock_moe" };   // 弾込めのキーの弾込め速度 -80%（インベントリはゲームのまま。2026-11-23 ユーザー指定）
         public const float StockLoadSpeed = 0.2f;   // MCX・MOE：弾込め速度 -80%
+        // 2026-12-26 ユーザー指定：Fortis SHIFT（移動中のコントロール）、RK-6（縦の反動 -15%・横 +7%）、BCM（横 -15%・縦 +7%）
+        public const float ShiftMoveControl = 10f, AxisCut = 0.85f, AxisRise = 1.07f;
+        // VR-05T：ダメージ +10%（メイン武器は連射速度 -10%）。チョーク：散弾を 1 発にまとめる
+        public const float HeavyDamage = 1.10f, HeavyRate = 0.90f;
+        public static float DamageMult(int id) => Has(id, "vr05t", "p_tjs") ? HeavyDamage : 1f;
+        static float HeavyRateOf(int id) => Has(id, "vr05t") ? HeavyRate : 1f;
+        // 縦・横の反動だけに掛ける倍率（コントロールとは別）
+        public static (float V, float H) AxisOf(int id) => Has(id, "rk6_grip") ? (AxisCut, AxisRise) : Has(id, "bcm_grip") ? (AxisRise, AxisCut) : (1f, 1f);
+        // 散弾を撃つ武器（ゲームの値。Double-12 は部品を付けない武器：Catalog.Realistic）
+        public static bool IsShotgun(int id) => Tracker.ItemById(id)?.Weapon?.gameObject?.GetComponentInChildren<Il2CppBallistics.Weapon>(true)?.firePellets == true;
         // 撃っている間・動きに合わせて反動を毎フレーム変えるもの（武器ごとの専用の複製を使う）
-        static readonly string[] LiveAtts = { "vertical_grip", "p_compensator", "muzzle_brake", "bipod", "p_wood_stock", "p_frame_stock", "kac_grip", "stock_prs", "stock_sba3", "stock_moe" };
+        static readonly string[] LiveAtts = { "vertical_grip", "p_compensator", "muzzle_brake", "bipod", "p_wood_stock", "p_frame_stock", "kac_grip", "stock_prs", "stock_sba3", "stock_moe", "shift_grip" };
         // ポイントエイムで強く、通常のエイムで弱いもの（ワイヤーストック・KAC グリップ）
         static readonly string[] PointAtts = { "p_frame_stock", "kac_grip" };
 
@@ -114,6 +124,12 @@ namespace FPCustom
                 D(id, none, ("腕へのダメージ1倍", "Arm damage x1", true), ($"脚へのダメージ{LegMult:0.#}倍", $"Leg damage x{LegMult:0.#}", false));
             foreach (var id in new[] { "flash_hider", "p_flash_hider" })
                 D(id, new[] { (Stat.Ergo, 3f), (Stat.Control, -2f) }, ("発砲炎なし", "No muzzle flash", true));
+            D("shift_grip", new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true));
+            D("rk6_grip", new[] { (Stat.Ergo, -3f) }, ("縦反動-15%", "Vertical recoil -15%", true), ("横反動+7%", "Horizontal recoil +7%", false));
+            D("bcm_grip", new[] { (Stat.Ergo, -3f) }, ("横反動-15%", "Horizontal recoil -15%", true), ("縦反動+7%", "Vertical recoil +7%", false));
+            D("vr05t", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true), ("連射速度-10%", "Fire rate -10%", false));
+            D("p_tjs", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true));
+            D("choke", new[] { (Stat.Control, -20f) }, ("拡散なし（散弾を1発にまとめる）", "No spread (all pellets in one shot)", true));
             D("flash_cone", new[] { (Stat.Control, -7f) }, ($"連射速度+{(BoosterRate - 1f) * 100f:0}%", $"Fire rate +{(BoosterRate - 1f) * 100f:0}%", true));
             D("p_linear_comp", new[] { (Stat.Damage, LinCompDamage), (Stat.Control, -10f) });
             foreach (var id in new[] { "laser", "p_laser" }) D(id, new[] { (Stat.Control, 2f), (Stat.Ergo, -4f) });
@@ -152,6 +168,7 @@ namespace FPCustom
         public static IEnumerable<(string Ja, string En, bool Plus)> Notes(Att a, int weaponId)
         {
             if (a == null) yield break;
+            if (a.Id == "arrowhead" && weaponId == SniperArrow) yield return ("胸へのダメージはヘッドショットと同じ倍率", "Chest damage same as headshot", true);
             foreach (var n in a.Notes)
                 yield return G18Stock(a, weaponId) && n.En.StartsWith("Full auto") ? ("連射速度-50%", "Fire rate -50%", true) : n;
         }
@@ -229,8 +246,8 @@ namespace FPCustom
             AdsSpeed.ExtraErgo = id => Deltas(id).Ergo + (Has(id, "stubby_grip") && Moving() ? StubbyMoveErgo : 0f)   // スタビーグリップ：歩く・走る・スライディング中は構えが速い
                 + (Has(id, PointAtts) ? (PointTarget(id) ? PointErgo : NormalErgo) : 0f)                        // ワイヤーストック：構える先（ポイントエイム・通常のエイム）で
                 + (MoeOn(id) ? MoeErgo : 0f);                                                                      // MOE：リロードの後
-            Link.RpmShown = (id, rpm) => (Has(id, "p_stock") && Catalog.IsPistol(id) ? (id == G18C ? rpm * G18Rate : StockRpm) : Burst(id) && M16() is { } m16 ? m16.fireRate : rpm) * (Has(id, "flash_cone") ? BoosterRate : 1f);
-            Link.DamageShown = (id, dmg) => dmg + DamageAdd(id);
+            Link.RpmShown = (id, rpm) => (Has(id, "p_stock") && Catalog.IsPistol(id) ? (id == G18C ? rpm * G18Rate : StockRpm) : Burst(id) && M16() is { } m16 ? m16.fireRate : rpm) * (Has(id, "flash_cone") ? BoosterRate : 1f) * HeavyRateOf(id);
+            Link.DamageShown = (id, dmg) => (dmg + DamageAdd(id)) * DamageMult(id);
             Link.SyncMags = SyncMags;
             Link.ExtMagsForTest = on =>
             {
@@ -294,11 +311,11 @@ namespace FPCustom
             try
             {
                 var m = AccessTools.Method(t, name);
-                if (m == null) { Main.Log($"[effect] {t.Name}.{name} not found"); return false; }
+                if (m == null) { Main.Log($"[effect] {t.Name}.{name} not found"); FPModOption.SafePatcher.Track("FPCustom", $"{t.Name}.{name}", "not found"); return false; }
                 h.Patch(m, pre == null ? null : FPModOption.CoopGuard.Hm(typeof(Effects), pre), post == null ? null : FPModOption.CoopGuard.Hm(typeof(Effects), post));
                 return true;
             }
-            catch (Exception e) { Main.Log($"[effect] patch {t.Name}.{name} failed: {e.Message}"); return false; }
+            catch (Exception e) { Main.Log($"[effect] patch {t.Name}.{name} failed: {e.Message}"); FPModOption.SafePatcher.Track("FPCustom", $"{t.Name}.{name}", e.GetType().Name); return false; }
         }
 
         // ---------- 武器に当てる（ゲームの値に戻し、レアリティmod が性能を当てた後。持ち替え・付け外しのたび） ----------
@@ -328,10 +345,18 @@ namespace FPCustom
             }
             else if (!dw.supportsBurst && dw._fireMode == FireMode.Burst) dw._fireMode = FireMode.Semi;
             if (Has(id, "flash_cone")) dw.fireRate *= BoosterRate;
+            dw.fireRate *= HeavyRateOf(id);
             // ダメージ（リニアコンペンセイター）：レアリティmod が当てた値に掛ける
             if (inst.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } bw)
             {
                 if (DamageAdd(id) != 0f) bw.MuzzleDamage = Mathf.Max(1f, bw.MuzzleDamage + DamageAdd(id));
+                if (DamageMult(id) != 1f) bw.MuzzleDamage *= DamageMult(id);
+                // チョーク：散弾を 1 発にまとめる（MuzzleDamage は 1 射の合計なので、合計のダメージは同じ。広がり 0 でまっすぐ飛ぶ）。外したらゲームの値
+                if (prefab.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { firePellets: true } sbw)
+                {
+                    bool choke = Has(id, "choke");
+                    bw.pelletCount = choke ? 1 : sbw.pelletCount; bw.pelletSpreadAngle = choke ? 0f : sbw.pelletSpreadAngle;
+                }
                 // PD-90 サプレッサー：弾速（いつもゲームの値から掛ける。外したら元の速さ）
                 if (prefab.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } pbw) bw.MaxBulletSpeed = pbw.MaxBulletSpeed * (Has(id, "pd90_supp", "p_pd90_supp") ? PenSpeed : 1f);
             }
@@ -351,6 +376,7 @@ namespace FPCustom
                 (basePat, baseAnim) = StockRecoilOf(id, pdw, sp);
                 swap = true;
             }
+            var axis = AxisOf(id);
             // 銃の跳ね上がりもコントロールで（エルゴは構える速さ。FPModOption.AdsSpeed が手に持っている武器に当てる）
             if (Has(id, LiveAtts) && Live(key, id, basePat, baseAnim, ctlBase + ctl) is { } live)
             {
@@ -359,8 +385,8 @@ namespace FPCustom
             }
             else
             {
-                if (ctl != 0f || swap) dw.recoilPatternSettings = Pattern(key, basePat, Scale(ctlBase + ctl));
-                if (ctl != 0f || swap) dw.recoilData = Anim(key, baseAnim, Scale(ctlBase + ctl));
+                if (ctl != 0f || swap || axis != (1f, 1f)) dw.recoilPatternSettings = Pattern(key, basePat, Scale(ctlBase + ctl), axis);
+                if (ctl != 0f || swap || axis != (1f, 1f)) dw.recoilData = Anim(key, baseAnim, Scale(ctlBase + ctl), axis);
             }
             AdsSpeed.Refresh();
             var rp = dw._recoilPattern;
@@ -492,27 +518,27 @@ namespace FPCustom
         static readonly Dictionary<string, RecoilPatternSettings> _patterns = new();
         static readonly Dictionary<string, RecoilAnimData> _anims = new();
 
-        static RecoilPatternSettings Pattern(string uid, RecoilPatternSettings original, float s)
+        static RecoilPatternSettings Pattern(string uid, RecoilPatternSettings original, float s, (float V, float H) ax)
         {
             if (original == null) return null;
-            var key = $"{uid}|{original.name}|{s:0.000}";
+            var key = $"{uid}|{original.name}|{s:0.000}|{ax.V:0.00}|{ax.H:0.00}";
             if (_patterns.TryGetValue(key, out var c) && c != null) return c;
             c = UnityEngine.Object.Instantiate(original).Cast<RecoilPatternSettings>();
             c.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            c.horizontalRecoil = original.horizontalRecoil * s;
-            c.verticalRecoil = original.verticalRecoil * s;
+            c.horizontalRecoil = original.horizontalRecoil * (s * ax.H);
+            c.verticalRecoil = original.verticalRecoil * (s * ax.V);
             return _patterns[key] = c;
         }
 
-        static RecoilAnimData Anim(string uid, RecoilAnimData original, float s)
+        static RecoilAnimData Anim(string uid, RecoilAnimData original, float s, (float V, float H) ax)
         {
             if (original == null) return null;
-            var key = $"{uid}|{original.name}|{s:0.000}";
+            var key = $"{uid}|{original.name}|{s:0.000}|{ax.V:0.00}|{ax.H:0.00}";
             if (_anims.TryGetValue(key, out var c) && c != null) return c;
             c = UnityEngine.Object.Instantiate(original).Cast<RecoilAnimData>();
             c.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            c.pitch = original.pitch * s; c.roll = original.roll * s; c.yaw = original.yaw * s;
-            c.kickback = original.kickback * s; c.kickUp = original.kickUp * s; c.kickRight = original.kickRight * s;
+            c.pitch = original.pitch * (s * ax.V); c.roll = original.roll * s; c.yaw = original.yaw * (s * ax.H);
+            c.kickback = original.kickback * s; c.kickUp = original.kickUp * (s * ax.V); c.kickRight = original.kickRight * (s * ax.H);
             c.noiseScalar = original.noiseScalar * s; c.pushAmount = original.pushAmount * s;   // 撃ったときの小刻みな揺れ・押し込み（0 倍で無ブレ）
             return _anims[key] = c;
         }
@@ -523,7 +549,7 @@ namespace FPCustom
         // 撃った弾数に合わせて毎フレーム書き換える（どちらも毎発その場で読むので、次の 1 発から効く）。
         // 撃った弾数は弾の減りで数える（キーの割り当て・パッドに関係なく）。次の弾が来ないまま連射の間隔の 2 倍がたったら、指を離した扱い
 
-        sealed class LiveRecoil { public RecoilPatternSettings Clone, Original; public RecoilAnimData AnimClone, AnimOriginal; public float Points; public bool Vgrip, Comp, Bipod, Wire, Prs, Sba3, Moe; }
+        sealed class LiveRecoil { public RecoilPatternSettings Clone, Original; public RecoilAnimData AnimClone, AnimOriginal; public float Points; public bool Vgrip, Comp, Bipod, Wire, Prs, Sba3, Moe, Shift; public (float V, float H) Axis = (1f, 1f); }
         static readonly Dictionary<string, LiveRecoil> _live = new();
         static int _shots, _lastAmmo;
         static float _lastShotAt;
@@ -550,6 +576,8 @@ namespace FPCustom
             l.Prs = Has(id, "stock_prs");
             l.Sba3 = Has(id, "stock_sba3");
             l.Moe = Has(id, "stock_moe");
+            l.Shift = Has(id, "shift_grip");
+            l.Axis = AxisOf(id);
             SetLive(l, 0);
             return l;
         }
@@ -560,7 +588,7 @@ namespace FPCustom
         {
             float points = l.Points + (l.Comp && shots < CompShots ? CompBonus : 0f) + (l.Bipod && Crouching ? BipodControl : 0f)
                 + (l.Wire ? Aim switch { AimKind.Point => PointControl, AimKind.Normal => NormalControl, _ => 0f } : 0f)
-                + (l.Prs && Still ? PrsStillControl : 0f) + (l.Sba3 && Leaning ? Sba3LeanControl : 0f) + (l.Moe && MoeNow ? MoeControl : 0f);
+                + (l.Prs && Still ? PrsStillControl : 0f) + (l.Sba3 && Leaning ? Sba3LeanControl : 0f) + (l.Moe && MoeNow ? MoeControl : 0f) + (l.Shift && MovingNow ? ShiftMoveControl : 0f);
             if (!l.Vgrip || shots <= 0) return Scale(points);
             return Mathf.Min(Scale(points), StatScale.RecoilMult(points + VgripPerShot * shots));
         }
@@ -568,20 +596,21 @@ namespace FPCustom
         static void SetLive(LiveRecoil l, int shots)
         {
             float s = LiveScale(l, shots);
-            l.Clone.horizontalRecoil = l.Original.horizontalRecoil * s;
-            l.Clone.verticalRecoil = l.Original.verticalRecoil * s;
+            float sv = s * l.Axis.V, sh = s * l.Axis.H;
+            l.Clone.horizontalRecoil = l.Original.horizontalRecoil * sh;
+            l.Clone.verticalRecoil = l.Original.verticalRecoil * sv;
             var a = l.AnimClone; var o = l.AnimOriginal;
             if (a != null && o != null)
             {
-                a.pitch = o.pitch * s; a.roll = o.roll * s; a.yaw = o.yaw * s;
-                a.kickback = o.kickback * s; a.kickUp = o.kickUp * s; a.kickRight = o.kickRight * s;
+                a.pitch = o.pitch * sv; a.roll = o.roll * s; a.yaw = o.yaw * sh;
+                a.kickback = o.kickback * s; a.kickUp = o.kickUp * sv; a.kickRight = o.kickRight * sh;
                 a.noiseScalar = o.noiseScalar * s; a.pushAmount = o.pushAmount * s;
             }
         }
 
         // ---------- メイン武器のストック ----------
         // PRS：止まっている間（歩く・走る・スライディング・空中でない）
-        static bool Still, MoeNow, Leaning;   // Leaning：SBA3（リーン中）
+        static bool Still, MoeNow, Leaning, MovingNow;   // Leaning：SBA3（リーン中）
         public static bool? StillOverrideForTest;
         static bool IsStill() => Refs.Fps?._movementComponent?.MovementState == Il2CppDemo.Scripts.Runtime.Character.FPSMovementState.Idle;
 
@@ -765,8 +794,8 @@ namespace FPCustom
             if (dw == null || !_live.TryGetValue(Link.Key(dw, id), out var l) || l.Clone == null) return false;
             scale = LiveScale(l, _shots);
             var pat = dw._recoilPattern?.recoilSettings; var ra = dw._recoilAnimation?.RecoilData;
-            bool patOk = pat != null && pat.Pointer == l.Clone.Pointer && Mathf.Abs(l.Clone.verticalRecoil.y - l.Original.verticalRecoil.y * scale) < 1e-4f;
-            bool animOk = l.AnimClone == null || (ra != null && ra.Pointer == l.AnimClone.Pointer && Mathf.Abs(l.AnimClone.kickUp.x - l.AnimOriginal.kickUp.x * scale) < 1e-4f);
+            bool patOk = pat != null && pat.Pointer == l.Clone.Pointer && Mathf.Abs(l.Clone.verticalRecoil.y - l.Original.verticalRecoil.y * scale * l.Axis.V) < 1e-4f;
+            bool animOk = l.AnimClone == null || (ra != null && ra.Pointer == l.AnimClone.Pointer && Mathf.Abs(l.AnimClone.kickUp.x - l.AnimOriginal.kickUp.x * scale * l.Axis.V) < 1e-4f);
             return patOk && animOk;
         }
 
@@ -778,6 +807,7 @@ namespace FPCustom
             Still = StillOverrideForTest ?? IsStill();
             Leaning = LeanOverrideForTest ?? (Refs.Fps != null && Refs.Fps._isLeaning);
             MoeNow = MoeOn(id);
+            MovingNow = l.Shift && Moving();
             Aim = AimNow(dw);
             int ammo = dw.SelectedMag?.AmmoCount ?? 0;
             float gap = Mathf.Max(0.25f, 2f * 60f / Mathf.Max(60f, dw.fireRate));
@@ -808,7 +838,7 @@ namespace FPCustom
         //   防具を抜けていない弾：体で失う速さ × 1.4（元の弾速で当たったときと同じ割合。基礎ダメージの -15 だけが効く）
         //   防具を抜けた弾：× 2.4（もともと抜けていた武器も、防具ごしのダメージが上がる）。どちらも当たる前の速さが上限（止まった弾はそのまま）
         const float PenBody = PenPower, PenBodyArmor = 2.4f;
-        static readonly Dictionary<IntPtr, float> _penArmor = new();   // 防具に当たった弾 → 時刻
+        static readonly Dictionary<IntPtr, (float At, bool Hard)> _penArmor = new();   // 防具に当たった弾 → 時刻・ハンドガンの弾が止まる防具か
         static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Collider> _penBuf = new(8);
         static void PenHit(Il2CppBallistics.BulletData bullet, Il2CppBallistics.LivingEntityCollider hitEntity, Vector3 hitPoint, ref float bSpeed)
         {
@@ -818,27 +848,29 @@ namespace FPCustom
             if (dw == null || !Has(id, "pd90_supp", "p_pd90_supp") || !bw.transform.IsChildOf(dw.transform)) return;
             if (hitEntity == null)
             {
-                if (IsArmorAt(hitPoint)) { if (_penArmor.Count > 64) _penArmor.Clear(); _penArmor[bullet.Pointer] = Time.time; }
+                int k = ArmorAt(hitPoint); if (k > 0) { if (_penArmor.Count > 64) _penArmor.Clear(); _penArmor[bullet.Pointer] = (Time.time, k == 2 || _penArmor.TryGetValue(bullet.Pointer, out var o) && o.Hard && Time.time - o.At < 3f); }
                 return;
             }
             if (bullet.NormalizeDamage || hitEntity.ParentLivingEntity?.PlayerHealthManager != null) return;   // 散弾は失った速さで決まらない
             float left = bullet.Speed;
             if (Mathf.Abs(left - bSpeed) < 0.01f) return;   // 体の中で止まった弾：当たる前の速さが全部ダメージになっている
-            bool armor = _penArmor.TryGetValue(bullet.Pointer, out var at) && Time.time - at < 3f;
+            bool armor = _penArmor.TryGetValue(bullet.Pointer, out var at) && Time.time - at.At < 3f;
+            if (FPModOption.Link.BodyDamageSet == bullet.Pointer) { if (armor && at.Hard) bSpeed *= PenBodyArmor / PenBody; return; }   // イーグル：弾速ぶんは決め直し済み。防具ごしの上乗せだけ
+            //   （III 級のベスト＝美術館の警備は、もともと防具なしと同じ割合で入るので上乗せしない。防具なしの胸より痛くなってしまう。2026-12-27 ユーザー承認）
             bSpeed = Mathf.Min(left + bSpeed, bSpeed * (armor ? PenBodyArmor : PenBody));
         }
-        static bool IsArmorAt(Vector3 p)
+        static int ArmorAt(Vector3 p)   // 0 = 防具ではない、1 = III 級（ハンドガンの弾でも貫ける）、2 = IV 級・ヘルメット
         {
             var data = Il2CppBallistics.BulletHandler.instance?.Settings?.MaterialData;
-            if (data == null) return false;
+            if (data == null) return 0;
             int n = Physics.OverlapSphereNonAlloc(p, 0.03f, _penBuf, ~0, QueryTriggerInteraction.Collide);
             for (int i = 0; i < n; i++)
             {
                 var bo = _penBuf[i]?.GetComponent<Il2CppBallistics.BallisticObject>();
                 if (bo == null || bo.MatID < 0 || bo.MatID >= data.Count) continue;
-                if (data[bo.MatID].Name is "III Class" or "IV Class" or "Helmet") return true;
+                var m = data[bo.MatID].Name; if (m == "III Class") return 1; if (m is "IV Class" or "Helmet") return 2;
             }
-            return false;
+            return 0;
         }
 
         static void HitScale(Il2CppBallistics.Weapon weapon, Il2CppBallistics.LivingEntityCollider hitEntity)
@@ -861,8 +893,21 @@ namespace FPCustom
             var dw = Active(out int id);
             if (dw == null || !weapon.transform.IsChildOf(dw.transform)) return 1f;
             if (IsChest(c) && Has(id, "swiss_scope")) return ChestMult;
+            if (id == SniperArrow && IsChest(c) && Has(id, "arrowhead")) return HeadOverChest(c);
             if (Has(id, "arrowhead", "p_arrowhead")) return IsArm(c) ? ArmFull(c) : IsLeg(c) ? LegMult : 1f;
             return 1f;
+        }
+
+        // SR-20S のアローヘッドブレーキ：胸をその敵の頭と同じ倍率にする（2026-12-26 ユーザー指定。ボスは頭の上限も同じになる）
+        const int SniperArrow = 35;
+        static float HeadOverChest(Il2CppBallistics.LivingEntityCollider c)
+        {
+            // 敵の中には骨組みが 2 組ある（頭 55 倍と 7 倍など）。胸から上へたどり、最初に見つかった頭＝同じ体の頭に合わせる
+            float head = 0f;
+            for (var t = c.transform; t != null && head == 0f; t = t.parent)
+                foreach (var x in t.GetComponentsInChildren<Il2CppBallistics.LivingEntityCollider>(true))
+                    if (x.gameObject.name.ToLowerInvariant().StartsWith("head")) { head = x.DamageMultiplier; break; }
+            return Mathf.Max(1f, head / Mathf.Max(c.DamageMultiplier, 0.01f));
         }
 
         // 腕のダメージを胴体と同じ 1 倍にする倍率（もともと 1 倍以上なら変えない）

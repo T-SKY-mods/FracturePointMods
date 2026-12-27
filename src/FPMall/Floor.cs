@@ -41,7 +41,7 @@ namespace FPMall
             // 他の mod（ボス部屋・サバイバル）の後に見る
             bool ok = true;
             try { h.Patch(HarmonyLib.AccessTools.Method(typeof(LevelElevator), "SetupEndlessFloor"), new HarmonyLib.HarmonyMethod(CoopGuard.Wrap(HarmonyLib.AccessTools.Method(typeof(Floor), nameof(Setup_Pre)))) { priority = HarmonyLib.Priority.Last }); }
-            catch (Exception e) { Main.Log("patch SetupEndlessFloor failed: " + e.Message); ok = false; }
+            catch (Exception e) { Main.Log("patch SetupEndlessFloor failed: " + e.Message); SafePatcher.Track("FPExtraMaps", "LevelElevator.SetupEndlessFloor", e.GetType().Name); ok = false; }
             ok &= SafePatcher.Patch(h, typeof(LevelElevator), "OnPostDungeonBuild", null, nameof(PostBuild_Pre), nameof(PostBuild_Post), typeof(Floor));
             // BuildDungeon は 2 階目からの抽選と、前の階で差し替えた部品を戻す所。当たらないと全部の階がモールのままになり得るので必須
             ok &= SafePatcher.Patch(h, typeof(LevelElevator), "BuildDungeon", null, nameof(Build_Pre), null, typeof(Floor));

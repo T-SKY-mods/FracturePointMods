@@ -43,7 +43,7 @@ namespace FPCustom
         static HashSet<int> Ids() => Parse("FP_ADSA_IDS", new[] { 0, 2, 15, 30, 32, 33, 34, 35, 36, 37 });
         static HashSet<int> HandIds() => Parse("FP_HAND_IDS", new[] { 0, 10, 15, 21, 30, 36 });
 
-        static List<(string, Action)> Equip(int id, string tag)
+        internal static List<(string, Action)> Equip(int id, string tag)
         {
             var name = Tracker.NameOf(id);
             return new List<(string, Action)>
@@ -67,11 +67,11 @@ namespace FPCustom
                 ("wait", () => { }), ("wait", () => { }), ("wait", () => { }),
             };
         }
-        static (string, Action) Cleanup(int id) => ($"cleanup {id}", () => { AdsLab.ResetAll(id); Tracker.ApplyAll(); Refs.Bag.MoveWeaponToStash(Tracker.ItemById(id)); });
+        internal static (string, Action) Cleanup(int id) => ($"cleanup {id}", () => { AdsLab.ResetAll(id); Tracker.ApplyAll(); Refs.Bag.MoveWeaponToStash(Tracker.ItemById(id)); });
 
         // ---------- 構えが止まるのを待つ ----------
         static Vector3 _lastP; static Quaternion _lastR; static float _stillSince, _settleStart; static bool _settling;
-        static void StartSettle()
+        internal static void StartSettle()
         {
             _settling = true; _settleStart = Time.unscaledTime; _stillSince = -1f;
             TestMode.Hold = () =>

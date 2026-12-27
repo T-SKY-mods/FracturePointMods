@@ -24,16 +24,16 @@ namespace FPCustom
         static string SlotName(Att a) => a?.Id switch
         {
             null => null,
-            "vertical_grip" or "stubby_grip" or "kac_grip" => VerticalName,   // スタビー・KAC グリップ：バーティカルグリップと同じ枠・位置・持ち方
+            "vertical_grip" or "stubby_grip" or "kac_grip" or "shift_grip" or "rk6_grip" or "bcm_grip" => VerticalName,   // スタビー・KAC グリップ：バーティカルグリップと同じ枠・位置・持ち方
             "angled_grip" => AngledName,
             "bipod" => null,   // バイポッド：いつもの持ち方（「なし」の枠）のまま
             _ => "",
         };
 
         // バーティカルグリップと同じ枠・位置に付くもの（見た目だけ別の模型）
-        public static bool IsVertical(Att a) => a?.Id is "vertical_grip" or "stubby_grip" or "kac_grip";
+        public static bool IsVertical(Att a) => a?.Id is "vertical_grip" or "stubby_grip" or "kac_grip" or "shift_grip" or "rk6_grip" or "bcm_grip";
         // 模型（Firearms Kit（CC0）の foregrip.001＝短いスタビー、foregrip.003＝長い KAC 型）
-        static string GripModel(Att a) => a?.Id switch { "stubby_grip" => "stubby", "kac_grip" => "kac", "bipod" => BipodModel, _ => null };
+        static string GripModel(Att a) => a?.Id switch { "stubby_grip" => "stubby", "kac_grip" => "kac", "shift_grip" => "g_shift", "rk6_grip" => "g_rk6", "bcm_grip" => "g_bcm", "bipod" => BipodModel, _ => null };
         const string BipodModel = "bipod";   // Firearms Kit（CC0）のレール用バイポッド（脚を開いた形）
 
         static string Leaf(string n) { int i = n.LastIndexOf('/'); return i < 0 ? n : n.Substring(i + 1); }
@@ -109,7 +109,7 @@ namespace FPCustom
             bool borrow = slotAtt == null && idx < 0 && EmptyPoseFrom.ContainsKey(id);
             if (idx < 0) { if (!borrow) Main.Log($"[grip] {dw.name}: no slot for {a?.Id ?? "none"}"); idx = pdw.gripAttachments._activeIndex; if (!borrow) a = null; afg = false; }
             var want = afg ? AfgPose(id) : manualV ? VgripPose(id) : borrow ? EmptyPose(id) : null;
-            if (!factory && GripModel(a) is { } hm && a.Id != "bipod") want = RaisedPose(id, hm, want ?? pdw.gripAttachments.attachments[idx]?.attachmentLayerSettings, !manualV && IsVertical(a) && SlotHandFix.TryGetValue(id, out var shf) ? shf : Vector3.zero);
+            if (!factory && GripModel(a) is { } hm && a.Id != "bipod") want = RaisedPose(id, hm, want ?? pdw.gripAttachments.attachments[idx]?.attachmentLayerSettings, !manualV && IsVertical(a) && (HandleZ.ContainsKey(hm) ? SlotHandFixKk : SlotHandFix).TryGetValue(id, out var shf) ? shf : Vector3.zero);
             // 枠がほかの武器と共有の物（武器の外の AK12_Scriptable。ACE-31・Swiss・Hunter-12・MPS-5）は、持ち方を変えると他の武器に移るので、この武器用に複製して差し替える
             if (want != null && group.attachments[idx] is { } shared && !shared.transform.IsChildOf(dw.transform))
             {
@@ -492,6 +492,9 @@ namespace FPCustom
         }
 
         // 模型を、描画の範囲の「上面の中心」が top に来るように置く（flip：Y で 180 度回す）。名前は Mount.Prefix + name
+        // 握る所（高さの真ん中）の前後の中心（模型の座標）
+        static readonly Dictionary<string, float> HandleZ = new() { ["g_shift"] = -0.0195f, ["g_rk6"] = -0.0030f, ["g_bcm"] = -0.0017f };
+
         static GameObject PlaceModel(Transform root, string model, bool flip, Vector3 top, string name, Skin.Role role = Skin.Role.Grip)
         {
             var dir = System.IO.Path.Combine(Guards.ModelDir, model);
@@ -502,8 +505,10 @@ namespace FPCustom
             var b = ModelLoader.Load(dir).Bounds;
             var rot = flip ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
             var c = rot * b.center;
+            if (HandleZ.TryGetValue(model, out var hz)) c.z = hz;   // 自作のグリップ（tools/make_grips.py）：前後は握る所の中心で合わせる
             go.transform.localRotation = rot;
             go.transform.localPosition = new Vector3(top.x - c.x, top.y - (c.y + b.extents.y), top.z - c.z);
+            if (model.StartsWith("g_")) { Skin.MatchGun(go, root, grip: true); return go; }   // 絵を焼き込んだ自作の模型：銃の色とつやに合わせる
             Skin.ApplyPart(go, root, role);   // ほかのアタッチメントと同じ細かさの汚れ・凹凸・つや（銃の材質を引き伸ばすとのっぺりする）
             return go;
         }
@@ -519,6 +524,8 @@ namespace FPCustom
         // 純正のグリップの枠の持ち方を使う武器（M16 Tactical）：KAC・短いグリップは既存の武器と同じ握り方（手首がグリップ上面の中心から (-0.056, -0.062/-0.047, -0.047)）へ。
         //   2026-12-18 Unity の計測：純正のグリップ用の手のままでは 16〜30mm 浮いていた
         static readonly Dictionary<int, Vector3> SlotHandFix = new() { [36] = new(-0.0180f, -0.0394f, -0.0559f) };   // 手首を合わせた後、Unity で手をずらして探した（触れる所 KAC 68・短いグリップ 53、中に入る 1%。既存の武器は 53・27）
+        // SHIFT・RK-6・BCM（2026-12-26）：M16・ER-15S（指がグリップを回り込む）と同じ手とグリップの位置関係に（左に 19mm・前に 20mm ずれて指が埋もれていた）
+        static readonly Dictionary<int, Vector3> SlotHandFixKk = new() { [36] = new(0.0010f, -0.0394f, -0.0760f) };
         static PoseList RaisedPose(int id, string model, PoseList src, Vector3 fix = default)
         {
             if (src == null) return null;

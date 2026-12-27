@@ -9,7 +9,7 @@
 #  The game's own save is never touched.
 param([string]$GameDir = '', [switch]$RemoveMelon)
 $ErrorActionPreference = 'Stop'
-$Mods   = 'FPModOption', 'FPRarity', 'FPSurvival', 'FPCustom', 'FPNewWeapon', 'FPOptimize', 'FPHitMarker', 'FPEndless', 'FPExtraMaps'
+$Mods   = 'FPModOption', 'FPRarity', 'FPSurvival', 'FPCustom', 'FPNewWeapon', 'FPOptimize', 'FPHitMarker', 'FPRange', 'FPEndless', 'FPExtraMaps'
 $Models = 'FPRarity', 'FPCustom', 'FPExtraMaps'
 
 . (Join-Path $PSScriptRoot 'common.ps1')

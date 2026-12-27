@@ -60,6 +60,7 @@ namespace FPRarity
                 if (Features.Mastery) MasteryUi.Install(HarmonyInstance);
                 if (Features.Boss) EndlessBoss.Install(HarmonyInstance);
                 if (Features.Rarity) LootPatch.Install(HarmonyInstance);
+                if (Features.Rarity) BodyDamage.Install(HarmonyInstance);
                 Log($"[init] features: rarity={(Features.Rarity ? "on" : "off")} mastery={(Features.Mastery ? "on" : "off")} boss={(Features.Boss ? "on" : "off")}");
                 RarityLink.Install();
                 Enabled = true;
@@ -114,6 +115,7 @@ namespace FPRarity
             if (!Enabled || GameVersion.Disabled || CoopGuard.Off || PerfProbe.SkipModTick) return; // 無効化中は何もしない（バニラのまま）
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Tick();
+            BodyDamage.Tick();
             PerfProbe.LastModTickMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             PerfProbe.ModTickMs += PerfProbe.LastModTickMs;
         }

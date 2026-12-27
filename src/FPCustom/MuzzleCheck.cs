@@ -25,8 +25,10 @@ namespace FPCustom
             TestMode.ExternalScenarios["custmuzfit"] = () =>
             {
                 var s = new List<(string, Action)> { ("setup", () => { Directory.CreateDirectory(ShotDir); foreach (var f in Directory.GetFiles(ShotDir, "muzfit_*.png")) File.Delete(f); }) };
+                var only = Environment.GetEnvironmentVariable("FP_MZ_IDS")?.Split(',').Select(int.Parse).ToArray();   // この武器だけ
                 for (int id0 = 0; id0 < 64; id0++)
                 {
+                    if (only != null && !only.Contains(id0)) continue;
                     int id = id0; var w = Tracker.ItemById(id);
                     if (w == null || !Catalog.Eligible(w) || !Fits.Muzzles.ContainsKey(id)) continue;
                     s.Add(($"muzfit {id}", () => Weapon(w)));

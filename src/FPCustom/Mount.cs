@@ -275,7 +275,7 @@ namespace FPCustom
             if (mz != null && !Catalog.IsFactory(mz, id) && Fits.Muzzles.ContainsKey(id)) MuzzleCut.Apply(inst, prefab, id);
             if (mz != null && !Catalog.IsFactory(mz, id) && DonorFor(mz) is { } d && Fits.Muzzles.TryGetValue(id, out var f))
             {
-                if ((mzGo = Reframe(Lab.Attach(root, prefab.transform, d, f.At(f.Tip - f.Back)), id)) != null) added.Add(mz.Id);
+                if ((mzGo = Reframe(Lab.Attach(root, prefab.transform, d, f.At(f.Tip - f.Back), id), id)) != null) added.Add(mz.Id);
                 else Main.Log($"[mount] {mz.Id}: game part not found");
             }
             else if (mz != null && !Catalog.IsFactory(mz, id) && AssetParts.MuzzleModel(id, mz) is { } pm && Fits.Muzzles.TryGetValue(id, out var f2))

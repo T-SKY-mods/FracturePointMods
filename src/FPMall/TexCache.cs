@@ -26,6 +26,7 @@ namespace FPMall
             string f = null;
             try
             {
+                Sweep();
                 f = FileOf(src, linear); if (!File.Exists(f)) return null;
                 var all = File.ReadAllBytes(f); if (all.Length < 28) throw new Exception("short file");
                 int w = BitConverter.ToInt32(all, 4), hgt = BitConverter.ToInt32(all, 8), fmt = BitConverter.ToInt32(all, 12), mips = BitConverter.ToInt32(all, 16), len = BitConverter.ToInt32(all, 20);
@@ -35,6 +36,28 @@ namespace FPMall
                 t.LoadRawTextureData(raw); Hits++; Bytes += len; return t;
             }
             catch (Exception e) { Bad++; if (Bad <= 3) Main.Log("[texcache] not used " + Path.GetFileName(src) + ": " + e.Message); try { if (f != null) File.Delete(f); } catch { } return null; }
+        }
+        // 素材を入れ替えると、前の素材のキャッシュが使われないまま残る（2026-12-27：0.8 GB）→ 起動ごとに 1 回、裏で、今の素材のどれにも当たらない物だけ消す
+        static int _swept;
+        static void Sweep()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _swept, 1) != 0) return;
+            Task.Run(() =>
+            {
+                try
+                {
+                    var models = Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "FPExtraMaps", "models"); if (!Directory.Exists(models)) return;
+                    var live = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var f in Directory.EnumerateFiles(models, "*.*", SearchOption.AllDirectories))
+                        if (f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) { live.Add(Path.GetFileName(FileOf(f, true))); live.Add(Path.GetFileName(FileOf(f, false))); }
+                    var have = Directory.GetFiles(Root, "*.bin"); int used = 0; foreach (var h in have) if (live.Contains(Path.GetFileName(h))) used++;
+                    if (used == 0) return;   // 1 つも当たらないのは調べ方がおかしいとき。何も消さない
+                    int n = 0; long size = 0;
+                    foreach (var h in have) if (!live.Contains(Path.GetFileName(h))) { var z = new FileInfo(h).Length; try { File.Delete(h); n++; size += z; } catch { } }
+                    if (n > 0) Main.Log($"[texcache] removed {n} files of replaced images ({size / 1000000} MB), kept {used}");
+                }
+                catch (Exception e) { Main.Log("[texcache] sweep: " + e.Message); }
+            });
         }
         static uint Sum(byte[] a, int from) { uint h = 2166136261; for (int i = from; i + 4 <= a.Length; i += 4) h = unchecked((h ^ BitConverter.ToUInt32(a, i)) * 16777619); return h; }
         // 圧縮した後、読めなくする前に呼ぶ。書き込みは裏で（途中で切れても壊れたファイルを残さないよう、別名で書いてから名前を変える）

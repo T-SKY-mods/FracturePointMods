@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using FPModOption;
 using HarmonyLib;
 using UnityEngine;
@@ -26,7 +26,7 @@ namespace FPCustom
         static void P(HarmonyLib.Harmony h, string name, string pre, string post)
         {
             var m = AccessTools.Method(typeof(DemoWeapon), name);
-            if (m == null) { Main.Log($"[lens] Weapon.{name} not found (older game?)"); return; }
+            if (m == null) { Main.Log($"[lens] Weapon.{name} not found (older game?)"); SafePatcher.Track("FPCustom", "Weapon." + name, "not found"); return; }
             try { h.Patch(m, pre == null ? null : CoopGuard.Hm(typeof(Lens), pre), post == null ? null : CoopGuard.Hm(typeof(Lens), post)); }
             catch (Exception e) { Main.Log($"[lens] patch {name} failed: {e.Message}"); }
         }

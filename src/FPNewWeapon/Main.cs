@@ -44,9 +44,6 @@ namespace FPNewWeapon
                 }
                 P(typeof(SavesManager), "ReadSaveJson", null, nameof(ReadSave_Post));
                 P(typeof(SaveBag), "ReadStash", null, nameof(ReadStash_Post));
-                // 売買はデフォルトのレアリティだけ
-                P(typeof(EquipmentShop), "GetSellOffers", null, nameof(Offers_Post));
-                P(typeof(EquipmentShop), "SellWeapon", nameof(Sell_Pre), null);
                 P(typeof(DeliveryBox), "Interact", nameof(Box_Pre), nameof(Box_Post));
                 if (!ok) { Core.Log("[nw] the game changed: new weapon OFF (saved weapons are kept in " + SideFile + ")"); return; }
                 // 手の補正と AR75 のリロード（入らなければ AR75 も元の武器のリロードのまま）
@@ -173,33 +170,8 @@ namespace FPNewWeapon
             finally { _testing = false; }
         }
 
-        // ---------- 売買はデフォルトのレアリティだけ ----------
-        // レアリティmod が無ければ、武器のレアリティは種類ごとに 1 つ（＝いつもデフォルト）
-        static object Roll(WeaponItem item)
-        {
-            var m = Type.GetType("FPRarity.Tracker, FPRarity")?.GetMethod("HeldRollFor"); if (m == null) return null;
-            return m.Invoke(null, new object[] { item });
-        }
-        public static bool DefaultRarity(WeaponItem item)
-        {
-            var r = Roll(item); if (r == null) return true;
-            return (int)r.GetType().GetProperty("Steps").GetValue(r) == 0;
-        }
-        static void Offers_Post(Il2CppSystem.Collections.Generic.List<EquipmentShop.SellOffer> __result)
-        {
-            try
-            {
-                for (int i = 0; __result != null && i < __result.Count; i++)
-                    if (__result[i].Type == EquipmentShop.ShopItemType.Weapon && __result[i].Item?.TryCast<WeaponItem>() is { } wi && Guns.Is(wi.Id) && !DefaultRarity(wi))
-                    { __result[i].CanSell = false; __result[i].BlockReason = Core.Ja ? "初期のレアリティの物だけ売れます" : "Only the default rarity can be sold"; }
-            }
-            catch (Exception e) { Core.Log("[nw] offers " + e.Message); }
-        }
-        static bool Sell_Pre(WeaponItem weaponItem, ref bool __result)
-        {
-            try { if (weaponItem != null && Guns.Is(weaponItem.Id) && !DefaultRarity(weaponItem)) { __result = false; Core.Log("[nw] sale refused (not the default rarity)"); return false; } } catch (Exception e) { Core.Log("[nw] sell " + e.Message); }
-            return true;
-        }
+        // ---------- 店 ----------
+        // 売るのはどのレアリティでもよい（2026-12-26 ユーザー指定。買い戻しは FPRarity.Tracker が売ったときの性能のまま返す）。店で買えるのはデフォルトのレアリティだけ
         // 店で買った箱を開けるとき：レアリティmod にデフォルトのレアリティ（平均の性能）で渡す
         static object _boxRoll;
         // 銃が渡されなかったとき（もう開けた箱など）は予約を消す。残すと、次に保管庫から出した新武器のレアリティが入れ替わる

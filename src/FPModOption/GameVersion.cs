@@ -13,6 +13,7 @@ namespace FPModOption
         public static bool Untested { get; private set; }
         public static string DisabledReason { get; private set; }
         public static bool Disabled => DisabledReason != null;
+        public static bool Simulated { get; private set; }
         static bool _notified;
 
         // アップデートで一部の機能だけ動かなくなったもの（Mod 全体は動く）。画面に一度知らせる
@@ -38,9 +39,53 @@ namespace FPModOption
             }
             catch (Exception e) { Core.Log("[version] read failed: " + e.Message); }
 
+            Simulated = TestMode.Active && Environment.GetEnvironmentVariable("FP_SIM_UPDATE") == "1";   // テスト：ゲームが更新された直後のふりをする
+            if (Simulated) { BuildGuid = "simulated-update"; Core.Log("[test] simulating a game update"); }
             Untested = BuildGuid != TestedVersion.BuildGuid;
             Core.Log($"[version] game build-guid={BuildGuid} tested={TestedVersion.BuildGuid} ({(Untested ? "UNTESTED" : "ok")})");
+            try { BackupOnUpdate(); } catch (Exception e) { Core.Log("[version] backup failed: " + e.Message); }
 
+        }
+
+        // ゲームのビルドが前回と変わっていたら、どの Mod も書き込む前に、全 Mod の記録（UserData/FP*/ のすぐ下の json）をまとめて控える。
+        //   UserData/FPModOption/update_backup/<日時>_<前のビルド>/<Mod>/…（新しい方から 10 回分だけ残す）
+        const int KeepBackups = 10;
+        static void BackupOnUpdate()
+        {
+            if (BuildGuid == "?") return;
+            var seen = Path.Combine(Core.Dir, "last_game_build.txt"); var last = File.Exists(seen) ? File.ReadAllText(seen).Trim() : null; if (Simulated) last = "previous";
+            if (last == BuildGuid) return;
+            if (last != null)
+            {
+                var root = Path.Combine(Core.Dir, "update_backup"); var to = Path.Combine(root, $"{DateTime.Now:yyyyMMdd_HHmmss}_{(last.Length > 8 ? last[..8] : last)}"); int n = 0;
+                foreach (var d in Directory.GetDirectories(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "FP*"))
+                    foreach (var f in Directory.GetFiles(d, "*.json"))
+                    {
+                        if (new FileInfo(f).Length > 4_000_000) continue;
+                        var dst = Path.Combine(to, Path.GetFileName(d)); Directory.CreateDirectory(dst); File.Copy(f, Path.Combine(dst, Path.GetFileName(f)), true); n++;
+                    }
+                Core.Log($"[version] GAME UPDATED {last} -> {BuildGuid}: {n} mod save files backed up to {Path.GetFileName(to)}");
+                foreach (var old in Directory.GetDirectories(root).OrderByDescending(x => Path.GetFileName(x), StringComparer.Ordinal).Skip(KeepBackups)) try { Directory.Delete(old, true); } catch { }
+            }
+            if (!Simulated) File.WriteAllText(seen, BuildGuid);
+        }
+
+        // 全 Mod の準備が終わったら一度だけ、動かなくなった所を UserData/FPModOption/compat.txt に書く（更新の対応で最初に見るファイル）
+        static bool _reported;
+        public static void WriteReport()
+        {
+            if (_reported) return; _reported = true;
+            try
+            {
+                var l = new List<string>
+                {
+                    $"game build {BuildGuid} / mods checked with {TestedVersion.BuildGuid} (Steam {TestedVersion.SteamBuildId}): {(Untested ? "UNTESTED" : "same")}",
+                    Disabled ? "ALL MODS OFF: " + DisabledReason : "mods on", $"game functions hooked: {SafePatcher.Installed}, not hooked: {SafePatcher.Failed.Count}",
+                };
+                l.AddRange(SafePatcher.Failed.Select(f => $"  {f.Mod}: {f.Name} ({f.Why})")); l.AddRange(_degraded.Select(d => "feature off: " + English(d)));
+                File.WriteAllLines(Path.Combine(Core.Dir, "compat.txt"), l); Core.Log("[compat] " + string.Join(" | ", l.Take(3)));
+            }
+            catch (Exception e) { Core.Log("[compat] report failed: " + e.Message); }
         }
 
         public static void Disable(string reason)
@@ -57,7 +102,7 @@ namespace FPModOption
             ["エンドレスのボス部屋"] = "endless boss floors", ["サイト"] = "optics", ["ホロサイト"] = "holo sight",
             ["スライディングの調整"] = "slide changes", ["ハンドガンの動き"] = "handgun movement", ["売値の補正"] = "sell price", ["拾う時の性能表示"] = "stats on pickup",
             ["熟練度のキル計測"] = "mastery kill counting", ["熟練度画面"] = "mastery page", ["熟練度画面の Esc で戻る"] = "Esc on the mastery page",
-            ["リロード速度"] = "reload speed", ["武器の性能の反映"] = "weapon stats", ["レアリティmod"] = "rarity mod",
+            ["リロード速度"] = "reload speed", ["武器の性能の反映"] = "weapon stats", ["レアリティmod"] = "rarity mod", ["ヒットマーカー"] = "hit marker", ["射撃場のマネキン"] = "range mannequins", ["イーグルのダメージ補正"] = "Eagle damage fix",
             ["テスト用の模擬停止"] = "simulated failure (test)", ["保管庫・インベントリの性能表示"] = "stats popup on the stash / inventory screen",
         };
 

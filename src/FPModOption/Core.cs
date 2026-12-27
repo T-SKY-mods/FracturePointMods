@@ -46,6 +46,7 @@ namespace FPModOption
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
             Core.Log($"SCENE {buildIndex} {sceneName}");
+            GameVersion.WriteReport();
             Core.SetScene(sceneName);
             Refs.Clear();
             if (!CoopGuard.Off)

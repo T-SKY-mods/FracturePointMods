@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using FPModOption;
 using HarmonyLib;
 using UnityEngine;
@@ -60,7 +60,7 @@ namespace FPCustom
                 h.Patch(AccessTools.Method(typeof(Il2Cpp.FPSFireManager), "Fire", new[] { typeof(UnityEngine.Transform) }), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Pre)), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Post)));
                 Patched = true;
             }
-            catch (Exception e) { Main.Log("[stance] patch failed: " + e.Message); }
+            catch (Exception e) { Main.Log("[stance] patch failed: " + e.Message); FPModOption.SafePatcher.Track("FPCustom", "Stance", e.GetType().Name); }
         }
 
         public static bool StockedId(int id) => Mode != 0 && id >= 0 && Catalog.IsPistol(id) && Store.Equipped(id, Cat.Stock) != null;

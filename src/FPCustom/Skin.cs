@@ -416,6 +416,68 @@ namespace FPCustom
             return best?.sharedMaterial;
         }
 
+        // 自前の絵（無彩色の下地。削り目・擦れ・煤）の部品を、付けた銃の銃身・スライドの色とつやに合わせる（2026-12-26 ユーザー指摘：マズルの色が銃から浮く）
+        //   下地の平均（tools/make_muzzles.py）：色はリニアで MatchBase、滑らかさは MatchSmooth
+        const float MatchBase = 0.235f, MatchSmooth = 0.52f;
+        static readonly Dictionary<(IntPtr, IntPtr, bool), Material> _matched = new();
+        static readonly Dictionary<IntPtr, (Vector3 F0, float Smooth)> _finish = new();
+        public static void MatchGun(GameObject part, Transform gun, bool grip = false)   // grip：黒い仕上げのグリップ（ゲームのグリップと同じく、銃身より暗く・つやを抑える）
+        {
+            try
+            {
+                var src = Source(gun, Role.Barrel, Lab.MeshBounds(part.transform, gun)) ?? PartMaterial(); if (src == null) return;
+                if (!_finish.TryGetValue(src.Pointer, out var f)) _finish[src.Pointer] = f = Finish(src);
+                foreach (var mr in part.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var mats = mr.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        if (mats[i] == null) continue;
+                        if (!_matched.TryGetValue((mats[i].Pointer, src.Pointer, grip), out var m) || m == null)
+                        {
+                            m = new Material(mats[i]) { name = Mount.Prefix + "match_" + src.name, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                            static float G(float v) => Mathf.LinearToGammaSpace(v / MatchBase);
+                            float F(float v) => grip ? Mathf.Clamp(v * 0.8f, 0.024f, 0.045f) : v;
+                            m.SetColor("_BaseColor", new Color(G(F(f.F0.x)), G(F(f.F0.y)), G(F(f.F0.z)), 1f));
+                            float s = grip ? 0.80f : Mathf.Clamp(f.Smooth / MatchSmooth, 0.85f, 1.35f);
+                            foreach (var p in new[] { "_Smoothness", "_GlossMapScale" }) if (m.HasProperty(p)) m.SetFloat(p, s);
+                            _matched[(mats[i].Pointer, src.Pointer, grip)] = m;
+                        }
+                        mats[i] = m;
+                    }
+                    mr.sharedMaterials = mats;
+                }
+            }
+            catch (Exception e) { Main.Log($"[skin] match failed on {part.name}: {e.Message}"); }
+        }
+        // 材質の無地の所の、金属として見たときの色（反射の色＋拡散の分）と滑らかさ
+        static (Vector3, float) Finish(Material src)
+        {
+            var tex = src.GetTexture("_BaseMap"); var w = src == _partMat ? PartPatch : Window(tex);
+            var a = MeanLinear(tex, w); var bc = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor").linear : Color.white;
+            var c = new Vector3(a.x * bc.r, a.y * bc.g, a.z * bc.b);
+            float metal = src.HasProperty("_Metallic") ? src.GetFloat("_Metallic") : 0f, smooth = src.HasProperty("_Smoothness") ? src.GetFloat("_Smoothness") : 0.5f;
+            var ms = src.HasProperty("_MetallicGlossMap") ? src.GetTexture("_MetallicGlossMap") : null;
+            if (ms != null) { var q = MeanLinear(ms, w); metal = q.x; smooth *= q.w; }
+            var f0 = (Vector3.Lerp(Vector3.one * 0.03f, c, metal) + c * ((1f - metal) * 0.6f)) * 0.88f;
+            f0 = Vector3.Lerp(Vector3.one * (0.2126f * f0.x + 0.7152f * f0.y + 0.0722f * f0.z), f0, 0.2f);   // 銃口の部品は鋼：塗装の色み（Hunter の茶色）は明るさだけ合わせる
+            f0 = new Vector3(Mathf.Clamp(f0.x, 0.02f, 0.42f), Mathf.Clamp(f0.y, 0.02f, 0.42f), Mathf.Clamp(f0.z, 0.02f, 0.42f));
+            Main.Log($"[skin] finish of '{src.name}' ({tex.name}): colour {c.ToString("F3")} metal {metal:F2} smooth {smooth:F2} -> {f0.ToString("F3")}");
+            return (f0, smooth);
+        }
+        static Vector4 MeanLinear(Texture t, Vector4 w)
+        {
+            const int N = 16;
+            var rt = RenderTexture.GetTemporary(N, N, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+            Graphics.Blit(t, rt, new Vector2(w.z, w.w), new Vector2(w.x, w.y));
+            var prev = RenderTexture.active; RenderTexture.active = rt;
+            var r = new Texture2D(N, N, TextureFormat.RGBAHalf, false, true); r.ReadPixels(new Rect(0, 0, N, N), 0, 0); r.Apply();
+            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            var px = Px(r); UnityEngine.Object.Destroy(r); var s = Vector4.zero;
+            foreach (var c in px) { s.x += c.r; s.y += c.g; s.z += c.b; s.w += c.a; }
+            return s / px.Length;
+        }
+
         // 部品の近くの銃の本体の材質（Body の元）
         public static Material BodySource(Transform gun, Bounds near) => Source(gun, Role.Body, near);
 

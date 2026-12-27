@@ -45,6 +45,7 @@ namespace FPSurvival
             public int BotReward { get; set; }   // ボット戦で勝ったときのドル
             public List<int> CrateWeapons { get; set; } = new();     // 武器箱で受け取った武器（拠点でもマガジンを 1 本残す）
             public int PartsFound { get; set; }                       // 脱出したときに持っていた壊れた武器部品（サバイバル中に拾った分）
+            public int CardsFound { get; set; }                       // 脱出したときに持っていた武器庫カードキー（サバイバル中に拾った分。2026-12-26）
             public bool Hard { get; set; }                           // ハードモード
             public string Mode { get; set; }                         // "bots" = ボット戦（無ければサバイバル）
             public int BotSkill { get; set; }
@@ -80,11 +81,20 @@ namespace FPSurvival
 
         // 壊れた武器部品（ゲームの戦利品。武器カスタマイズmod の解放に使う）
         public const int PartsId = 82;
-        public static int PartsIn(Inventory inv)
+        public static int PartsIn(Inventory inv) => LootCount(inv, PartsId);
+        // 武器庫カードキー（FPExtraMaps の Keycard.Id。その mod が無いときは、アイテムの一覧に無い）
+        public const int CardId = 90417;
+        public static int LootCount(Inventory inv, int id)
         {
             int n = 0;
-            foreach (var kv in inv.LootItems) if (kv.Key != null && kv.Key.Id == PartsId) n += kv.Value;
+            foreach (var kv in inv.LootItems) if (kv.Key != null && kv.Key.Id == id) n += kv.Value;
             return n;
+        }
+        static bool Known(int id)
+        {
+            foreach (var d in UnityEngine.Resources.FindObjectsOfTypeAll<LootData>())
+                if (d?.Loot != null) foreach (var l in d.Loot) if (l != null && l.Id == id) return true;
+            return false;
         }
         public static BestRecord Best { get; private set; }
         public static BestRecord BestHard { get; private set; }   // ハードの記録はノーマルと別
@@ -331,7 +341,7 @@ namespace FPSurvival
             }
             float earned = escaped ? Math.Max(0f, run.Earned) : 0f;
             if (run.Mode == "bots") earned = Math.Clamp(run.BotReward, 0, BotMatch.MaxReward);
-            Main.Log($"[stash] returning items (state={run.State}, earned=${earned:0}, parts={(escaped ? run.PartsFound : 0)}); before: " + Describe(Take(inv)));
+            Main.Log($"[stash] returning items (state={run.State}, earned=${earned:0}, parts={(escaped ? run.PartsFound : 0)}, keycards={(escaped ? run.CardsFound : 0)}); before: " + Describe(Take(inv)));
             // 武器箱の武器は、入手のときに一緒に入った空のマガジンを残す（通常のランで拾ったときと同じ）
             var crateMags = escaped ? (run.CrateWeapons ?? new List<int>()).Select(id => Weapons.ItemById(id)?.GetName()).Where(n => n != null).ToList() : null;
             Strip(inv, spareArmor: false, crateMags);   // サバイバル中の弾・マガジン・ドルを消してから
@@ -356,6 +366,11 @@ namespace FPSurvival
             if (run.Mode == "bots") Tablet.ReopenBots = true;   // ボット戦の後は端末のボット戦の画面を開く（すぐ再戦できる）
             int parts = escaped ? Math.Max(0, run.PartsFound) : 0;
             if (parts > 0) inv.AddLootItem(PartsId, parts, false);
+            int cards = escaped ? Math.Max(0, run.CardsFound) : 0;
+            if (cards > 0 && !Known(CardId)) { Main.Log($"[stash] {cards} keycard(s) not returned: the map mod is off"); cards = 0; }
+            if (cards > 0) inv.AddLootItem(CardId, cards, false);
+            string extraJa = (parts > 0 ? $"と壊れた武器部品 {parts} 個" : "") + (cards > 0 ? $"と武器庫カードキー {cards} 枚" : "");
+            string extraEn = (parts > 0 ? $" and {parts} Broken Weapon Parts" : "") + (cards > 0 ? $" and {cards} Armory Keycard{(cards > 1 ? "s" : "")}" : "");
             Main.Log("[stash] after: " + Describe(Take(inv)));
             RestorePrefs(run);
             if (run.HadFloorPref) PlayerPrefs.SetInt("currentFloor", run.FloorPref); else PlayerPrefs.DeleteKey("currentFloor");
@@ -366,9 +381,7 @@ namespace FPSurvival
             SavePending();   // ゲームのセーブの後でファイルを消す
             Main.Notify(run.Mode == "bots" ? (earned > 0f ? Main.T($"ボット戦の勝利報酬 ${earned:N0} を受け取りました", $"Bot match win reward: ${earned:N0}") : Main.T("ボット戦：預けた物を返却しました", "Bot match: your items were returned"))
                 : escaped
-                ? (parts > 0
-                    ? Main.T($"サバイバル：預けた物を返却し、${earned:N0} と壊れた武器部品 {parts} 個を受け取りました", $"Survival: items returned, received ${earned:N0} and {parts} Broken Weapon Parts")
-                    : Main.T($"サバイバル：預けた物を返却し、${earned:N0} を受け取りました", $"Survival: items returned, received ${earned:N0}"))
+                ? Main.T($"サバイバル：預けた物を返却し、${earned:N0} {extraJa}を受け取りました", $"Survival: items returned, received ${earned:N0}{extraEn}")
                 : Main.T("サバイバル：預けた物を返却しました", "Survival: your items were returned"));
         }
 

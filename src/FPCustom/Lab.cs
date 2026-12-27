@@ -450,7 +450,7 @@ namespace FPCustom
         }
 
         // 部品を複製して、後ろの面の中心が at（武器の根元の座標）に来るように置く
-        public static GameObject Attach(Transform root, Transform prefabRoot, Donor d, Vector3 at)
+        public static GameObject Attach(Transform root, Transform prefabRoot, Donor d, Vector3 at, int fitId = -1)
         {
             var dPrefab = Tracker.ItemById(d.WeaponId)?.Weapon?.gameObject;
             var src = dPrefab?.transform.Find(d.Path);
@@ -466,7 +466,9 @@ namespace FPCustom
             var rs = dr.lossyScale; var ts = src.lossyScale;
             go.transform.localScale = new Vector3(ts.x / rs.x, ts.y / rs.y, ts.z / rs.z);
             var rear = new Vector3(b.center.x, b.center.y, b.min.z);
-            go.transform.localPosition = pivot + (at - rear);
+            float fit = Fits.BrakeScale(fitId, Mathf.Max(b.size.x, b.size.y), 1f);   // 細い銃身では細く
+            go.transform.localScale *= fit;
+            go.transform.localPosition = at + (pivot - rear) * fit;
             SetLayer(go.transform, root.gameObject.layer);
             return go;
         }

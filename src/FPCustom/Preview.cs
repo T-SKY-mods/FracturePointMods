@@ -89,7 +89,10 @@ namespace FPCustom
                 // 1 回目：描画の範囲（見えない部品の範囲も入る）で広めに小さく描き、実際に描かれた範囲を測る
                 var c = new Vector2(b.center.z, b.center.y);
                 float halfH = Mathf.Max(b.extents.y, b.extents.z / aspect) * 1.3f;
-                if (Measure(cam, root, c, halfH, aspect) is Rect r)
+                // 描かれた物が絵の端に触れていたら、範囲が小さすぎた（SR-20S：両端が切れていた。2026-12-26）→ 広げて測り直す
+                var mr = Measure(cam, root, c, halfH, aspect);
+                for (int k = 0; k < 3 && mr is Rect e && (e.width > halfH * aspect * 1.97f || e.height > halfH * 1.95f); k++) { c = e.center; halfH *= 1.6f; mr = Measure(cam, root, c, halfH, aspect); }
+                if (mr is Rect r)
                 {
                     if (LogForTest) Main.Log($"[preview] [{id}] measured rect center={r.center.ToString("F3")} size={r.size.ToString("F3")}");
                     c = r.center;
@@ -115,7 +118,7 @@ namespace FPCustom
         // 小さく描いて、背景でない画素の範囲を武器の根元の座標（x = 前後 z、y = 高さ）で返す
         static Rect? Measure(Camera cam, Transform root, Vector2 c, float halfH, float aspect)
         {
-            const int w = 447, h = 150;   // 表示と同じ縦横比
+            const int h = 150; int w = Mathf.RoundToInt(h * aspect);   // 表示と同じ縦横比（447 に固定していて、表示の形が変わった後は横幅を小さく測っていた：SR-20S の両端が切れた。2026-12-26）
             var rt = new RenderTexture(w, h, 24);
             cam.transform.position = root.TransformPoint(new Vector3(0f, c.y, c.x)) + root.right * 3f;
             cam.orthographicSize = halfH;

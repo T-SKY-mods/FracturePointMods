@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -14,7 +14,6 @@ namespace FPModOption
     public static class ReloadSound
     {
         static readonly Dictionary<(IntPtr, int, int, int), AudioClip> _cache = new();
-        const long VolumeRva = 0x46327C4;   // OnReload が PlayOneShot に渡す音量（build 27559293。27537539 は 0x45FD728、27491034 は 0x45F1908、27479962 は 0x45E7828、以前の 26841316 は 0x453AA80、26773098 は 0x452C0CC、25787540 は 0x425ABA4）
         static float _volume = -1f;
 
         public static (string clip, float origLen, float newLen, int sounds) LastForTest;
@@ -42,16 +41,10 @@ namespace FPModOption
             _volume = 1f;
             try
             {
-                // 場所はビルドごとに違う。未検証のビルドでは読まない（別の値を読まないように）
-                if (GameVersion.Untested) { Core.Log("[reload] untested game build: sound volume 1"); return _volume; }
-                var mod = System.Diagnostics.Process.GetCurrentProcess().Modules.Cast<System.Diagnostics.ProcessModule>()
-                    .FirstOrDefault(x => string.Equals(x.ModuleName, "GameAssembly.dll", StringComparison.OrdinalIgnoreCase));
-                if (mod != null)
-                {
-                    float v = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(mod.BaseAddress + (nint)VolumeRva));
-                    if (v > 0.05f && v <= 2f) _volume = v;
-                    Core.Log($"[reload] sound volume {v:0.###} (using {_volume:0.###})");
-                }
+                // PlayOneShot に渡す音量は、OnReload が最初に読む小数。関数の本体から探す（場所はビルドごとに違う）
+                var l = SafePatcher.CodeFloats(typeof(DemoWeapon), "OnReload", 0x10);
+                if (l.Count > 0 && l[0] > 0.05f && l[0] <= 2f) _volume = l[0];
+                Core.Log($"[reload] sound volume [{string.Join(", ", l.Select(v => v.ToString("0.###")))}] (using {_volume:0.###})");
             }
             catch (Exception e) { Core.Log("[reload] volume read failed: " + e.Message); }
             return _volume;

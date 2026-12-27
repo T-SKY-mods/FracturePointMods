@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using FPModOption;
 using HarmonyLib;
 
@@ -70,7 +70,7 @@ namespace FPCustom
                     h.Patch(AccessTools.Method(t, name), FPModOption.CoopGuard.Hm(typeof(Parts), nameof(Hold)), FPModOption.CoopGuard.Hm(typeof(Parts), nameof(Release)));
                 SellPatched = true;
             }
-            catch (Exception e) { Main.Log("[parts] sell patch failed: " + e.Message); }
+            catch (Exception e) { Main.Log("[parts] sell patch failed: " + e.Message); FPModOption.SafePatcher.Track("FPCustom", "LootSeller", e.GetType().Name); }
         }
 
         static void Hold()

@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using FPModOption;
@@ -26,6 +26,8 @@ namespace FPHitMarker
                 Link.HitMarker = k => { if (CoopGuard.Off) return; _linkUsed = true; Marker.Show((Kind)k); };
                 if (!Settings.Enabled("FPHitMarker")) { Core.Log("[hit] turned off in the MOD tab"); return; }
                 Active = Hits.Install(HarmonyInstance);
+                if (!Active) { SafePatcher.Track("FPHitMarker", "BulletHandler.BulletHit", "not found"); GameVersion.AddDegraded("ヒットマーカー"); }
+                if (Active) Link.TargetHit = (part, mult, pierced) => { if (!CoopGuard.Off) Marker.Show(part == null ? Kind.Armor : Hits.Classify(part, mult, false), pierced); };
                 CoopGuard.Entered += Marker.Hide;   // co-op に入ったら出ている印を消す
                 HitTest.Register();
                 Core.Log($"[hit] hit marker {(Active ? "on" : "OFF (patch failed)")}");

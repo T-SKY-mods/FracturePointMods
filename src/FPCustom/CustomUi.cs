@@ -45,8 +45,8 @@ namespace FPCustom
         // 部位（左の一覧）。メイン武器は 6（マズル・グリップ・サイト・サイドレール・ストック・マガジン）、ハンドガンは 5
         const int Rows = 6;
         // 選んだ部位に付けられる部品（右の一覧）。いちばん多い部位でも「なし」＋ 7 まで
-        const int MaxOpts = 8;
-        static readonly UiItemParams[] _slot = new UiItemParams[Rows], _opt = new UiItemParams[MaxOpts];
+        static readonly UiItemParams[] _slot = new UiItemParams[Rows];
+        static readonly List<UiItemParams> _opt = new();   // 右の一覧の行（数の上限なし）
         static UiItemParams _actBtn;
         static readonly int[] _browse = new int[Rows];   // 各部位で今見ている選択肢（0 = なし）
         static int _lastRow = -1;                         // 選んでいる部位
@@ -237,17 +237,7 @@ namespace FPCustom
             // 右：選んだ部位の部品（名前と状態：装着中・解放済み・未解放）。押すと下に効果が出る
             _optHead = TopText(help, p, new Vector2(385, 260), new Vector2(400, 28), 20);
             _slotHead = TopText(help, p, new Vector2(40, 260), new Vector2(330, 28), 20);
-            for (int i = 0; i < MaxOpts; i++)
-            {
-                int k = i;
-                _opt[i] = NewButton(p, "", Vector2.zero, new Vector2(400, 28), 20);
-                Place(_opt[i].GetComponent<RectTransform>(), p, new Vector2(385, 290 + i * 30), new Vector2(400, 28));
-                var t = _opt[i].texts[0];
-                t.alignment = TextAlignmentOptions.MidlineLeft;
-                t.rectTransform.offsetMin = new Vector2(14, 0); t.rectTransform.offsetMax = new Vector2(-12, 0);
-                t.enableAutoSizing = true; t.fontSizeMin = 18; t.fontSizeMax = 20;
-                _opt[i].Button.onClick.AddListener(new Action(() => Safe("opt", () => Pick(k))));
-            }
+            BuildOptList(p);
 
             // 効果は 2 段：上＝選んでいる部品（右に [解放 / 装着 / 外す]）、下＝付けている部品すべて（数値は合計、数値にならない効果はすべて）。
             // どちらも左＝プラスの効果、右＝マイナスの効果。効果が多いときだけ少し小さく（小さくても読める 18 まで）
@@ -280,6 +270,87 @@ namespace FPCustom
         // ---------- 操作 ----------
 
         // 行の選択肢：0 = なし、1.. = 付けられる部品
+        // 部品の一覧（右）：何種類でも並べられるスクロールの枠。8 行まで見え、ホイール・ドラッグ・右の細い棒で動かす（2026-12-27 ユーザー指定）
+        const float OptY = 290f, OptStep = 30f, OptView = 240f;
+        static ScrollRect _optScroll;
+        static RectTransform _optContent;
+        static (int, int, int, int) _optShown;
+        static void BuildOptList(Transform p)
+        {
+            _opt.Clear(); _optShown = (-1, -1, -1, -1);
+            var view = new GameObject("FPC_OptView").AddComponent<RectTransform>();
+            Place(view, p, new Vector2(385, OptY), new Vector2(400, OptView));
+            view.gameObject.AddComponent<Image>().color = new Color(0f, 0f, 0f, 0f);   // 行の間でもホイールを受ける
+            view.gameObject.AddComponent<RectMask2D>();
+            _optContent = new GameObject("Content").AddComponent<RectTransform>();
+            Place(_optContent, view, Vector2.zero, new Vector2(400, OptView));
+
+            var bar = new GameObject("FPC_OptBar").AddComponent<RectTransform>();
+            Place(bar, p, new Vector2(790, OptY), new Vector2(8, OptView - 2f));
+            bar.gameObject.AddComponent<Image>().color = new Color(1f, 1f, 1f, 0.12f);
+            var handle = new GameObject("Handle").AddComponent<RectTransform>();
+            handle.SetParent(bar, false); handle.offsetMin = handle.offsetMax = Vector2.zero;
+            var hi = handle.gameObject.AddComponent<Image>(); hi.color = Gold;
+            var sb = bar.gameObject.AddComponent<Scrollbar>();
+            sb.handleRect = handle; sb.targetGraphic = hi; sb.direction = Scrollbar.Direction.BottomToTop;
+
+            _optScroll = view.gameObject.AddComponent<ScrollRect>();
+            _optScroll.content = _optContent; _optScroll.viewport = view;
+            _optScroll.horizontal = false; _optScroll.vertical = true;
+            _optScroll.movementType = ScrollRect.MovementType.Clamped; _optScroll.inertia = false;
+            _optScroll.scrollSensitivity = 0f;   // ホイールは WheelTick が直接動かす
+            _optScroll.verticalScrollbar = sb;
+            _optScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;   // 8 行までは棒を出さない
+        }
+
+        // ホイール：1 目盛りで 3 行。ScrollRect に任せると、ゲームの UI に届く量がとても小さく（ゲームの画面の感度は 555）ほとんど動かなかった（2026-12-27 ユーザー指摘）
+        const float WheelRows = 3f;
+        static Vector2? _pointForTest;
+        static float _wheelRaw;   // 最後に届いた生の値（確認用）
+        public static void WheelTick()
+        {
+            if (!IsOpen || _optScroll == null) return;
+            var m = UnityEngine.InputSystem.Mouse.current; if (m == null) return;
+            float d = m.scroll.ReadValue().y; if (d == 0f) return;
+            _wheelRaw = d;
+            var cv = _page.GetComponentInParent<Canvas>().rootCanvas; var cam = cv.renderMode == RenderMode.ScreenSpaceOverlay ? null : cv.worldCamera;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(_optScroll.viewport, _pointForTest ?? m.position.ReadValue(), cam)) return;
+            ScrollOpts(Mathf.Abs(d) >= 10f ? d / 120f : d);   // 1 目盛り = 120（Windows の生の値）か 1（入力の部品がならした値）
+        }
+        static void ScrollOpts(float notches)
+        {
+            float max = Mathf.Max(0f, _optContent.rect.height - OptView);
+            _optContent.anchoredPosition = new Vector2(0f, Mathf.Clamp(_optContent.anchoredPosition.y - notches * WheelRows * OptStep, 0f, max));
+        }
+
+        // 一覧の行を n 個まで用意する（足りないときだけ作る）
+        static void EnsureOpts(int n)
+        {
+            while (_opt.Count < n)
+            {
+                int k = _opt.Count;
+                var b = NewButton(_optContent, "", Vector2.zero, new Vector2(400, 28), 20);
+                Place(b.GetComponent<RectTransform>(), _optContent, new Vector2(0, k * OptStep), new Vector2(400, 28));
+                var t = b.texts[0];
+                t.alignment = TextAlignmentOptions.MidlineLeft;
+                t.rectTransform.offsetMin = new Vector2(14, 0); t.rectTransform.offsetMax = new Vector2(-12, 0);
+                t.enableAutoSizing = true; t.fontSizeMin = 18; t.fontSizeMax = 20;
+                b.Button.onClick.AddListener(new Action(() => Safe("opt", () => Pick(k))));
+                _opt.Add(b);
+            }
+            _optContent.sizeDelta = new Vector2(400, Mathf.Max(OptView, n * OptStep));
+        }
+
+        // 選んでいる行が枠の外なら見える所まで動かす。武器・部位を変えたら上から（選択が変わらないときは、動かした位置のまま）
+        static void ShowOpt(int n, int k)
+        {
+            var key = (_selected, _lastRow, n, k); if (key == _optShown) return;
+            bool same = _optShown.Item1 == _selected && _optShown.Item2 == _lastRow; _optShown = key;
+            float max = Mathf.Max(0f, n * OptStep - OptView), y = same ? _optContent.anchoredPosition.y : 0f;
+            y = Mathf.Clamp(y, k * OptStep + OptStep - OptView, k * OptStep);
+            _optContent.anchoredPosition = new Vector2(0f, Mathf.Clamp(y, 0f, max));
+        }
+
         static List<Att> Options(int row)
         {
             var cats = Catalog.CatsFor(_selected);
@@ -287,6 +358,7 @@ namespace FPCustom
             if (row < cats.Length && Catalog.CanRemove(_selected, cats[row])) l.Add(null);   // アイアンサイトの無い武器はサイトを外せない
             if (row < cats.Length) l.AddRange(Catalog.For(_selected, cats[row]));
             if (l.Count == 0) l.Add(null);
+            if (PadForTest > l.Count) for (int i = 0, n = l.Count; l.Count < PadForTest; i++) l.Add(l[1 + i % Math.Max(1, n - 1)]);
             return l;
         }
 
@@ -392,7 +464,8 @@ namespace FPCustom
             if (_browse[_lastRow] >= opts.Count) _browse[_lastRow] = 0;
             _slotHead.text = $"<color=#AAAAAA>{T("部位", "Slot")}</color>";
             _optHead.text = $"<color=#AAAAAA>{Catalog.CatName(rowCat, Ja)}  {opts.Count(o => o != null)}{T("種類", " parts")}</color>";
-            for (int k = 0; k < MaxOpts; k++)
+            EnsureOpts(opts.Count); ShowOpt(opts.Count, _browse[_lastRow]);
+            for (int k = 0; k < _opt.Count; k++)
             {
                 bool shown = k < opts.Count;
                 _opt[k].gameObject.SetActive(shown);
@@ -593,6 +666,61 @@ namespace FPCustom
             var r = $"cat='{Catalog.CatName(Catalog.CatsFor(_selected)[row], Ja)}' slot='{_slot[row]?.texts?[0]?.text}' option='{(a == null ? T("なし", "None") : a.Name(Ja))}' act='{_actBtn?.texts?[0]?.text}' enabled={_actBtn?.Button.interactable}";
             _lastRow = keep; RefreshDetails();
             return r;
+        }
+        public static int PadForTest;   // 一覧をこの数まで水増しする（スクロールの確認）
+        // ホイールを 1 目盛りずつ回す：行の上でホイールを受けるのがこの枠か、動いた量、棒が出ているか、枠の中に見える行
+        public static (bool Hits, float Y, float Max, bool Bar, int Seen) WheelForTest(int notches)
+        {
+            Canvas.ForceUpdateCanvases();
+            var es = UnityEngine.EventSystems.EventSystem.current; var ev = new UnityEngine.EventSystems.PointerEventData(es);
+            var c = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4); _optScroll.viewport.GetWorldCorners(c);
+            var cv = _page.GetComponentInParent<Canvas>().rootCanvas; var cam = cv.renderMode == RenderMode.ScreenSpaceOverlay ? null : cv.worldCamera;
+            ev.position = RectTransformUtility.WorldToScreenPoint(cam, (c[0] + c[2]) / 2f);
+            var hits = new Il2CppSystem.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>(); es.RaycastAll(ev, hits);
+            bool ok = hits.Count > 0 && hits[0].gameObject.GetComponentInParent<ScrollRect>() is { } sr && sr.Pointer == _optScroll.Pointer;
+            ScrollOpts(notches);
+            Canvas.ForceUpdateCanvases();
+            float lo = c[0].y, hi = c[1].y; int seen = 0; var q = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
+            foreach (var o in _opt) if (o.gameObject.activeInHierarchy) { o.GetComponent<RectTransform>().GetWorldCorners(q); if (q[0].y >= lo - 0.5f && q[1].y <= hi + 0.5f) seen++; }
+            return (ok, _optContent.anchoredPosition.y, _optContent.rect.height - OptView, _optScroll.verticalScrollbar.gameObject.activeSelf, seen);
+        }
+        // 本物のホイールを 1 目盛り回す（ゲームが前にあるときだけ。マウスの位置だけは一覧の上とみなす。Windows のカーソルは動かさない）
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, int d, UIntPtr e);
+        public static bool RealWheelForTest(int notches)
+        {
+            GetWindowThreadProcessId(GetForegroundWindow(), out var pid); if (pid != (uint)Environment.ProcessId) return false;
+            _wheelRaw = 0f; mouse_event(0x0800, 0, 0, notches * 120, UIntPtr.Zero); return true;
+        }
+        public static void PointAtListForTest()
+        {
+            var c = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4); _optScroll.viewport.GetWorldCorners(c);
+            var cv = _page.GetComponentInParent<Canvas>().rootCanvas; var cam = cv.renderMode == RenderMode.ScreenSpaceOverlay ? null : cv.worldCamera;
+            _pointForTest = RectTransformUtility.WorldToScreenPoint(cam, (c[0] + c[2]) / 2f);
+        }
+        public static string WheelInfoForTest => $"raw {_wheelRaw}, mouse {UnityEngine.InputSystem.Mouse.current.position.ReadValue()}, list {_pointForTest}, screen {Screen.width}x{Screen.height}, y {_optContent.anchoredPosition.y:0}, module {UnityEngine.EventSystems.EventSystem.current?.currentInputModule?.GetIl2CppType().Name}, weapon list sensitivity {_listContent.GetComponentInParent<ScrollRect>().scrollSensitivity}";
+        public static void PointBackForTest(bool outside) => _pointForTest = outside ? new Vector2(5f, 5f) : null;
+        public static float ScrollYForTest => _optContent.anchoredPosition.y;
+        // 今の行の一覧：出ている行の文字（と、ボタンが枠の外へはみ出した・重なったもの）
+        public static (List<string> Texts, int Options, string Bad) ListForTest()
+        {
+            foreach (var x in new[] { _effHead, _effPlus, _effMinus, _eqHead, _eqPlus, _eqMinus }) x?.ForceMeshUpdate();   // 同じコマで読むため
+            var o = Options(_lastRow); var r = new List<string>(); var bad = new List<string>(); float prev = float.MaxValue;
+            Canvas.ForceUpdateCanvases(); var page = _optScroll.viewport; var cor = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
+            page.GetWorldCorners(cor); float lo = cor[0].y, hi = cor[1].y;
+            _actBtn.GetComponent<RectTransform>().GetWorldCorners(cor); if (cor[1].y > lo + 0.5f) bad.Add("the list is under the button");
+            for (int k = 0; k < _opt.Count; k++)
+            {
+                if (_opt[k] == null || !_opt[k].gameObject.activeInHierarchy) continue;
+                var t = _opt[k].texts[0]; t.ForceMeshUpdate(); r.Add(t.GetParsedText());
+                _opt[k].GetComponent<RectTransform>().GetWorldCorners(cor);
+                if (cor[1].y > prev + 0.5f) bad.Add($"{r[^1]} overlaps the row above");
+                if (k == _browse[_lastRow] && (cor[0].y < lo - 0.5f || cor[1].y > hi + 0.5f)) bad.Add($"{r[^1]} selected but not visible");
+                if (t.isTextOverflowing || t.textInfo.lineCount > 1) bad.Add($"{r[^1]} cut or wrapped");
+                prev = cor[0].y;
+            }
+            return (r, o.Count, string.Join("; ", bad.Distinct()));
         }
         public static string PartsTextForTest => _parts?.text;
         public static IEnumerable<int> CardIdsForTest => _cards.Select(c => c.id).ToList();

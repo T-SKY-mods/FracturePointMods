@@ -24,7 +24,7 @@ namespace FPRarity
                 Main.Log("[loot] weapon drops: every weapon equally likely");
                 return true;
             }
-            catch (Exception e) { Main.Log("[loot] patch failed (game's weapon chances kept): " + e.Message); return false; }
+            catch (Exception e) { Main.Log("[loot] patch failed (game's weapon chances kept): " + e.Message); FPModOption.SafePatcher.Track("FPRarity", "SpawnableLoot.GetLoot", e.GetType().Name); return false; }
         }
 
         static void Post(SpawnableLoot __instance, Il2CppSystem.Collections.Generic.List<LootDrop> __result)

@@ -66,6 +66,8 @@ namespace FPSurvival
                 {
                     var inv = Refs.Inv;
                     _before = Stash.Describe(Stash.Take(inv));
+                    if (Stash.LootCount(inv, Stash.CardId) == 0) inv.AddLootItem(Stash.CardId, 1, false);   // 自分のカードを 1 枚持って始める（開始で預かり、必ず戻る）
+                    _cardsBefore = Stash.LootCount(inv, Stash.CardId); _before = Stash.Describe(Stash.Take(inv));
                     _partsBefore = Stash.PartsIn(inv);
                     _dollarsBefore = inv.DollarsCount;
                     _heldBefore = Survival.Held(inv).Count;
@@ -233,6 +235,7 @@ namespace FPSurvival
                 Wait(s, 2);
                 s.Add(("player dies", () =>
                 {
+                    Refs.Inv.AddLootItem(Stash.CardId, 2, false);
                     Refs.Inv.AddLootItem(Stash.PartsId, PartsPicked, false);   // 拾ったが、倒れたので持ち帰れない
                     var phm = Object.FindObjectOfType<PlayerHealthManager>();
                     phm.Damage(phm.Health + 500);
@@ -562,6 +565,8 @@ namespace FPSurvival
             s.Add(("cannot leave", () => Check($"cannot leave the room after the crate ({Refs.Fps.transform.position})", Arena.PlayerInRoomForTest)));
             s.Add(("escape", () =>
             {
+                Check($"own keycards were kept aside during the run ({Stash.LootCount(Refs.Inv, Stash.CardId)})", Stash.LootCount(Refs.Inv, Stash.CardId) == 0);
+                Refs.Inv.AddLootItem(Stash.CardId, 2, false);
                 Refs.Inv.AddLootItem(Stash.PartsId, PartsPicked, false);   // 敵が落とした壊れた武器部品を拾った
                 _earned = Refs.Inv.DollarsCount;
                 var go = GameObject.Find("LevelElevator_0")?.transform.Find("Go")?.GetComponent<ElevatorButton>();
@@ -626,7 +631,7 @@ namespace FPSurvival
         static int Drops() => Object.FindObjectsOfType<LootableItem>().Count(l => l.gameObject.activeInHierarchy && l.gameObject.scene.name == Main.RunScene
             && (Arena.CrateForTest == null || !l.transform.IsChildOf(Arena.CrateForTest.transform)) && !Arena.AliveRootsForTest.Any(r => l.transform.IsChildOf(r.transform)));
         static HashSet<IntPtr> _healsBefore = new();
-        static float _earned;
+        static float _earned; static int _cardsBefore;
 
         static int Count<TK>(Il2CppSystem.Collections.Generic.Dictionary<TK, int> d)
         {
@@ -645,6 +650,10 @@ namespace FPSurvival
             // 壊れた武器部品：脱出なら拾った分が増え、倒れたら増えない
             int parts = Stash.PartsIn(inv), wantParts = _partsBefore + (expectEarned ? PartsPicked : 0);
             Check($"broken weapon parts {(expectEarned ? "kept after escaping" : "lost after going down")} ({_partsBefore} -> {parts}, want {wantParts})", parts == wantParts);
+            int cards = Stash.LootCount(inv, Stash.CardId), wantCards = _cardsBefore + (expectEarned ? 2 : 0);
+            Check($"keycards {(expectEarned ? "found in the run kept after escaping" : "found in the run lost after going down")} ({_cardsBefore} -> {cards}, want {wantCards})", cards == wantCards);
+            var cf = Path.Combine(Main.Dir, "..", "FPExtraMaps", "keycards.json"); var ct = File.Exists(cf) ? File.ReadAllText(cf) : "none"; Check($"keycards saved ({ct.Trim()})", ct.Contains($"\"inventory\": {wantCards},"));
+            var ce = now.Loot.FirstOrDefault(l => l.Id == Stash.CardId); if (ce != null) ce.Count = _cardsBefore;
             var pe = now.Loot.FirstOrDefault(l => l.Id == Stash.PartsId);
             if (pe != null) { if (_partsBefore > 0) pe.Count = _partsBefore; else now.Loot.Remove(pe); }
             // ドル以外は開始前と同じ

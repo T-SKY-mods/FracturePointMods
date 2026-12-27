@@ -1316,12 +1316,13 @@ namespace FPSurvival
             Now = Phase.Leaving;
             var run = Stash.Pending;
             float earned = Refs.Inv?.DollarsCount ?? 0f;
-            // 持ち帰れるのは稼いだドルと、拾った壊れた武器部品（開始時に戦利品は預かって空にしてあるので、今ある分が拾った分）
+            // 持ち帰れるのは稼いだドルと、拾った壊れた武器部品・武器庫カードキー（開始時に戦利品は預かって空にしてあるので、今ある分が拾った分）
             int parts = Refs.Inv != null ? Stash.PartsIn(Refs.Inv) : 0;
             run.State = "escaped"; run.Earned = earned; run.Waves = Cleared; run.PartsFound = parts;
+            run.CardsFound = Refs.Inv != null ? Stash.LootCount(Refs.Inv, Stash.CardId) : 0;
             Stash.SavePending();
             Stash.Offer(Cleared, earned, "escaped");
-            Main.Log($"[arena] escape: waves={Cleared} earned=${earned:0} broken parts={parts}");
+            Main.Log($"[arena] escape: waves={Cleared} earned=${earned:0} broken parts={parts} keycards={run.CardsFound}");
             LeaveToHub();
         }
 
@@ -1407,7 +1408,7 @@ namespace FPSurvival
             if (Now == Phase.Leaving) return;
             Now = Phase.Leaving;
             var run = Stash.Pending;
-            if (run != null) { run.State = "escaped"; run.Earned = 0f; run.Waves = 0; run.PartsFound = 0; Stash.SavePending(); }   // 勝ったときのドルは run.BotReward（Stash が返す）
+            if (run != null) { run.State = "escaped"; run.Earned = 0f; run.Waves = 0; run.PartsFound = 0; run.CardsFound = 0; Stash.SavePending(); }   // 勝ったときのドルは run.BotReward（Stash が返す）
             Main.Log($"[arena] bot match over: {BotMatch.Score[0]} - {BotMatch.Score[1]}");
             LeaveToHub();
         }

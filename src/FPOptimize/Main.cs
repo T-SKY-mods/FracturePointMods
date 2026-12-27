@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -17,7 +17,6 @@ namespace FPOptimize
     // 画質・操作・表示内容は変えない。差し替えに失敗した機能や、未検証のゲームバージョンでは何もしない（バニラのまま）。
     public class Main : MelonMod
     {
-        public const string TestedBuildGuid = "4804db950b174507a0bd3504c7e00c2c";
         public static string Dir;
         static StreamWriter _log;
 
@@ -48,9 +47,10 @@ namespace FPOptimize
                 var guid = ReadBuildGuid();
                 BuildGuid = guid;
                 if (File.Exists(Path.Combine(Dir, "simulate_update.txt"))) { guid = "simulated-update"; Log("[test] simulating a game update"); }
-                Log($"[version] game build-guid={guid} tested={TestedBuildGuid}");
+                Log($"[version] game build-guid={guid} tested={(FPModOption.GameVersion.Untested ? "no" : "yes")}");
                 // ゲームの処理を同じ結果になるよう置き換えているため、中身が変わった可能性のあるバージョンでは動かさない
-                if (guid != TestedBuildGuid) { Log("[version] untested game build: all features OFF (vanilla)"); Enabled = false; return; }
+                if (FPModOption.GameVersion.Untested || guid == "simulated-update")   // 確認済みのビルドは FPModOption の TestedVersion の 1 か所だけ
+                    { Log("[version] untested game build: all features OFF (vanilla)"); Enabled = false; return; }
 
                 // 切り分け用：disable.txt に書いた機能は入れない
                 var off = File.Exists(Path.Combine(Dir, "disable.txt")) ? File.ReadAllText(Path.Combine(Dir, "disable.txt")) : "";
@@ -159,10 +159,11 @@ namespace FPOptimize
 
             var field = Il2CppInterop.Common.Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(m);
             var ptr = field == null ? IntPtr.Zero : ReadNativePtr(field);
-            if (ptr == IntPtr.Zero) { Main.Log($"[patch] no native ptr {name}"); return false; }
+            if (ptr == IntPtr.Zero) { Main.Log($"[patch] no native ptr {name}"); FPModOption.SafePatcher.Track("FPOptimize", name, "no native code"); return false; }
             if (_ptrCount.TryGetValue(ptr, out var cnt) && cnt > 1)
             {
                 Main.Log($"[patch] SHARED native body, skipped {name} @0x{ptr.ToInt64():X} (x{cnt})");
+                FPModOption.SafePatcher.Track("FPOptimize", name, "shared code");
                 return false;
             }
 
@@ -176,7 +177,7 @@ namespace FPOptimize
             }
             catch (Exception e)
             {
-                Main.Log($"[patch] FAIL {name}: {e}");
+                Main.Log($"[patch] FAIL {name}: {e}"); FPModOption.SafePatcher.Track("FPOptimize", name, e.GetType().Name);
                 return false;
             }
         }

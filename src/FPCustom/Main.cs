@@ -74,7 +74,7 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
-                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); TacReloadTest.Register(); FollowCheck.Register(); RapidHit.Register(); ArmorPen.Register(); NewAtt1222.Register(); LangScan.Register();
+                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); TacReloadTest.Register(); FollowCheck.Register(); RapidHit.Register(); ArmorPen.Register(); NewAtt1222.Register(); NewAtt1226.Register(); LangScan.Register();
                 AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");
@@ -91,7 +91,7 @@ namespace FPCustom
         {
             if (Pure) { HandLab.Tick(); return; }
             if (!Enabled || GameVersion.Disabled || CoopGuard.Off) return;
-            try { CustomUi.Tick(); } catch (Exception e) { Log("[ui] tick failed: " + e); }
+            try { CustomUi.Tick(); CustomUi.WheelTick(); } catch (Exception e) { Log("[ui] tick failed: " + e); }
             Effects.Tick();
             Parts.Release();
             DebugMode.Tick();

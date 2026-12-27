@@ -54,6 +54,12 @@ namespace FPModOption
         public static Func<Tier, Color> TierColor;
         public static string NameOfTier(Tier t) { try { return TierName?.Invoke(t) ?? t.ToString(); } catch { return t.ToString(); } }
 
+        // ヒットマーカー mod がオンのときだけ入る：敵の代わりの物（射撃場のマネキン）に当たったときの印。part = 部位の名前、null = 防具で止まった
+        public static Action<string, float, bool> TargetHit;
+
+        // FPRarity が体へのダメージを決め直した弾（イーグル）。弾速の違いはもう織り込んであるので、武器カスタマイズ mod の PD90 サプレッサーは弾速ぶんの補いを掛けない
+        public static IntPtr BodyDamageSet;
+
         // 手持ちの slot 番目の武器（prefab の名前）のレアリティ（記録が無ければ null）
         public static Func<int, string, Tier?> HeldTier;
         public static Tier? HeldTierAt(int slot, string prefab) { try { return HeldTier?.Invoke(slot, prefab); } catch { return null; } }

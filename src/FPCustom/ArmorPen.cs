@@ -34,6 +34,7 @@ namespace FPCustom
 
         // FP_AP_SUPP=1：PD-90 サプレッサーの有無も比べる
         static readonly bool Supp = Environment.GetEnvironmentVariable("FP_AP_SUPP") == "1";
+        static readonly string SuppAtt = Environment.GetEnvironmentVariable("FP_AP_ATT");   // 比べる部品（choke など。無ければ PD-90 サプレッサー）
         static List<(string, Action)> Steps()
         {
             var names = (Environment.GetEnvironmentVariable("FP_AP_NAMES") ?? "PD-90,1911 Works,Swiss 751").Split(',').Select(x => x.Trim()).ToList();
@@ -98,7 +99,7 @@ namespace FPCustom
                         foreach (var c in Armor()) c.enabled = md.StartsWith("armor");
                         if (Supp)
                         {
-                            Store.SetForTest(ids[wi], Cat.Muzzle, md.EndsWith("supp") ? (Catalog.IsPistol(ids[wi]) ? "p_pd90_supp" : "pd90_supp") : ""); Tracker.ApplyAll();
+                            Store.SetForTest(ids[wi], Cat.Muzzle, md.EndsWith("supp") ? SuppAtt ?? (Catalog.IsPistol(ids[wi]) ? "p_pd90_supp" : "pd90_supp") : ""); Tracker.ApplyAll();
                             var abw = RapidHit.Active()?.GetComponentInChildren<Il2CppBallistics.Weapon>(true);
                             Main.Log($"[apen] {Tracker.NameOf(ids[wi])} [{md}] max speed {abw?.MaxBulletSpeed:0.#} muzzle damage {abw?.MuzzleDamage:0.#} (vanilla speed {Tracker.ItemById(ids[wi]).Weapon.GetComponentInChildren<Il2CppBallistics.Weapon>(true).MaxBulletSpeed:0.#})");
                         }
