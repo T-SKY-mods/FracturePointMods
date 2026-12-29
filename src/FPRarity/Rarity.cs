@@ -332,6 +332,13 @@ namespace FPRarity
             return Compute(avg, wi, Middle) ? avg : null;
         }
 
+        // お店で買う武器：デフォルトのレアリティの平均的な個体
+        public static WeaponRoll ShopRoll(Il2Cpp.WeaponItem wi, Tier baseTier)
+        {
+            var r = Average(wi, baseTier); if (r == null) return Legacy(wi?.Id ?? -1, baseTier);
+            r.Uid = NewUid(); return r;
+        }
+
         // 抽選のばらつきの端をすべて組み合わせた個体（性能の下限・上限を調べる用）
         public static System.Collections.Generic.List<WeaponRoll> Corners(Il2Cpp.WeaponItem wi, Tier t)
         {

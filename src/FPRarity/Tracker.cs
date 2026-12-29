@@ -93,7 +93,7 @@ namespace FPRarity
                 if (roll == null && !_heldBootstrapped) roll = TakeSpare(id, fromStash: true);
                 if (roll == null)
                 {
-                    roll = _heldBootstrapped ? RarityTable.Roll(wi, BaseTier(wi)) : RarityTable.Legacy(id, BaseTier(wi));
+                    roll = !_heldBootstrapped ? RarityTable.Legacy(id, BaseTier(wi)) : _shopBox ? RarityTable.ShopRoll(wi, BaseTier(wi)) : RarityTable.Roll(wi, BaseTier(wi));
                     if (_heldBootstrapped) created.Add(roll);
                 }
                 roll.WeaponId = id;
@@ -248,6 +248,11 @@ namespace FPRarity
             _incomingHeld.Clear();
             _stashTaken = null;
         }
+
+        // お店で注文した箱を開けている間に手持ちへ入る武器は、抽選せずデフォルトのレアリティ（平均の性能）にする（2026-12-30 ユーザー指定。新武器も本編の武器も）
+        static int _shopFrame = -1; static bool _shopBox => _shopFrame == Time.frameCount;   // そのコマの間だけ（途中で失敗しても、後で拾う武器に残らない）
+        public static void BeginShopBox() { ReconcileHeld("before the box"); _shopFrame = Time.frameCount; }
+        public static void EndShopBox() { try { ReconcileHeld("shop box"); } finally { _shopFrame = -1; } }
 
         // 売った武器・アップグレード機に預けた武器のロールを覚えておき、買い戻し・取り消しで同じ性能のまま返す（抽選し直さない）
         static WeaponRoll _soldNow, _escrow, _giveBack;

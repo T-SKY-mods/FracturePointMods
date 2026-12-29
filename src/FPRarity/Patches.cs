@@ -42,6 +42,7 @@ namespace FPRarity
             // SaveAsync / SaveProgressAsync は差し替えるとメニューで落ちる → Persistence.Poll でファイル更新を検知
             P(typeof(SaveBag), "SaveProgress", null, null, nameof(StashSave_Post));
 
+            P(typeof(DeliveryBox), "Interact", null, nameof(ShopBox_Pre), nameof(ShopBox_Post));
             P(typeof(EquipmentShop), "SellWeapon", null, nameof(SellWeapon_Pre), nameof(SellWeapon_Post));
             P(typeof(EquipmentShop), "BuyBack", null, nameof(BuyBack_Pre), nameof(BuyBack_Post));
             P(typeof(EquipmentUpgrader), "TakeIntoEscrow", null, nameof(TakeIntoEscrow_Pre), nameof(TakeIntoEscrow_Post));
@@ -121,6 +122,8 @@ namespace FPRarity
 
         static void EnemyKill_Post(Il2CppEnemyAI.EnemyHealth __instance) => Safe("Kill", () => Mastery.OnEnemyKilled(__instance));
 
+        static void ShopBox_Pre() => Safe("ShopBox", Tracker.BeginShopBox);
+        static void ShopBox_Post() => Safe("ShopBox", Tracker.EndShopBox);
         static void SellWeapon_Pre() => Safe("Sell", Tracker.BeginSell);
         static void SellWeapon_Post(EquipmentShop __instance, bool __result) => Safe("Sell", () => Tracker.EndSell(__instance, __result));
         static void BuyBack_Pre(EquipmentShop.SoldItem __0) => Safe("BuyBack", () => Tracker.BeginBuyBack(__0));

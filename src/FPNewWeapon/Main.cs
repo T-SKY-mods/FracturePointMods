@@ -44,7 +44,6 @@ namespace FPNewWeapon
                 }
                 P(typeof(SavesManager), "ReadSaveJson", null, nameof(ReadSave_Post));
                 P(typeof(SaveBag), "ReadStash", null, nameof(ReadStash_Post));
-                P(typeof(DeliveryBox), "Interact", nameof(Box_Pre), nameof(Box_Post));
                 if (!ok) { Core.Log("[nw] the game changed: new weapon OFF (saved weapons are kept in " + SideFile + ")"); return; }
                 // 手の補正と AR75 のリロード（入らなければ AR75 も元の武器のリロードのまま）
                 var fa = typeof(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator);
@@ -177,38 +176,7 @@ namespace FPNewWeapon
 
         // ---------- 店 ----------
         // 売るのはどのレアリティでもよい（2026-12-26 ユーザー指定。買い戻しは FPRarity.Tracker が売ったときの性能のまま返す）。店で買えるのはデフォルトのレアリティだけ
-        // 店で買った箱を開けるとき：レアリティmod にデフォルトのレアリティ（平均の性能）で渡す
-        static object _boxRoll;
-        // 銃が渡されなかったとき（もう開けた箱など）は予約を消す。残すと、次に保管庫から出した新武器のレアリティが入れ替わる
-        static void Box_Post()
-        {
-            var r = _boxRoll; _boxRoll = null; if (r == null) return;
-            try
-            {
-                var tk = Type.GetType("FPRarity.Tracker, FPRarity"); const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public; bool left = false;
-                foreach (var f in new[] { "_incomingHeld", "_announce" }) if (tk?.GetField(f, F)?.GetValue(null) is System.Collections.IList l && l.Contains(r)) { l.Remove(r); left = true; }
-                if (left) Core.Log("[nw] box gave no weapon: the reserved rarity was dropped");
-            }
-            catch (Exception e) { Core.Log("[nw] box after " + e.Message); }
-        }
-        static void Box_Pre(DeliveryBox __instance)
-        {
-            _boxRoll = null;
-            try
-            {
-                Gun g = null; for (int i = 0; __instance.weapons != null && i < __instance.weapons.Count; i++) g ??= Guns.Of(__instance.weapons[i].Id);
-                if (g == null) return;
-                var rt = Type.GetType("FPRarity.RarityTable, FPRarity"); var tk = Type.GetType("FPRarity.Tracker, FPRarity"); if (rt == null) return;
-                var bt = FPModOption.Weapons.BaseTier(g.Item);
-                // 性能は、床で拾うデフォルトのレアリティの平均（抽選の真ん中）にそろえる
-                var roll = rt.GetMethod("Average").Invoke(null, new object[] { g.Item, bt });
-                if (roll != null) roll.GetType().GetProperty("Uid").SetValue(roll, Guid.NewGuid().ToString("N").Substring(0, 8));
-                else roll = rt.GetMethod("Legacy").Invoke(null, new object[] { g.Id, bt });
-                tk.GetMethod("ExpectIncoming").Invoke(null, new object[] { roll, true }); _boxRoll = roll;
-                Core.Log("[nw] bought: " + roll);
-            }
-            catch (Exception e) { Core.Log("[nw] box " + e.Message); }
-        }
+        // （お店の箱から出る武器をデフォルトのレアリティにする処理は、全武器共通で FPRarity にある：Tracker.BeginShopBox）
 
         // ---------- セーブを分ける ----------
         static string SideFile => Path.Combine(Dir, "weapons.json");

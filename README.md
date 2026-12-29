@@ -25,6 +25,7 @@ Ten mods in one package. Install once, then turn each mod on or off in **Setting
 - Endless mode floors sometimes become a boss room (stronger every 10 floors)
 - The Eagle .50 landed far less than its shown damage because its bullet is so fast. It now lands about as much of it as other handguns
 - Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them (in the game's default sort)
+- Weapons you order in the shop always come in their default rarity with average stats
 - Stats are shown on the game's own stat cards and tooltips
 
 ### Survival mode mod (FPSurvival)
@@ -126,6 +127,7 @@ Details: `README.txt` in the zip.
 - エンドレスモードの階が、ときどきボス部屋になります（10 階ごとに強くなります）
 - イーグル .50 は、弾速が速すぎて表示よりずっと低いダメージしか入らないため、ほかのハンドガンと同じくらい入るように直しています
 - 保管庫の武器は 名前 → レアリティ（低い順）→ 入れた順 に並びます（ゲームの標準の並び順のとき）
+- ショップで注文した武器は、必ず元のレアリティ・平均の性能で届きます
 - 性能はゲーム本来の性能カードやツールチップに出ます
 
 ### サバイバルモードmod（FPSurvival）

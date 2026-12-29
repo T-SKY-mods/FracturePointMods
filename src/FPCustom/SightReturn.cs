@@ -19,6 +19,7 @@ namespace FPCustom
         public static bool On = Environment.GetEnvironmentVariable("FP_NO_SIGHTRETURN") != "1";
         const float Hold = 0.045f, Carry = 0.015f;   // 跳ねをそのまま見せる時間・前の弾の動きから滑らかにつなぐ時間
         static IntPtr _of; static float _shotTime = -1f, _lastShot = -10f, _back = 0.11f; static Vector3 _baseRot, _baseLoc, _rawRot, _rawLoc, _outRot, _outLoc, _fromRot, _fromLoc;
+        public static float LastShot => _lastShot;
         static void Clear() { _shotTime = -1f; _baseRot = _baseLoc = _rawRot = _rawLoc = _outRot = _outLoc = _fromRot = _fromLoc = Vector3.zero; }
 
         public static void Install(HarmonyLib.Harmony h)
@@ -70,7 +71,6 @@ namespace FPCustom
             {
                 var dw = Weapons.Active(); if (dw == null || dw._fpsCameraController == null || dw._fpsCameraController.Pointer != __instance.Pointer) return;
                 var ra = dw._recoilAnimation; _target = 0f;
-                if (Effects.NoSway(Weapons.IdOf(dw))) { __instance._cameraShakeTarget = Vector3.zero; return; }   // 視点の揺れなし（FLUX ブレース）
                 if (!On || newShake == null || ra == null || !ra.isAiming || !Mine(ra)) return;
                 var v = __instance._cameraShakeTarget; _target = v.x; v.x = 0f; __instance._cameraShakeTarget = v;
                 _ctl = __instance; _shake = newShake;

@@ -126,8 +126,8 @@ namespace FPCustom
             foreach (var id in new[] { "flash_hider", "p_flash_hider" })
                 D(id, new[] { (Stat.Ergo, 3f), (Stat.Control, -2f) }, ("発砲炎なし", "No muzzle flash", true));
             D("shift_grip", new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true));
-            // FLUX ストックは SHIFT グリップと同じ効果（2026-12-29 ユーザー指定）＋構え中・射撃時の揺れなし（歩行の視点の揺れは半分：ViewSteady。2026-12-30 ユーザー指定）
-            D("p_flux_stock", new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true), ("構え中・射撃時の揺れなし", "No sway when aiming or firing", true), ("歩行時の視点の揺れ-50%", "View sway while walking -50%", true));
+            // FLUX ストックは SHIFT グリップと同じ効果（2026-12-29 ユーザー指定）＋視点ブレ軽減（2026-12-30 ユーザー指定。反動・撃ったときの揺れは変えない）
+            D("p_flux_stock", new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true), ("視点ブレ軽減", "Reduced view sway", true));
             D("rk6_grip", new[] { (Stat.Ergo, -3f) }, ($"縦反動{AxisText(AxisCutV)}", $"Vertical recoil {AxisText(AxisCutV)}", true), ($"横反動{AxisText(AxisRise)}", $"Horizontal recoil {AxisText(AxisRise)}", false));
             D("bcm_grip", new[] { (Stat.Ergo, -3f) }, ($"横反動{AxisText(AxisCutH)}", $"Horizontal recoil {AxisText(AxisCutH)}", true), ($"縦反動{AxisText(AxisRise)}", $"Vertical recoil {AxisText(AxisRise)}", false));
             D("vr05t", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true), ("連射速度-10%", "Fire rate -10%", false));
@@ -154,7 +154,7 @@ namespace FPCustom
         // 武器ごとの違い：G-18C の M93R ストックはフルオート 500RPM の代わりに、連射速度 -50%・コントロール +50（マイナスの効果は同じ）
         // リーン中の手ぶれ・揺れなし：今は付けているものなし（2026-11-15 に KAC グリップ・ワイヤーストックから外した。仕組みは残す）
         static readonly string[] Lean = { };
-        // 揺れなし（歩いたときの体の動きによる視点の揺れは ViewSteady で半分に）：構えて歩くときの銃の揺れ、撃ったときの画面の揺れ（SightReturn）、体力が減ったときの手ぶれを、付けている間ずっと 0 に
+        // 視点ブレ軽減：歩いたときの視点の揺れを半分に（ViewSteady）、構えて歩くときの銃の揺れを 0 に。撃ったときの反動と画面の揺れには触らない
         public static bool NoSwayOn = true;   // テスト用
         public static bool NoSway(int id) => NoSwayOn && id >= 0 && Has(id, "p_flux_stock");
         // VP70 ストックの 3 点バースト：M16 のバーストを使う
@@ -743,8 +743,8 @@ namespace FPCustom
             try
             {
                 Active(out int id);
-                if (id < 0 || !Has(id, Lean) && !NoSway(id)) return;
-                bool lean = NoSway(id) || (LeanOverrideForTest ?? (Refs.Fps != null && Refs.Fps._isLeaning));
+                if (id < 0 || !Has(id, Lean)) return;
+                bool lean = LeanOverrideForTest ?? (Refs.Fps != null && Refs.Fps._isLeaning);
                 if (lean && __instance._tremorSettings != null) __instance._tremorSettings.alpha = 0f;
             }
             catch (Exception e) { Core.LogOnce("kacgrip", "[effect] KAC grip failed: " + e.Message); }

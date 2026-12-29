@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.12.0
+﻿Fracture Point fan MOD set 1.12.1
 =====================================
 
 Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3
@@ -37,6 +37,7 @@ Japanese: README_JA.txt
     - Endless mode floors sometimes become a boss room (stronger every 10 floors)
     - The Eagle .50 landed far less than its shown damage because its bullet is so fast. It now lands about as much of it as other handguns
     - Stash weapons are sorted by name, then rarity (lowest first), then the order you stored them
+    - Weapons you order in the shop always come in their default rarity with average stats
       (in the game's default sort)
     - Stats are shown on the game's own stat cards and tooltips. Stat table: Docs\Weapon_Stats.xlsx
 
