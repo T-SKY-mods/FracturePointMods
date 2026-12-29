@@ -74,7 +74,7 @@ namespace FPSurvival
             try { Stash.Tick(); } catch (Exception e) { Log("[stash] tick failed: " + e); }
             try { Tablet.Tick(); } catch (Exception e) { Log("[tablet] tick failed: " + e); }
             try { Arena.Tick(); } catch (Exception e) { Log("[arena] tick failed: " + e); }
-            if (TestMode.Active) { BotProbe.Tick(); BotMatchTest.Tick(); BotAnimTest.Tick(); BotSwitchTest.Tick(); BotRunTest.Tick(); }
+            if (TestMode.Active) { BotProbe.Tick(); BotMatchTest.Tick(); BotAnimTest.Tick(); BotSwitchTest.Tick(); BotRunTest.Tick(); SpawnProbe.Tick(); }
         }
 
         public static void Log(string msg) => Core.Log("[surv] " + msg);

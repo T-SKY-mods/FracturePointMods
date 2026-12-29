@@ -237,9 +237,32 @@ namespace FPModOption
         // 大きな画像の読み込みを後回しにする（新武器mod）：材質には空の画像を付けておき、メニューにいる間に 1 枚ずつ読んで縮める（同じ画像の中身が入れ替わる）
         public static bool Defer;
         static readonly Queue<(Texture2D t, string path)> _later = new();
-        public static int LaterCount => _later.Count;
+        public static int LaterCount => _later.Count + _ready.Count;
+        // 変換済みの画像（path + ".dxt"。tools/nw_dxt.py）：展開は裏の処理で先に進め、画面側は 1 コマに 1 枚だけ渡す（元の画像のままだと 1 枚 0.4 秒止まる。2026-12-29）
+        //   中身：幅・高さ・形式・縮小版の数・長さ（int × 5）＋ deflate したデータ
+        const string Dxt = ".dxt"; const int DxtAhead = 3;
+        static readonly Queue<(Texture2D t, string path, System.Threading.Tasks.Task<byte[]> job)> _ready = new();
+        static Texture2D DxtTexture(string path, bool linear) { var b = _packed[Key(path + Dxt)]; return new Texture2D(BitConverter.ToInt32(b, 0), BitConverter.ToInt32(b, 4), (TextureFormat)BitConverter.ToInt32(b, 8), BitConverter.ToInt32(b, 12), linear); }
+        static byte[] Unpack(byte[] b)
+        {
+            var o = new byte[BitConverter.ToInt32(b, 16)]; using var d = new System.IO.Compression.DeflateStream(new MemoryStream(b, 20, b.Length - 20), System.IO.Compression.CompressionMode.Decompress);
+            int n = 0; while (n < o.Length) { int k = d.Read(o, n, o.Length - n); if (k <= 0) throw new Exception("short texture data"); n += k; }
+            return o;
+        }
+        static unsafe void Give(Texture2D t, byte[] raw) { fixed (byte* p = raw) t.LoadRawTextureData((IntPtr)p, raw.Length); t.Apply(false, true); }
         public static void LoadNext()
         {
+            while (_ready.Count < DxtAhead && _later.Count > 0 && _packed.TryGetValue(Key(_later.Peek().path + Dxt), out var data)) { var (lt, lp) = _later.Dequeue(); _ready.Enqueue((lt, lp, System.Threading.Tasks.Task.Run(() => Unpack(data)))); }
+            if (_ready.Count > 0)
+            {
+                if (!_ready.Peek().job.IsCompleted) return;
+                var (rt, rp, job) = _ready.Dequeue();
+                if (job.IsFaulted) { Core.Log($"[model] texture {rp}: {job.Exception?.InnerException?.Message}"); return; }
+                if (rt != null) Give(rt, job.Result);
+                _packed.Remove(Key(rp + Dxt));   // 渡し終わった分は持っておかない（画像は消えない）
+                if (LaterCount == 0) Core.Log("[model] deferred textures done");
+                return;
+            }
             if (_later.Count == 0) return;
             var (t, path) = _later.Dequeue(); if (t == null) return;
             ImageConversion.LoadImage(t, ReadBytes(path), false); t.Compress(false); t.Apply(false, true);
@@ -250,6 +273,12 @@ namespace FPModOption
             if (string.IsNullOrEmpty(file)) return null;
             var path = Path.GetFullPath(Path.Combine(dir, file));
             if (_textures.TryGetValue(path, out var t) && t != null) return t;
+            if (_packed.ContainsKey(Key(path + Dxt)))
+            {
+                t = DxtTexture(path, linear); t.name = "FPR_" + file; t.wrapMode = TextureWrapMode.Repeat; t.anisoLevel = 4;
+                if (Defer) _later.Enqueue((t, path)); else { Give(t, Unpack(_packed[Key(path + Dxt)])); _packed.Remove(Key(path + Dxt)); }
+                t.hideFlags = HideFlags.DontUnloadUnusedAsset; _textures[path] = t; return t;
+            }
             if (!FileExists(path)) { Core.Log("[model] texture missing " + path); return null; }
             t = new Texture2D(2, 2, TextureFormat.RGBA32, true, linear) { name = "FPR_" + file, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
             if (Defer) _later.Enqueue((t, path)); else ImageConversion.LoadImage(t, ReadBytes(path), false);

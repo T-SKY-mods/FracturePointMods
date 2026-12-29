@@ -14,13 +14,13 @@ namespace FPSurvival
     //   ウェーブ 61〜80  特殊部隊 12 体 ＋ ボス 1 体（10 の倍数は 2 体）
     //   ウェーブ 81〜100 特殊部隊 12 体 ＋ ボス 2 体（10 の倍数は 3 体）
     //   ウェーブ 101〜   20 ウェーブごとにボスが 1 体ずつ増える（6 体まで）
-    //   雑魚の与ダメージは 100 ウェーブで 1.5 倍、200 ウェーブで 2 倍（そこで頭打ち）
-    // 同時に出ている敵は 10 体まで。ウェーブ開始時は 3 体、その後は数秒ごとに 1 体ずつ視界の外に出す
+    //   敵（ボスも。2026-12-29 から）の与ダメージは 100 ウェーブで 1.5 倍、200 ウェーブで 2 倍（そこで頭打ち）
+    // 同時に出ている敵は 10 体まで。ウェーブの初めに 1 体ずつ続けて出し（間隔は Arena.SpawnInterval）、倒した分をすぐ足す。いつも視界の外
     public struct WaveSpec
     {
         public int Office, Gallery, Special, Boss;
         public int MaxAlive;
-        public float Damage;      // 雑魚の与ダメージ倍率（ゲームの時間経過のウェーブと同じ仕組み）
+        public float Damage;      // 敵の与ダメージ倍率（ゲームの時間経過のウェーブと同じ仕組み）
         public int Total => Office + Gallery + Special + Boss;
         public override string ToString() => $"office {Office}, gallery {Gallery}, special {Special}, boss {Boss} (max alive {MaxAlive}, dmg x{Damage:0.00})";
     }
@@ -31,9 +31,9 @@ namespace FPSurvival
         // ハード：ウェーブの数え方は 1 からのまま、中身はノーマルの 40 ウェーブから。武器箱はレアリティが 5 ウェーブごとに上がり、20 でレジェンダリー確定
         public const int HardOffset = 39;
         public const int HardLegendaryWave = 20;
-        public const int InitialSpawn = 3;
         public const int MaxAlive = 10;          // 同時に出ている敵の上限
-        public const float BossHp = 600f;
+        public const float BossHp = 800f;   // 2026-12-29 ユーザー指示で 600 → 800
+        public const float BossDamage = 11f / 7f;   // ボスの弾の強さ（ゲームの駐車場のボスの 7 に対して 11。止まらずに撃つので特殊部隊の 13〜15.5 より少し弱く）。これにウェーブの倍率（WaveSpec.Damage）も掛ける（2026-12-29 ユーザー指示）
         public const float BossHeadMax = 4f;     // 頭に当てたときの倍率の上限
 
         // 倒したときのドル。回復（$10,000）を買うか、貯めて持ち帰るかを選べる額にする

@@ -28,11 +28,14 @@ namespace FPSurvival
         public static void Register()
         {
             TestMode.ExternalScenarios["survival"] = () => Steps(Ending.Escape);
+            TestMode.ExternalScenarios["survstray"] = () => { var l = Steps(Ending.Escape); return l.Take(l.FindIndex(x => x.Item1 == "straggler moved closer") + 1).ToList(); };   // 前半だけ（近づいてこない敵を移す所まで）
             TestMode.ExternalScenarios["survdeath"] = () => Steps(Ending.Death);
             TestMode.ExternalScenarios["survquit"] = () => Steps(Ending.Quit);
             TestMode.ExternalScenarios["survresume"] = ResumeSteps;
             TestMode.ExternalScenarios["survhard"] = HardSteps;
             TestMode.ExternalScenarios["bossprobe"] = BossProbe.Steps;
+            TestMode.ExternalScenarios["survspawn"] = SpawnProbe.Steps;
+            TestMode.ExternalScenarios["survinfo"] = EnemyInfo.Steps;
         }
 
         enum Ending { Escape, Death, Quit }
@@ -313,7 +316,7 @@ namespace FPSurvival
                 Check($"stuck last enemy moved near the player ({Arena.RelocatedForTest - _relocatedBefore} moves, now {d:0}m)", Arena.RelocatedForTest > _relocatedBefore && d >= 3f && d <= 30f);   // 移った後は歩くので、近づいたり少し離れたりする
                 var agent = _straggler?.GetComponentInParent<UnityEngine.AI.NavMeshAgent>();
                 Check($"it walks again (stopped={agent?.isStopped})", agent != null && !agent.isStopped);
-                Arena.StaleSeconds = 20f;
+                Arena.StaleSeconds = 7f;
             }));
             for (int i = 0; i < 14; i++) s.Add(("play to wave 2", () => Play(2)));
             s.Add(("after wave 1-2", () =>
@@ -768,7 +771,8 @@ namespace FPSurvival
             else if (Arena.Now == Arena.Phase.Break && Arena.Cleared < until) Arena.SkipTimerForTest();
         }
 
-        static void KillAll(int max)
+        internal static void Kill(EnemyHealth e) => Hit(e, e.health + 50f);
+        internal static void KillAll(int max)
         {
             foreach (var e in Arena.AliveForTest().Take(max).ToList()) Hit(e, e.health + 50f);
         }

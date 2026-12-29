@@ -36,7 +36,8 @@ namespace FPSurvival
         public static void OnDrinkBought() => _drinksBought++;
 
         // テストで短くできる時間
-        public static float PrepSeconds = 10f, BreakSeconds = 60f, SpawnInterval = 4f, BossInterval = 6f;
+        public static float PrepSeconds = 10f, BreakSeconds = 60f, SpawnInterval = 0.5f, BossInterval = 1.5f;
+        // 敵はウェーブの初めに上限（10 体）まで続けて出す（2026-12-29 ユーザー指定：敵を探す時間が長い）。一度に出すと固まるので必ず 1 体ずつ、間を空ける
 
         public static bool InSurvival => Stash.InRun && Main.Scene == Main.RunScene;
         public static bool InArena => InSurvival && Now >= Phase.Prep && Now <= Phase.Ending;
@@ -53,6 +54,7 @@ namespace FPSurvival
             public bool Searched;
             public float Closest = float.MaxValue, ProgressAt = -1f, LastHp;   // 残り少ないときの見張り
             public Il2CppEnemyAI.StateController Ai;   // ボスの巡回で使う
+            public bool Mid;   // 中距離役
         }
 
         static readonly System.Random Rng = new();
@@ -63,7 +65,7 @@ namespace FPSurvival
         static readonly List<float> _calibers = new();
         static List<Kind> _queue = new();
         static WaveSpec _spec;
-        static Il2CppSystem.Collections.Generic.List<Transform> _wpList;
+        static Il2CppSystem.Collections.Generic.List<Transform> _wpList, _wpMid;   // 巡回先：近距離役・中距離役
         static Transform _room;
         static LevelElevator _elevator;
         static Vector3 _doorPos, _inward, _lobbyPos, _cratePos, _roofStart;
@@ -84,7 +86,7 @@ namespace FPSurvival
         public static void OnSceneLoaded()
         {
             RestoreWind();   // 前のシーンで下げた風の音（プレイヤーが残っていれば）
-            _enemies.Clear(); _waypointObjs.Clear(); _spawnPoints.Clear(); _recentSpawns.Clear(); _calibers.Clear(); _queue.Clear();
+            _sweep = null; MidHold.Clear(); _enemies.Clear(); _waypointObjs.Clear(); _spawnPoints.Clear(); _recentSpawns.Clear(); _nextMove = 0f; _calibers.Clear(); _queue.Clear();
             _room = null; _elevator = null; _spawner = null; _bossTemplate = null; _crate = null; _gate = null; _exit = null; _exitDoor = null; _crateLoot = null;
             _dungeonBuilt = false; BotMaps.SeedAppliedAt = -1f; _crateOpened = false; _doorsClosed = false; _entered = false; _door = null; _doorDir = 1; _drinksBought = 0; _quiet.Clear(); _loggedSounds = false; _nextSoundScan = 0f; _strayLogged.Clear(); _nextStray = 0f; _nextQuiet = 0f; _rode = false; _phm = null; _hud = null; _hudTop = null; _hudSub = null;
             _foundAt = -1f; _deathAt = -1f; _drinkFixUntil = 0f; Wave = 0; Cleared = 0;
@@ -146,11 +148,14 @@ namespace FPSurvival
                     if (now >= _phaseUntil) StartWave(1);
                     break;
                 case Phase.Wave:
+                    if (Sweeping(now)) break;
                     int alive = _enemies.Count(e => !e.Dead);
                     if (_queue.Count > 0 && alive < _spec.MaxAlive && now >= _nextSpawn)
                     {
                         var k = _queue[0];
+                        var sw = System.Diagnostics.Stopwatch.StartNew();
                         if (SpawnOne(k)) _queue.RemoveAt(0);
+                        SpawnProbe.Spawned(sw.Elapsed.TotalMilliseconds);
                         _nextSpawn = now + (k == Kind.Boss ? BossInterval : SpawnInterval);
                     }
                     else if (_queue.Count == 0 && alive == 0) WaveCleared(now);
@@ -243,6 +248,9 @@ namespace FPSurvival
             var spawners = Object.FindObjectsOfType<EnemySpawner>().ToList();
             _spawner = spawners.FirstOrDefault();
             BuildSpawnPoints(spawners.Select(s => s.transform.position).ToList());
+            _midObjs.Clear(); _wpMid = new Il2CppSystem.Collections.Generic.List<Transform>();
+            for (int m = 0; m < MidPoints; m++) { var g = new GameObject("FPSurvival mid waypoint " + m); g.transform.position = _roofStart; _midObjs.Add(g); _wpMid.Add(g.transform); }
+            _spawnCount = 0;
             _wpList = new Il2CppSystem.Collections.Generic.List<Transform>();
             for (int i = 0; i < 4; i++)
             {
@@ -710,8 +718,7 @@ namespace FPSurvival
 
         static void StartWave(int n)
         {
-            ClearCorpses();
-            ClearDrops();
+            _sweep = _enemies.Where(e => e.Dead).ToList(); _nextSweep = 0f;
             SetGate(true);
             SetExit(false);
             if (PlayerInRoom()) PutOnRoof(true);
@@ -721,9 +728,6 @@ namespace FPSurvival
             Now = Phase.Wave;
             Main.Log($"[arena] wave {n}: {_spec}");
             if (!_doorsClosed && _elevator != null) { try { _elevator.CloseDoors(); } catch { } _doorsClosed = true; }
-            int first = Math.Min(Math.Min(Waves.InitialSpawn, _spec.MaxAlive), _queue.Count);
-            for (int i = 0; i < first; i++) if (SpawnOne(_queue[0])) _queue.RemoveAt(0);
-            _nextSpawn = Time.realtimeSinceStartup + SpawnInterval;
         }
 
         static void WaveCleared(float now)
@@ -760,25 +764,34 @@ namespace FPSurvival
         {
             var fps = Refs.Fps;
             if (fps == null) return false;
-            if (!PickPoint(fps.transform.position, out var pos)) { Main.Log("[arena] no spawn point"); return false; }
+            // 半分は中距離から出す（歩くのが遅いボスは近めから）。合う場所が無ければ近めから
+            bool mid = !FarForTest && !NearForTest && k != Kind.Boss && _spawnCount % 2 == 0;
+            Vector3 pos = default;
+            if (mid) mid = PickMidPoint(fps.transform.position, out pos);
+            if (!mid && !PickPoint(fps.transform.position, out pos)) { Main.Log("[arena] no spawn point"); return false; }
             GameObject root = null;
             try
             {
                 if (k == Kind.Boss && _bossTemplate != null) root = SpawnBoss(pos, fps.transform.position);
-                else root = SpawnGrunt(k == Kind.Boss ? Kind.Special : k, pos, fps.transform);
+                else root = SpawnGrunt(k == Kind.Boss ? Kind.Special : k, pos, fps.transform, mid ? _wpMid : null);
             }
             catch (Exception e) { Main.Log($"[arena] spawn {k} failed: {e}"); }
             if (root == null) return false;
             var eh = root.GetComponentInChildren<EnemyHealth>(true);
             if (eh == null) { Main.Log($"[arena] spawned {root.name} has no health"); Object.Destroy(root); return false; }
-            if (k == Kind.Boss) { BossHealth(eh); Link.HideBossBars?.Invoke(); _nextBossWalk = Time.realtimeSinceStartup + 0.5f; }
-            _enemies.Add(new Tracked { Health = eh, Root = root, Kind = k, Search = root.GetComponentInChildren<LootableChanceItems>(true) });
+            if (k == Kind.Boss) { BossHealth(eh); if (_bossTemplate != null) BossDamage(root); Link.HideBossBars?.Invoke(); _nextBossWalk = Time.realtimeSinceStartup + 0.5f; }
+            Il2CppEnemyAI.StateController ai = null;
+            if (mid) try { MoveMidPoints(fps.transform.position); ai = root.GetComponentInChildren<Il2CppEnemyAI.StateController>(true); if (ai != null) ai.viewRadius = MidSight; } catch (Exception e) { Main.Log("[arena] mid sight: " + e.Message); }
+            // 死体の名前：特殊部隊のひな型にはゲームが「警備員」と入れている → ゲームの訳のある名前に（2026-12-29 ユーザー指摘）
+            if (k == Kind.Special) foreach (var ls in root.GetComponentsInChildren<LootableChanceItems>(true)) ls.Name = "Special Forces";
+            _enemies.Add(new Tracked { Health = eh, Root = root, Kind = k, Mid = mid, Ai = ai, Search = root.GetComponentInChildren<LootableChanceItems>(true) });
             _recentSpawns.Add(pos); if (_recentSpawns.Count > 4) _recentSpawns.RemoveAt(0);
-            Main.Log($"[arena] + {k} '{root.name}' hp={eh.health:0} at {pos} (player {Vector3.Distance(pos, fps.transform.position):0}m)");
+            _spawnCount++;
+            Main.Log($"[arena] + {k}{(mid ? " mid" : "")} '{root.name}' hp={eh.health:0} at {pos} (player {Vector3.Distance(pos, fps.transform.position):0}m)");
             return true;
         }
 
-        static GameObject SpawnGrunt(Kind k, Vector3 pos, Transform player)
+        static GameObject SpawnGrunt(Kind k, Vector3 pos, Transform player, Il2CppSystem.Collections.Generic.List<Transform> way = null)
         {
             if (_spawner == null) return null;
             var parent = _spawner.transform;
@@ -786,7 +799,7 @@ namespace FPSurvival
             for (int i = 0; i < parent.childCount; i++) before.Add(parent.GetChild(i).Pointer);
             parent.position = pos;
             _spawner.Type = k switch { Kind.Office => Enemy.EnemyType.OfficeSecurity, Kind.Gallery => Enemy.EnemyType.GallerySecurity, _ => Enemy.EnemyType.SpecialForces };
-            _spawner.Spawn(_spec.Damage, 1, player, _wpList);
+            _spawner.Spawn(_spec.Damage, 1, player, way ?? _wpList);
             GameObject found = null;
             for (int i = parent.childCount - 1; i >= 0; i--)
             {
@@ -799,7 +812,7 @@ namespace FPSurvival
             return found;
         }
 
-        // ボスの体力は駐車場の特殊部隊（310〜390）より少し多いくらい。頭への倍率もエンドレスのボスと同じく 4 倍まで
+        // ボスの体力は 800（駐車場の特殊部隊 310〜390 の約 2 倍。Waves.BossHp）。頭への倍率もエンドレスのボスと同じく 4 倍まで
         static void BossHealth(EnemyHealth e)
         {
             float m = e.health > 0f ? Waves.BossHp / e.health : 1f;
@@ -810,6 +823,13 @@ namespace FPSurvival
                 if (c.DamageMultiplier > Waves.BossHeadMax) c.DamageMultiplier = Waves.BossHeadMax;
         }
 
+        // ボスの弾の強さ：ゲームの出現口（EnemySpawner.Spawn）が雑魚に掛けているのと同じ所（持っている銃の MuzzleDamage。個体ごと）に掛ける
+        static void BossDamage(GameObject root)
+        {
+            foreach (var w in root.GetComponentsInChildren<Il2CppBallistics.Weapon>(true)) w.MuzzleDamage *= Waves.BossDamage * _spec.Damage;
+        }
+        public static float BossMuzzleForTest => _bossTemplate.GetComponentInChildren<Il2CppBallistics.Weapon>(true).MuzzleDamage;
+
         static GameObject SpawnBoss(Vector3 pos, Vector3 player)
         {
             var dir = player - pos; dir.y = 0f;
@@ -819,7 +839,10 @@ namespace FPSurvival
             return go;
         }
 
-        // プレイヤーから 20m 以上離れていて、見えていない場所（無ければ条件をゆるめる）
+        // 出す場所：近め（NearMin〜NearMax）で、壁などに隠れた所から選ぶ（探し回らなくて済むように。2026-12-29 ユーザー指定。前は 20〜65m のどこか）。
+        //   すぐ振り向いても湧く所が見えないよう、背中側の開けた所より、物陰を先に使う。無ければ条件をゆるめる
+        public const float NearMin = 15f, NearMax = 28f;
+        internal static bool FarForTest;   // テスト用：前の出し方（20〜65m、残り 2 体だけ見張る）
         static bool PickPoint(Vector3 player, out Vector3 pos)
         {
             pos = Vector3.zero;
@@ -832,6 +855,12 @@ namespace FPSurvival
                 if (_recentSpawns.Any(r => Vector3.Distance(r, p) < 3f)) return false;
                 return !needHidden || !Visible(cam, p);
             }
+            if (!FarForTest)
+                foreach (var (lo, hi, covered) in new[] { (NearMin, NearMax, true), (NearMin, 36f, true), (18f, NearMax, false) })
+                {
+                    var c = _spawnPoints.Where(p => { float d = Vector3.Distance(p, player); return d >= lo && d <= hi && Ok(p, lo, true) && (!covered || Covered(cam, p)); }).ToList();
+                    if (c.Count > 0) { pos = c[Rng.Next(c.Count)]; return true; }
+                }
             foreach (var (minDist, hidden) in new[] { (20f, true), (14f, true), (12f, false) })
             {
                 var c = _spawnPoints.Where(p => Ok(p, minDist, hidden)).ToList();
@@ -840,6 +869,56 @@ namespace FPSurvival
             pos = _spawnPoints.OrderByDescending(p => Vector3.Distance(p, player)).First();
             return true;
         }
+
+        // ---------- 中距離から出す場所 ----------
+        //   半分は、MidMin〜MidMax の物陰のうち、すぐ近くにプレイヤーを見通せる所がある場所から出す。少し歩けば中距離で撃ち合いになる。
+        //   この敵（中距離役）は、巡回先が「プレイヤーを見通せる HoldMin〜HoldMax の場所」で、気づく距離も MidSight に延ばす（本編は 16m なので、
+        //   そのままだと詰めてくるまで撃ってこない）。気づいた後の戦い方は本編の AI のまま（2026-12-29 ユーザー：挙動も変えて良い）
+        public const float MidMin = 28f, MidMax = 42f, OpenNear = 7f, HoldMin = 22f, HoldMax = 36f, MidSight = 40f;
+        const int MidPoints = 4;
+        static readonly List<GameObject> _midObjs = new();
+        static bool _midOpen;
+
+        // 見通せなくなった・遠すぎ/近すぎになった場所だけ選び直す（歩いている途中で行き先が変わり続けないように）
+        static void MoveMidPoints(Vector3 player)
+        {
+            var cam = Camera.main; if (cam == null || _midObjs.Count == 0) return;
+            bool Good(Vector3 p) { float d = Vector3.Distance(p, player); return d >= HoldMin && d <= HoldMax && !Covered(cam, p) && !Physics.Linecast(cam.transform.position, p + Vector3.up * 1f); }
+            List<Vector3> all = null; bool openNow = true;
+            for (int i = 0; i < _midObjs.Count; i++)
+            {
+                var g = _midObjs[i];
+                if (g == null || Good(g.transform.position)) continue;
+                all ??= _spawnPoints.Where(Good).ToList();
+                // 見通せる所が無い（狭い所にいる）：近距離役と同じ所へ向かわせる
+                if (all.Count == 0) { openNow = false; if (i < _waypointObjs.Count && _waypointObjs[i] != null) g.transform.position = _waypointObjs[i].transform.position; continue; }
+                var free = all.Where(p => _midObjs.All(o => o == null || Vector3.Distance(o.transform.position, p) > 6f)).ToList();
+                g.transform.position = free.Count > 0 ? free[Rng.Next(free.Count)] : all[Rng.Next(all.Count)];
+            }
+            _midOpen = openNow;
+        }
+        internal static bool NearForTest;   // テスト用：全員を近めから
+        static int _spawnCount;
+
+        static bool PickMidPoint(Vector3 player, out Vector3 pos)
+        {
+            pos = Vector3.zero; var cam = Camera.main; if (cam == null) return false;
+            var open = new List<Vector3>(); var hid = new List<Vector3>();
+            foreach (var p in _spawnPoints) { float d = Vector3.Distance(p, player); if (d < MidMin - 6f || d > MidMax) continue; if (!Covered(cam, p)) open.Add(p); else if (d >= MidMin && !_recentSpawns.Any(q => Vector3.Distance(q, p) < 3f)) hid.Add(p); }
+            var c = hid.Where(p => open.Any(o => Vector3.Distance(o, p) < OpenNear)).ToList();
+            if (c.Count == 0) return false;
+            pos = c[Rng.Next(c.Count)]; return true;
+        }
+
+        // 敵まで見通せる（線がその敵自身の体に当たったときは、見えている）
+        internal static bool ClearTo(Camera cam, GameObject root, Vector3 pos)
+        {
+            if (cam == null) return false;
+            return !Physics.Linecast(cam.transform.position, pos + Vector3.up * 1.5f, out var hit) || (root != null && hit.transform != null && hit.transform.IsChildOf(root.transform));
+        }
+
+        // 向きに関係なく、間に物があって見えない
+        static bool Covered(Camera cam, Vector3 p) => cam != null && Physics.Linecast(cam.transform.position, p + Vector3.up * 1.5f);
 
         static bool Visible(Camera cam, Vector3 p)
         {
@@ -855,6 +934,7 @@ namespace FPSurvival
         {
             var fps = Refs.Fps;
             if (fps == null) return;
+            if (!Bots) MoveMidPoints(fps.transform.position);
             foreach (var go in _waypointObjs)
             {
                 if (go == null) continue;
@@ -886,31 +966,43 @@ namespace FPSurvival
             }
         }
 
-        // ---------- 残り少ない敵が見つからないとき ----------
-        //   出す敵が無くなり残りが 2 体以下のとき、近づいてこない・見えない・ダメージを受けない状態が続いた敵は
-        //   引っかかっているか遠くをうろついているので、プレイヤーから見えない近めの場所（12〜25m）へ移す
-        public static float StaleSeconds = 20f;
-        public const int StragglerCount = 2;
-        static int _relocated;
+        // ---------- 敵が近づいてこないとき ----------
+        //   近づいてこない・見えない・ダメージを受けない・こちらを見つけていない状態が続いた敵は、引っかかっているか遠くをうろついているので、
+        //   プレイヤーから見えない近めの場所（12〜25m）へ移す。残りが FewCount 体以下なら 12m 以上で、多いうちは FarAway より遠い敵だけ（中距離から出した敵は動かさない）。
+        //   一度に移すのは 1 体、間は 1 秒以上あける（引っかからないように）
+        public static float StaleSeconds = 7f;
+        public const int FewCount = 3;
+        const float FarAway = 45f;
+        static int _relocated; static float _nextMove;
 
         static void CheckStragglers(float now)
         {
             var fps = Refs.Fps;
-            if (fps == null || _queue.Count > 0) return;
+            if (fps == null || (FarForTest && _queue.Count > 0)) return;
             var alive = _enemies.Where(e => !e.Dead && e.Root != null && e.Health != null && !e.Health.WasCollected).ToList();
-            if (alive.Count == 0 || alive.Count > StragglerCount) return;
+            if (alive.Count == 0 || (FarForTest && alive.Count > 2)) return;
+            bool few = _queue.Count == 0 && alive.Count <= FewCount;
             var player = fps.transform.position;
             var cam = Camera.main;
             foreach (var e in alive)
             {
                 var pos = e.Health.transform.position;
                 float d = Vector3.Distance(pos, player);
-                bool progress = e.ProgressAt < 0f || d < e.Closest - 2f || e.Health.health < e.LastHp - 0.5f || Visible(cam, pos);
+                bool progress = e.ProgressAt < 0f || d < e.Closest - 2f || e.Health.health < e.LastHp - 0.5f || Visible(cam, pos) || (d < 45f && Sees(e, cam));
+                if (e.Mid && e.Ai != null) try { MidHold.Update(e.Ai, d <= HoldMax + 6f && ClearTo(cam, e.Root, pos), now, d, few, _midOpen ? _midObjs : null); } catch { }
                 if (progress) { e.ProgressAt = now; e.Closest = Math.Min(e.Closest, d); e.LastHp = e.Health.health; continue; }
-                if (now - e.ProgressAt < StaleSeconds || d < 12f) continue;
+                if (now - e.ProgressAt < (FarForTest ? 20f : StaleSeconds) || d < (few ? 12f : FarAway) || now < _nextMove) continue;
                 Relocate(e, player, now - e.ProgressAt, d);
+                _nextMove = now + 1f;
                 e.ProgressAt = now; e.Closest = float.MaxValue; e.LastHp = e.Health.health;
             }
+        }
+
+        // こちらを見つけて戦っている敵は動かさない。targetInSight は見失った後も残るので、間に物がないことも確かめる
+        static bool Sees(Tracked e, Camera cam)
+        {
+            if (FarForTest) return false;
+            try { e.Ai ??= e.Root.GetComponentInChildren<Il2CppEnemyAI.StateController>(true); return e.Ai != null && e.Ai.targetInSight && ClearTo(cam, e.Root, e.Health.transform.position); } catch { return false; }
         }
 
         static void Relocate(Tracked e, Vector3 player, float stale, float dist)
@@ -1051,18 +1143,19 @@ namespace FPSurvival
         }
 
         // 死体は次のウェーブが始まるときに片付ける
-        static void ClearCorpses()
+        // ウェーブの初めの片付け：死体を 1 体ずつ、最後に落とし物、その後で敵を出し始める。全部を 1 コマでやると 0.1 秒ほど固まる（2026-12-29 実測）
+        const float SweepInterval = 0.05f;
+        static List<Tracked> _sweep; static float _nextSweep;
+        static bool Sweeping(float now)
         {
-            int n = 0;
-            for (int i = _enemies.Count - 1; i >= 0; i--)
-            {
-                var e = _enemies[i];
-                if (!e.Dead) continue;
-                if (e.Root != null) Object.Destroy(e.Root);
-                _enemies.RemoveAt(i);
-                n++;
-            }
-            if (n > 0) Main.Log($"[arena] cleared {n} bodies");
+            if (_sweep == null) return false;
+            if (now < _nextSweep) return true;
+            _nextSweep = now + SweepInterval;
+            if (_sweep.Count == 0) { _sweep = null; ClearDrops(); _nextSpawn = now + 0.2f; return true; }
+            var e = _sweep[^1]; _sweep.RemoveAt(_sweep.Count - 1);
+            if (e.Root != null) Object.Destroy(e.Root);
+            _enemies.Remove(e);
+            return true;
         }
 
         // 倒した敵が落とした物（壊れた武器部品など）も、死体と同じく次のウェーブの開始で片付ける
@@ -1286,6 +1379,7 @@ namespace FPSurvival
         // サバイバル終了：扉を開けて部屋に入れるようにし、武器箱を出し、エレベーターを開ける（入ったら出られない）
         static void End()
         {
+            MidHold.Clear();
             Now = Phase.Ending;
             _entered = false;
             SetGate(false);
@@ -1511,6 +1605,7 @@ namespace FPSurvival
 
         // ---------- テスト用 ----------
         public static IEnumerable<EnemyHealth> AliveForTest() => _enemies.Where(e => !e.Dead && e.Health != null).Select(e => e.Health);
+        internal static IEnumerable<(EnemyHealth H, GameObject Root, bool Mid, Il2CppEnemyAI.StateController Ai)> RolesForTest() { foreach (var e in _enemies.Where(e => !e.Dead && e.Health != null && e.Root != null)) { e.Ai ??= e.Root.GetComponentInChildren<Il2CppEnemyAI.StateController>(true); yield return (e.Health, e.Root, e.Mid, e.Ai); } }
         public static IEnumerable<EnemyHealth> DeadForTest() => _enemies.Where(e => e.Dead && e.Health != null).Select(e => e.Health);
         public static IEnumerable<LootableChanceItems> CorpseSearchForTest() => _enemies.Where(e => e.Dead && e.Search != null).Select(e => e.Search);
         public static int QueueForTest => _queue.Count;

@@ -218,7 +218,7 @@ namespace FPCustom
 
         public static void Apply(GameObject inst, GameObject prefab, int id)
         {
-            var root = inst.transform;
+            var root = inst.transform; Skin.GunId = id;
             var sw = System.Diagnostics.Stopwatch.StartNew(); var marks = new System.Text.StringBuilder(); double last = 0;
             void T(string k) { double n = sw.Elapsed.TotalMilliseconds; if (n - last > 5) marks.Append($"{k} {n - last:0} "); last = n; }
             ResetScopeOnSightChange(inst, id);
@@ -257,7 +257,7 @@ namespace FPCustom
             if (YForward.Contains(id) || BoreX(id) != 0f)
                 foreach (var n in new[] { "vgrip", "agrip", "bipod", "rail", "block" })
                     for (int i = 0; i < root.childCount; i++)
-                        if (root.GetChild(i).name == Prefix + n) { var g = root.GetChild(i).gameObject; g.transform.localPosition += new Vector3(BoreX(id), 0f, 0f); Reframe(g, id); }
+                        if (root.GetChild(i).name == Prefix + n) { var g = root.GetChild(i).gameObject; g.transform.localPosition += new Vector3(BoreX(id), 0f, 0f); if (Guards.Tilted.TryGetValue(id, out var tl)) g.transform.RotateAround(root.TransformPoint(new Vector3(BoreX(id), tl.BoreY, 0f)), root.TransformDirection(Vector3.forward), tl.Roll); Reframe(g, id); }
             // 測って計算した補正（FitTable）：グリップ
             if (Store.Equipped(id, Cat.Grip) is { } gAtt)
                 foreach (var n in new[] { "vgrip", "agrip", "bipod" })

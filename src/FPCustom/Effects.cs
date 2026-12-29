@@ -61,14 +61,15 @@ namespace FPCustom
         public const float MoeTime = 10f, MoeControl = 5f, MoeErgo = 7f;   // MOE：リロードを終えてから MoeTime 秒のコントロール・エルゴ
         static readonly string[] SlowLoadStocks = { "stock_mcx", "stock_moe" };   // 弾込めのキーの弾込め速度 -80%（インベントリはゲームのまま。2026-11-23 ユーザー指定）
         public const float StockLoadSpeed = 0.2f;   // MCX・MOE：弾込め速度 -80%
-        // 2026-12-26 ユーザー指定：Fortis SHIFT（移動中のコントロール）、RK-6（縦の反動 -15%・横 +7%）、BCM（横 -15%・縦 +7%）
-        public const float ShiftMoveControl = 10f, AxisCut = 0.85f, AxisRise = 1.07f;
+        // 2026-12-26 ユーザー指定：Fortis SHIFT（移動中のコントロール）、RK-6（縦の反動 -27%・横 +7%）、BCM（横 -38%・縦 +7%）。その向きだけコントロール +10・+15 相当（2026-12-29 ユーザー指定。前は両方 -15%）
+        public const float ShiftMoveControl = 10f, AxisCutV = 0.73f, AxisCutH = 0.62f, AxisRise = 1.07f;   // AxisRise：マイナス側はどちらも +7%（2026-12-29 ユーザー指定。+10% を試して戻した）
         // VR-05T：ダメージ +10%（メイン武器は連射速度 -10%）。チョーク：散弾を 1 発にまとめる
         public const float HeavyDamage = 1.10f, HeavyRate = 0.90f;
         public static float DamageMult(int id) => Has(id, "vr05t", "p_tjs") ? HeavyDamage : 1f;
         static float HeavyRateOf(int id) => Has(id, "vr05t") ? HeavyRate : 1f;
         // 縦・横の反動だけに掛ける倍率（コントロールとは別）
-        public static (float V, float H) AxisOf(int id) => Has(id, "rk6_grip") ? (AxisCut, AxisRise) : Has(id, "bcm_grip") ? (AxisRise, AxisCut) : (1f, 1f);
+        static string AxisText(float m) => ((m - 1f) * 100f).ToString("+0;-0", System.Globalization.CultureInfo.InvariantCulture) + "%";
+        public static (float V, float H) AxisOf(int id) => Has(id, "rk6_grip") ? (AxisCutV, AxisRise) : Has(id, "bcm_grip") ? (AxisRise, AxisCutH) : (1f, 1f);
         // 散弾を撃つ武器（ゲームの値。Double-12 は部品を付けない武器：Catalog.Realistic）
         public static bool IsShotgun(int id) => Tracker.ItemById(id)?.Weapon?.gameObject?.GetComponentInChildren<Il2CppBallistics.Weapon>(true)?.firePellets == true;
         // 撃っている間・動きに合わせて反動を毎フレーム変えるもの（武器ごとの専用の複製を使う）
@@ -125,8 +126,8 @@ namespace FPCustom
             foreach (var id in new[] { "flash_hider", "p_flash_hider" })
                 D(id, new[] { (Stat.Ergo, 3f), (Stat.Control, -2f) }, ("発砲炎なし", "No muzzle flash", true));
             D("shift_grip", new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true));
-            D("rk6_grip", new[] { (Stat.Ergo, -3f) }, ("縦反動-15%", "Vertical recoil -15%", true), ("横反動+7%", "Horizontal recoil +7%", false));
-            D("bcm_grip", new[] { (Stat.Ergo, -3f) }, ("横反動-15%", "Horizontal recoil -15%", true), ("縦反動+7%", "Vertical recoil +7%", false));
+            D("rk6_grip", new[] { (Stat.Ergo, -3f) }, ($"縦反動{AxisText(AxisCutV)}", $"Vertical recoil {AxisText(AxisCutV)}", true), ($"横反動{AxisText(AxisRise)}", $"Horizontal recoil {AxisText(AxisRise)}", false));
+            D("bcm_grip", new[] { (Stat.Ergo, -3f) }, ($"横反動{AxisText(AxisCutH)}", $"Horizontal recoil {AxisText(AxisCutH)}", true), ($"縦反動{AxisText(AxisRise)}", $"Vertical recoil {AxisText(AxisRise)}", false));
             D("vr05t", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true), ("連射速度-10%", "Fire rate -10%", false));
             D("p_tjs", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true));
             D("choke", new[] { (Stat.Control, -20f) }, ("拡散なし（散弾を1発にまとめる）", "No spread (all pellets in one shot)", true));

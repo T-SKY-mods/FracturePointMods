@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.10.0
+﻿Fracture Point fan MOD set 1.11.0
 =====================================
 
 Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3
@@ -49,6 +49,8 @@ Japanese: README_JA.txt
     - The lighter your loadout, the better the crate rewards tend to be
     - Hard mode: pick it on the terminal before you start. Enemies start at wave 40 strength and the crate
       rewards get better sooner. Hard mode keeps its own best record
+    - Enemies keep coming until 10 are on the roof, about half of them fighting from mid range. Their bullets get stronger with every wave (up to 2x)
+    - The security captain has 800 health and fires long bursts
     - Bot match: pick "BOT MATCH" on the terminal home screen for a team deathmatch (CoD style) against bots
       on the rooftop. Choose enemy and ally strength (easy / normal / hard / expert), 1-5 enemies, 0-4 allies,
       50 / 75 / 100 points to win and a 5-20 minute time limit. 1 kill = 1 point; you respawn on your side at once
@@ -65,6 +67,7 @@ Japanese: README_JA.txt
         Stocks fit weapons that come with a stock
       The Update 23 weapons take only the parts that would fit the real gun
       Handguns: 17 attachments (muzzle 7, stock 4, sight 1, laser 3, magazine 2)
+      The MP-9C takes grips too: its own foregrip comes off and a rail is added under the handguard
     - Unlocking needs "Broken Weapon Parts" (per weapon type)
     - Each attachment changes stats such as recoil, ergonomics and reload
     - Weapons whose sight can be removed get ergonomics +6 with no sight

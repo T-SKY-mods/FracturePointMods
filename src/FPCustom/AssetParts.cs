@@ -184,13 +184,14 @@ namespace FPCustom
                     var lug = ModelLoader.Spawn(Path.Combine(Guards.ModelDir, Vp70Lug), go.transform, go.layer);
                     lug.transform.localPosition = at + new Vector3(0f, Vp70Gap * sc, -Vp70TipBack * sc);
                     lug.transform.localScale = Vector3.one * sc;
-                    Skin.ApplyTiled(lug, root, stockMat, Skin.Role.Body, 1);   // 本体はストックと同じ樹脂の質感（びょう・軸は鋼のまま）
+                    if (!Skin.Own(lug, root)) Skin.ApplyTiled(lug, root, stockMat, Skin.Role.Body, 1);   // 本体はストックと同じ樹脂の質感（びょう・軸は鋼のまま）
                     var foot = ModelLoader.Spawn(Path.Combine(Guards.ModelDir, $"pvp70_foot_{id:00}"), go.transform, go.layer);
                     foot.transform.localPosition = at + new Vector3(0f, fit.Raise, -fit.Setback * sc);
                     foot.transform.localScale = Vector3.one * sc;
-                    Skin.ApplyTiled(foot, root, stockMat, Skin.Role.Body, 1);
+                    if (!Skin.Own(foot, root)) Skin.ApplyTiled(foot, root, stockMat, Skin.Role.Body, 1);
                 }
                 catch (Exception e) { Main.Log($"[parts] vp70 fittings failed: {e.Message}"); }
+                Skin.Own(arms, root);
                 return go;
             }
             var tilt = Quaternion.Euler(Mathf.Atan(Mathf.Clamp(f.Slope, -0.1f, 0.35f)) * Mathf.Rad2Deg, 0f, 0f);
@@ -204,6 +205,7 @@ namespace FPCustom
             switch (att)
             {
                 case "p_wood_stock":   // 木は専用の木目のまま。鉄の部品（口金・輪・ちょうつがい）は別の模型で、ほかのアタッチメントと同じ金属の質感
+                    Skin.Own(arms, root);   // 傷んだ銃では木も使い込んだ版
                     try
                     {
                         var iron = ModelLoader.Spawn(Path.Combine(Guards.ModelDir, WoodIron), go.transform, go.layer);
@@ -273,7 +275,7 @@ namespace FPCustom
             go.transform.localPosition = rear - new Vector3(c.x, c.y, c.z - b.extents.z * m.Scale);
             var sw = System.Diagnostics.Stopwatch.StartNew();
             if (m.Own) { go.transform.localPosition = rear; Skin.MatchGun(go, root); return Capped(go, root); }   // 焼き込んだ自前の絵に、銃の色とつやを合わせる。原点＝銃身の軸の後ろの面（箱形は範囲の中心が軸とずれる）
-            if (m.Part) Skin.ApplyPart(go, root, Skin.Role.Body); else Skin.Apply(go, root, Skin.Role.Barrel);
+            if (Skin.Own(go, root)) { } else if (m.Part) Skin.ApplyPart(go, root, Skin.Role.Body); else Skin.Apply(go, root, Skin.Role.Barrel);
             if (sw.Elapsed.TotalMilliseconds > 30) Main.Log($"[parts] slow skin {name} part {m.Part}: {sw.Elapsed.TotalMilliseconds:0}ms");
             RearCap(go, root);
             return go;

@@ -38,18 +38,19 @@ namespace FPCustom
             [18] = new Fit { At = new(0f, -0.020f, -0.240f), Thick = 1.15f, Hide = new[] { "saiga12_custom_parts/saiga12_stock" } },   // Hunter-32
             // ストックが本体とひとつのメッシュ（StockCut。箱は tools の切り口の確認で決めた値。グリップは箱の下）
             [3] = new Fit { At = new(0f, 0.004f, -0.200f), Thick = 1.05f, Hide = Array.Empty<string>(),
-                Cut = new StockCut.Spec { Renderer = "AKS-74N/cmr/QBZ", Src = "qbz_src", Min = new(-0.05f, -0.10f, -0.40f), Max = new(0.05f, 0.045f, -0.192f) } },   // QBZ 191
+                Cut = new StockCut.Spec { Renderer = "AKS-74N/cmr/QBZ", Src = "qbz_src", Min = new(-0.05f, -0.10f, -0.40f), Max = new(0.05f, 0.045f, -0.192f), Clip = true } },   // QBZ 191
             [10] = new Fit { At = new(0f, 0.003f, -0.128f), Hide = Array.Empty<string>(),
                 Cut = new StockCut.Spec { Renderer = "M16/M16", Src = "m16_src", Min = new(-0.05f, -0.095f, -0.40f), Max = new(0.05f, 0.05f, -0.127f), RecolorMax = new(0.05f, 0.05f, -0.1155f) } },          // M16（残る付け根 z -0.129〜-0.115 は茶色の樹脂 → 金属の色に）
             [20] = new Fit { At = new(0f, 0.002f, -0.122f), Thick = 1.1f, Hide = Array.Empty<string>(),
                 Cut = new StockCut.Spec { Renderer = "type89_classic/type89_classic", Src = "type89", Min = new(-0.05f, -0.10f, -0.40f), Max = new(0.05f, 0.05f, -0.1222f), Skinned = true } },   // Type 89
             // MPS-5・Viper M5A3：動くメッシュひとつ（伸縮ストックの棒・支柱・床尾板は z -0.29〜-0.12、機関部の後ろの蓋は z -0.113〜。custsmgscan で測定）
             [27] = new Fit { At = new(0f, -0.047f, -0.113f), Hide = Array.Empty<string>(),
-                Cut = new StockCut.Spec { Renderer = "mp5/Magazine_release_button_1", Src = "mps5", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), Skinned = true } },   // MPS-5
+                Cut = new StockCut.Spec { Renderer = "mp5/Magazine_release_button_1", Src = "mps5", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), CapX = new(-0.0145f, 0.0145f), CapY = new(-0.070f, 0f), Skinned = true } },   // MPS-5
             [90002] = new Fit { At = new(0f, -0.012f, -0.2030f), Thick = 1.1f, Hide = new[] { "Vityag_stock" } }, [90003] = new Fit { At = new(0f, 0.004f, -0.1940f), Thick = 1.1f, Hide = new[] { "AR75_stock" } }, [90004] = new Fit { At = new(0f, 0.004f, -0.1660f), Thick = 1.1f, Hide = new[] { "SG552_stock" } },
-            [90001] = new Fit { At = new(-0.0055f, -0.038f, -0.0800f), Thick = 1.1f, Hide = new[] { "mp5/Armature/Root/UNP45_stock" } },   // UNP45
+            [90001] = new Fit { At = new(-0.0055f, -0.038f, -0.0800f), Thick = 1.1f, Hide = new[] { "mp5/Armature/Root/UNP45_stock" },
+                Cut = new StockCut.Spec { Renderer = "mp5/Armature/Root/UNP45_body", Min = new(-0.05f, -0.12f, -0.12f), Max = new(0.05f, 0.05f, -0.0770f), CapOnly = true } },   // UNP45
             [28] = new Fit { At = new(0f, -0.047f, -0.113f), Hide = Array.Empty<string>(),
-                Cut = new StockCut.Spec { Renderer = "mp5 custom/Magazine_release_button_1", Src = "viper", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), Skinned = true } },   // Viper M5A3
+                Cut = new StockCut.Spec { Renderer = "mp5 custom/Magazine_release_button_1", Src = "viper", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), CapX = new(-0.0145f, 0.0145f), CapY = new(-0.070f, 0f), Skinned = true } },   // Viper M5A3
             // MP-9C（Mount.YForward の座標。折りたたみストック weapon/Stock は動くメッシュの別の描画物。機関部の後ろの端 根元の y 0.078）
             //   y -0.050 では上面が照準線（y -0.025）と同じ高さで構えた目の前に出た（2026-12-18 レビュー・ゲームの構えの絵）。18mm 下げる（純正の上面は -0.060）
             [32] = new Fit { At = new(0.0602f, -0.0680f, 0.1000f), Hide = new[] { "weapon/Stock", "weapon/Rope" },   // 2026-12-19 ユーザー指示：機関部を z 0.100（溜め込みのハンドルのすぐ後ろ）で切り、純正ストックの付け根の金具を消して、ストックをその切り口に
@@ -71,17 +72,13 @@ namespace FPCustom
         {
             [(32, "rstock_prs")] = new[] { Box(-0.0212f, 0.0212f, -0.0355f, 0.0205f, -0.0045f, 0.0002f) },
             [(32, "rstock_sba3")] = new[] { Box(-0.0185f, 0.0185f, -0.0280f, 0.0210f, -0.0045f, 0.0002f) },
-            [(32, "rstock_mcx")] = new[] { Box(-0.0085f, 0.0085f, -0.0255f, 0.0255f, -0.0030f, 0.0005f), Box(-0.0175f, -0.0095f, -0.0275f, -0.0115f, -0.0175f, -0.0025f), Box(-0.0225f, -0.0145f, -0.0185f, -0.0160f, -0.0130f, -0.0050f) },
             // PK-Prime：機関部の後ろの面に直接付けると、AR 用の板と留め金が下へはみ出して、グリップを握る右手の親指の付け根に重なる（2026-12-22 弾数確認の動きで測定）。SBA3 は板の前の薄い座金も
             [(30, "rstock_prs")] = new[] { Box(-0.0212f, 0.0212f, -0.0355f, 0.0205f, -0.0045f, 0.0002f) },
             [(30, "rstock_sba3")] = new[] { Box(-0.0185f, 0.0185f, -0.0280f, 0.0210f, -0.0045f, 0.0002f), Box(-0.0175f, 0.0175f, -0.0190f, 0.0180f, -0.0035f, 0.0035f) },
-            [(30, "rstock_mcx")] = new[] { Box(-0.0085f, 0.0085f, -0.0255f, 0.0255f, -0.0030f, 0.0005f), Box(-0.0175f, -0.0095f, -0.0275f, -0.0115f, -0.0175f, -0.0025f), Box(-0.0225f, -0.0145f, -0.0185f, -0.0160f, -0.0130f, -0.0050f) },
         };
         // 島の一部だけ除く（3 頂点とも箱の中の三角形）：MCX のヒンジの、下へ張り出す左の耳
         static readonly Dictionary<(int, string), Bounds[]> HwTriDrop = new()
         {
-            [(32, "rstock_mcx")] = new[] { Box(-0.0245f, -0.0125f, -0.0225f, -0.0120f, -0.0200f, -0.0030f) },
-            [(30, "rstock_mcx")] = new[] { Box(-0.0245f, -0.0125f, -0.0225f, -0.0120f, -0.0200f, -0.0030f) },
         };
         static Bounds Box(float x0, float x1, float y0, float y1, float z0, float z1) { var b = new Bounds(); b.SetMinMax(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)); return b; }
         static readonly Dictionary<string, Mesh> _dropped = new();
@@ -150,7 +147,7 @@ namespace FPCustom
         }
 
         // 付け根の板の形による前後の補正。PK-Prime の MCX：板の前に 2.5mm 出ている歯を機関部の面に埋める
-        static readonly Dictionary<(int, string), float> ModelZ = new() { [(30, "stock_mcx")] = 0.0028f, [(30, "stock_prs")] = 0.0045f, [(30, "stock_sba3")] = 0.0045f };   // PRS・SBA3 は外した板の厚みだけ前へ
+        static readonly Dictionary<(int, string), float> ModelZ = new() { [(30, "stock_prs")] = 0.0045f, [(30, "stock_sba3")] = 0.0045f };   // PRS・SBA3 は外した板の厚みだけ前へ
         // 付け根の向きの補正（武器の根元の z 軸まわり。度）。MP-9C は機関部の後ろの面が斜め（2026-12-19 ユーザー指摘：付け根が斜め）
         static readonly Dictionary<int, float> StockTurn = new() { [32] = 4.6f };
         public static GameObject Attach(Transform root, Transform prefab, int id, Att a)
@@ -228,6 +225,7 @@ namespace FPCustom
                 var polyRole = furn != null ? Skin.Role.Body : Skin.Role.Grip;
                 var polySrc = furn ?? src;
                 LastFurnitureForTest = polySrc.name + (furn != null ? "" : " (body as polymer)");
+                if (Skin.Own(go, root, furn, src)) { LastTiledSubsForTest = go.GetComponentsInChildren<MeshRenderer>(true).Length; return; }   // 絵を焼き込んだ模型（tools/make_parts2.py）
                 // 全体でいちばん面積の大きい灰色の樹脂（明暗の比の基準）
                 Color main = default; int mainN = -1;
                 foreach (var mr in go.GetComponentsInChildren<MeshRenderer>(true))

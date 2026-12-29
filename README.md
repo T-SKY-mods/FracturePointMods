@@ -33,6 +33,8 @@ Ten mods in one package. Install once, then turn each mod on or off in **Setting
 - You never lose what you brought in (if you go down, only that run's pickups and money are lost)
 - The lighter your loadout, the better the crate rewards tend to be
 - Hard mode: pick it on the terminal before you start. Enemies start at wave 40 strength and crate rewards get better sooner (separate best record)
+- Enemies keep coming until 10 are on the roof, about half of them fighting from mid range. Their bullets get stronger with every wave (up to 2x)
+- The security captain has 800 health and fires long bursts
 - **Bot match**: home screen → "BOT MATCH" for a CoD-style team deathmatch against bots on the rooftop
   - Choose enemy/ally strength (4 levels), 1-5 enemies, 0-4 allies, 50/75/100 points to win, 5-20 minutes. 1 kill = 1 point, instant respawn
   - Bring one big and one small weapon of your own; you get 5 magazines + 200 rounds, legendary armor and 2 grenades per life. Your items are put back afterwards
@@ -42,7 +44,7 @@ Ten mods in one package. Install once, then turn each mod on or off in **Setting
 
 ### Weapon customization mod (FPCustom)
 - Add and remove attachments on the "CUSTOMIZE" page of the stash
-  - **Rifles / SMGs / shotguns**: 32 attachments (muzzle 8, grip 8, sight 6, laser 3, stock 5, magazine 2). Stocks fit weapons that come with a stock. The Update 23 weapons take only the parts that would fit the real gun
+  - **Rifles / SMGs / shotguns**: 32 attachments (muzzle 8, grip 8, sight 6, laser 3, stock 5, magazine 2). Stocks fit weapons that come with a stock. The Update 23 weapons take only the parts that would fit the real gun. The MP-9C takes grips too: its own foregrip comes off and a rail is added under the handguard
   - **Handguns**: 17 attachments (muzzle 7, stock 4, sight 1, laser 3, magazine 2)
 - Unlock attachments with "Broken Weapon Parts" (per weapon type)
 - Each attachment has its own effect: recoil, ergonomics, reload, fire rate, damage and more
@@ -130,6 +132,8 @@ Details: `README.txt` in the zip.
 - 倒れても持ち込んだ物は失いません（その回に拾った物と稼いだお金はなくなります）
 - 持ち込む装備を絞るほど、武器箱から良い報酬が出やすくなります
 - ハードモード: 始める前に端末で選べます。ウェーブ 40 の強さの敵から始まり、武器箱の報酬も早く良くなります（記録はノーマルとは別）
+- 敵は屋上に 10 体そろうまで続けて出てきます。約半分は中距離から撃ってきます。敵の弾はウェーブごとに強くなります（最大 2 倍）
+- 警備隊長は体力 800 で、長く撃ち続けてきます
 - **ボット戦**: ホーム画面で「ボット戦」を選ぶと、屋上でボットとのチームデスマッチ（CoD 風）を遊べます
   - 敵・味方の強さ（4 段階）、敵 1〜5 人、味方 0〜4 人、勝利点 50／75／100、時間 5〜20 分を選べます。1 キル 1 点、倒れてもすぐ復活
   - 自分の大型・小型武器を 1 つずつ持ち込み、マガジン 5 本と弾 200 発・レジェンダリーの防具・グレネード 2 個（復活ごと）が支給されます。終わると持ち物は元に戻ります
@@ -139,7 +143,7 @@ Details: `README.txt` in the zip.
 
 ### 武器カスタマイズmod（FPCustom）
 - 保管庫の「カスタマイズ」ページで、武器にアタッチメントを付け外しできます
-  - **ライフル・SMG・ショットガン**: 32 種類（マズル 8・グリップ 8・サイト 6・レーザー 3・ストック 5・マガジン 2）。ストックは、元からストックのある武器に付けられます。アップデート23 の新武器には、実物で付けられる物だけを付けられます
+  - **ライフル・SMG・ショットガン**: 32 種類（マズル 8・グリップ 8・サイト 6・レーザー 3・ストック 5・マガジン 2）。ストックは、元からストックのある武器に付けられます。アップデート23 の新武器には、実物で付けられる物だけを付けられます。MP-9C にもグリップを付けられます。元の前グリップが外れて、下にレールが付きます
   - **ハンドガン**: 17 種類（マズル 7・ストック 4・サイト 1・レーザー 3・マガジン 2）
 - 解放には「壊れた武器部品」が必要です（武器の種類ごと）
 - アタッチメントごとに効果があります（反動・エルゴ・リロード・連射速度・ダメージなど）

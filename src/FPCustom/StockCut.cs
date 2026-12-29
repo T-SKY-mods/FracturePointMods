@@ -28,6 +28,9 @@ namespace FPCustom
             // 長い棒（伸縮ストックの棒など、機関部の中へ入っていく細長い三角形）：3 頂点とも Min〜LongMax の中で、前後の長さが LongSpan より長い三角形も除く
             public Vector3? LongMax;
             public float LongSpan = 0.05f;
+            public bool Clip;         // 切り口をまたぐ三角形を面 z = Max.z でまっすぐ切る（QBZ：三角形ごとに除くと切り口がぎざぎざに見えた。2026-12-28）
+            public Vector2? CapX, CapY;   // ふたの形を取る範囲（MPS-5・Viper：下の負い革の輪まで入って、三角の板がはみ出していた）
+            public bool CapOnly;      // 何も除かず、ふただけ付ける（UNP45：元のストックを外すと機関部の後ろが開いて見えた）
         }
 
         const string Prefix = "FPC_nostock_";
@@ -37,7 +40,7 @@ namespace FPCustom
         // 削った形を元の形に戻す（動くメッシュの骨ごとの形は Mount が FPC_ の物と一緒に消す）
         public static void Undo(Transform root, int id)
         {
-            if (!RifleStocks.Fits.TryGetValue(id, out var f) || f.Cut is not { } c) return;
+            if (!RifleStocks.Fits.TryGetValue(id, out var f) || f.Cut is not { CapOnly: false } c) return;
             // 動くメッシュ：骨ごとの形は Mount が消したので、元の描画を戻す（MPS-5・Viper は銃口の差し替えが無く、ここで戻さないと銃が消えたままになる）
             if (c.Skinned) { var sk = root.Find(c.Renderer)?.GetComponent<SkinnedMeshRenderer>(); if (sk != null) sk.enabled = true; return; }
             var mf = root.Find(c.Renderer)?.GetComponent<MeshFilter>();
@@ -46,7 +49,7 @@ namespace FPCustom
 
         public static void Apply(Transform root, int id)
         {
-            if (!RifleStocks.Fits.TryGetValue(id, out var f) || f.Cut is not { } c) return;
+            if (!RifleStocks.Fits.TryGetValue(id, out var f) || f.Cut is not { CapOnly: false } c) return;
             try
             {
                 if (c.Skinned) { ApplySkinned(root, c, id); return; }
@@ -93,11 +96,23 @@ namespace FPCustom
         //   切り口の面（z = Max.z）に、そこに残った形の断面（前後 ±1cm の頂点の外形）の板を置いて塞ぐ。色は銃の材質の無地の金属の所
         public const string CapName = "rstock_cap";
         public static int LastCapPointsForTest;
+        static readonly Dictionary<int, (Mesh m, Material mat)> _caps = new();   // ふたの形は銃ごとに一度だけ作る（毎回数えると UNP45 で付け替えのたびに 45ms 止まった。2026-12-28 負荷テスト）
+        static void PlaceCap(Transform root, int id, Spec c, Mesh m, Material mat)
+        {
+            var go = new GameObject(Mount.Prefix + CapName) { layer = root.gameObject.layer };
+            go.transform.SetParent(root, false);
+            if (c.Canon) go.transform.localRotation = Mount.Frame(id);
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            var r = go.AddComponent<MeshRenderer>();
+            if (mat != null) r.sharedMaterial = mat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
         public static void Cap(Transform root, int id)
         {
             if (!RifleStocks.Fits.TryGetValue(id, out var f) || f.Cut is not { } c) return;
             try
             {
+                if (_caps.TryGetValue(id, out var have) && have.m != null && have.mat != null) { LastCapPointsForTest = have.m.vertexCount / 2 - 1; PlaceCap(root, id, c, have.m, have.mat); return; }
                 var pts = new List<Vector2>();
                 Material mat = null; Renderer orig = root.Find(c.Renderer)?.GetComponent<Renderer>();
                 void Take(Mesh m, Matrix4x4 toRoot)
@@ -108,7 +123,8 @@ namespace FPCustom
                         foreach (var i in m.GetTriangles(s2))
                         {
                             var p = toRoot.MultiplyPoint3x4(v[i]);
-                            if (Mathf.Abs(p.z - c.Max.z) <= 0.01f && p.y >= c.Min.y && p.y <= c.Max.y && p.x >= c.Min.x && p.x <= c.Max.x) pts.Add(new Vector2(p.x, p.y));
+                            if (Mathf.Abs(p.z - c.Max.z) <= 0.01f && p.y >= c.Min.y && p.y <= c.Max.y && p.x >= c.Min.x && p.x <= c.Max.x
+                                && (c.CapX is not { } cx || (p.x >= cx.x && p.x <= cx.y)) && (c.CapY is not { } cy || (p.y >= cy.x && p.y <= cy.y))) pts.Add(new Vector2(p.x, p.y));
                         }
                 }
                 if (c.Skinned)
@@ -159,13 +175,7 @@ namespace FPCustom
                 }
                 var m = new Mesh { name = Prefix + "cap_" + id };
                 m.vertices = verts.ToArray(); m.normals = nrm.ToArray(); m.uv = uv.ToArray(); m.triangles = tri.ToArray(); m.RecalculateBounds(); m.RecalculateTangents();
-                var go = new GameObject(Mount.Prefix + CapName) { layer = root.gameObject.layer };
-                go.transform.SetParent(root, false);
-                if (c.Canon) go.transform.localRotation = Mount.Frame(id);
-                go.AddComponent<MeshFilter>().sharedMesh = m;
-                var r = go.AddComponent<MeshRenderer>();
-                if (mat != null) r.sharedMaterial = mat;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                m.hideFlags = HideFlags.DontUnloadUnusedAsset; _caps[id] = (m, mat); PlaceCap(root, id, c, m, mat);
                 var bb = m.bounds;
                 Main.Log($"[stockcut] [{id}] cap: {hull.Count} corners from {pts.Count} points, x {bb.min.x:0.000}..{bb.max.x:0.000} y {bb.min.y:0.000}..{bb.max.y:0.000} z {z:0.0000} mat {mat?.name}");
             }
@@ -234,6 +244,22 @@ namespace FPCustom
                 }
                 return dup[i] = j;
             }
+            // 切り口をまたぐ三角形：箱の中の頂点と、面より前の頂点だけでできている物を、面で切って前側を残す
+            bool Across(int i) => inBox[i] || pr[i].z > c.Max.z;
+            void ClipTri(int a, int b, int d, List<int> keep)
+            {
+                var q = new[] { a, b, d }; var o = new List<int>(4);
+                for (int i = 0; i < 3; i++)
+                {
+                    int x = q[i], y = q[(i + 1) % 3]; bool fx = pr[x].z > c.Max.z, fy = pr[y].z > c.Max.z;
+                    if (fx) o.Add(x);
+                    if (fx == fy) continue;
+                    float t = (c.Max.z - pr[x].z) / (pr[y].z - pr[x].z); o.Add(verts.Count);
+                    verts.Add(Vector3.Lerp(v[x], v[y], t)); nrmL?.Add(Vector3.Lerp(nrm[x], nrm[y], t).normalized); uvL?.Add(Vector2.Lerp(uv[x], uv[y], t));
+                    if (tanL != null) { var tt = Vector4.Lerp(tan[x], tan[y], t); tt.w = tan[x].w; tanL.Add(tt); }
+                }
+                for (int i = 2; i < o.Count; i++) { keep.Add(o[0]); keep.Add(o[i - 1]); keep.Add(o[i]); }
+            }
             var m = new Mesh { name = Prefix + label, indexFormat = src.indexFormat };
             m.subMeshCount = src.subMeshCount;
             int removed = 0, recolored = 0;
@@ -249,6 +275,7 @@ namespace FPCustom
                     if (c.LongMax is Vector3 lm && In(pr[a], c.Min, lm) && In(pr[b], c.Min, lm) && In(pr[d], c.Min, lm)
                         && Mathf.Min(pr[a].z, Mathf.Min(pr[b].z, pr[d].z)) < c.Max.z - 0.01f   // ストックの所（機関部より 1cm 以上後ろ）から始まる三角形だけ
                         && Mathf.Max(pr[a].z, Mathf.Max(pr[b].z, pr[d].z)) - Mathf.Min(pr[a].z, Mathf.Min(pr[b].z, pr[d].z)) > c.LongSpan) { removed++; continue; }
+                    if (c.Clip && (inBox[a] || inBox[b] || inBox[d]) && Across(a) && Across(b) && Across(d)) { ClipTri(a, b, d, keep); continue; }
                     if (inRe[a] && inRe[b] && inRe[d] && uvL != null) { recolored++; a = Dup(a); b = Dup(b); d = Dup(d); }
                     keep.Add(a); keep.Add(b); keep.Add(d);
                 }

@@ -77,7 +77,7 @@ namespace FPCustom
             if (a?.Id == "bipod") return Guards.Available(id) && BipodSpot(id) != null && (SlotIndex(dw, null) >= 0 || EmptyPoseFrom.ContainsKey(id) || NoSlots(dw));
             if (a != null && Manual.ContainsKey(id))
                 return SlotIndex(dw, null) >= 0 && Guards.Available(id)
-                    && (a.Id == "angled_grip" ? AssetParts.Has(AfgModel) : IsVertical(a) && VDonor.ContainsKey(id));
+                    && (a.Id == "angled_grip" ? AssetParts.Has(AfgModel) : IsVertical(a) && (VDonor.ContainsKey(id) || OwnHold.Contains(id)));
             if (SlotIndex(dw, a) < 0) return false;
             if (a != null && !Guards.Available(id)) return false;   // レールのモデルが無い
             return a == null || IsVertical(a) || (a.Id == "angled_grip" && AssetParts.Has(AfgModel) && AfgSpot(id) != null);
@@ -178,7 +178,7 @@ namespace FPCustom
         public static Vector3 AfgHandShift = Vector3.zero;
         const float AfgGap = 0.059f;
         const float AfgLength = 0.110f;   // AFG の模型の前後の長さ
-        static readonly Dictionary<int, (Vector3 shift, int from, PoseList list)> _afgPose = new();
+        static readonly Dictionary<int, (Vector3 shift, int from, Quaternion turn, PoseList list)> _afgPose = new();
         // 手首が弾倉に当たる武器（ハンドガードが短く AFG を前へ出せない）：手だけ前へ（手のひらの付け根が AFG の斜面に乗る）
         static readonly Dictionary<int, float> AfgHandFwd = new() { [16] = 0.012f, [19] = 0.015f, [11] = 0.015f };   // ACE-31・Hunter-12・AKSU
         // 2026-12-18 計測：PP-41 だけ手首が AFG 上面から 3cm 低かった（既存の武器は 0〜-0.006）
@@ -193,6 +193,7 @@ namespace FPCustom
         //   Tactic R-15（15）は突き抜けていないので元のまま
         public static readonly Dictionary<int, (int donor, Vector3 adj)> AfgDonor = new()
         {
+            [32] = (2, new(0.0649f, 0.2426f, 0.0322f)),   // MP-9C（根元の前が +Y。向きは AfgTurn）：手首がグリップ上面の中心から (-45, -19, -79) mm を、レールの傾き 10.5 度ごと回した所（リロードの後、人差し指の先がレーザーに 5mm 入ったので 6mm 下げた）
             [0] = (2, new(0.0000f, -0.0216f, -0.0166f)),   // AK-74
             [2] = (2, new(0.0060f, -0.0080f, -0.0148f)),   // AK-12
             [3] = (2, new(0.0000f, -0.0166f, -0.0148f)),   // QBZ 191
@@ -213,6 +214,8 @@ namespace FPCustom
             [30] = (2, new(0.0000f, 0.0050f, 0.3174f)),   // PK-Prime
             [36] = (2, new(0.0060f, -0.0239f, 0.0161f)),   // M16 Tactical
         };
+        // 借りた持ち方の手の向きの足し分（銃身が根元の +Y を向く武器は、そのまま借りると手が逆さになる。MP-9C）
+        public static readonly Dictionary<int, Quaternion> AfgTurn = new() { [32] = new(0.40380f, -0.39721f, 0.51310f, 0.64490f) };   // AK-12 の握り（research/mp9grip/turn.py で解いた）
         static PoseList AfgPose(int id)
         {
             var spot = AfgSpot(id);
@@ -221,7 +224,8 @@ namespace FPCustom
             var shift = Mount.Frame(id) * (AfgHandShift + new Vector3(0f, 0f, dz + (AfgHandFwd.TryGetValue(id, out var hf) ? hf : 0f)) + (AfgFix.TryGetValue(id, out var af) ? af : Vector3.zero));   // 根元の向きに（Mount.YForward）
             int from = id;
             if (AfgDonor.TryGetValue(id, out var dn)) { from = dn.donor; shift = dn.adj; }
-            if (_afgPose.TryGetValue(id, out var c) && c.shift == shift && c.from == from && c.list != null) return c.list;
+            var turn = AfgTurn.TryGetValue(id, out var tq) ? tq : Quaternion.identity;
+            if (_afgPose.TryGetValue(id, out var c) && c.shift == shift && c.from == from && c.turn == turn && c.list != null) return c.list;
             var src = EmptyPose(from);
             if (src == null) return null;
             var list = new PoseList();
@@ -233,10 +237,10 @@ namespace FPCustom
                 var cl = UnityEngine.Object.Instantiate(ah);
                 cl.name = ah.name + "_FPC_afg";
                 cl.hideFlags = HideFlags.DontUnloadUnusedAsset;
-                var o = cl.handPoseOffset; o.position += shift; cl.handPoseOffset = o;
+                var o = cl.handPoseOffset; o.position += shift; if (turn != Quaternion.identity) o.rotation = turn * o.rotation; cl.handPoseOffset = o;
                 list.Add(cl.Cast<LayerSettings>());
             }
-            _afgPose[id] = (shift, from, list);
+            _afgPose[id] = (shift, from, turn, list);
             return list;
         }
 
@@ -276,6 +280,8 @@ namespace FPCustom
         // 2026-12-18 Unity の計測（fitexport3）：既存の武器（AK-74・ACE-31・AK-12・Viper）の縦のグリップは、手首がグリップ上面の中心から (-0.056, -0.085, -0.047)。
         // 新しい武器も同じ握り方になるように合わせる（PK-Prime は手が 5〜9mm 浮き、M16 Tactical は 16〜30mm 浮いていた）
         static readonly Dictionary<int, Vector3> VFix = new() { [30] = new(-0.0060f, 0f, 0.2774f), [33] = new(0.0142f, -0.0440f, 0.3334f) };   // PP-41 は元のまま（後ろへ寄せると手首が横へ逃げて触れる所が減った：fitexport4）
+        // 縦のグリップも、いつもの（純正の前グリップの）左手のまま握る武器：グリップを、純正の前グリップがあった所に置く（MP-9C。2026-12-29）
+        static readonly HashSet<int> OwnHold = new() { 32 };
         static PoseList VgripPose(int id)
         {
             if (!VDonor.TryGetValue(id, out var d) || VirtualSlot(id) is not Vector3 vp) return null;
@@ -425,6 +431,7 @@ namespace FPCustom
             [90001] = new(-0.0800f + Guards.RailHook, 0.258f),   // UNP45：ハンドガードの下のレール（模型に入っている。歯の下 -0.0800、z 0.203〜0.322）
             [90002] = new(-0.0345f + Guards.RailHook, 0.120f), [90003] = new(-0.0184f + Guards.RailHook, 0.150f), [90004] = new(-0.0268f + Guards.RailHook, 0.150f), [90005] = new(-0.0350f + Guards.RailHook, 0.066f),   // Vityag・AR75・SG 552：模型の下のレール
             [30] = new(-0.0084f + Guards.RailHook, 0.340f),   // 2026-12-18 ユーザー指示「持ち方はバニラを基本に」：バニラの左手首 z 0.325 の真下（弾薬箱は z 0.27 まで）。   // PK-Prime：ハンドガードの下のレール（歯の下 -0.0084。レールは z 0.30〜0.55）。0.48 では腕が伸び切って手がグリップの上に乗った（2026-12-18 Unity の絵）ので 8cm 後ろへ
+            [32] = new(-0.0544f - 0.0256f, 0.2850f),   // MP-9C（Canon。左右は Mount が銃身の真下へ）：純正の前グリップを切った跡。レールは下面に沿って斜め（Guards.Tilted）、グリップはレールに直角
             // [33] PP-41：グリップをやめた（2026-12-19）。前の値 (-0.0650, 0.3900)   // 2026-12-18 レビューで 0.365 も試したが、手は 4mm しか後ろへ来ず（腕の曲がりの限り）手とグリップが 5〜15mm 離れたので 0.39 のまま。バニラの左手は弾倉（z 0.30 まで）の上なので、放熱筒のいちばん後ろ（レールの後ろの端が弾倉の前）。           // PP-41：放熱筒の下面（測った -0.068 ではレールが 3mm 浮いた（ユーザー指摘 2026-12-18）ので -0.065、z 0.35〜0.56）に足すレール（Mount.YForward の座標）。ドラム（〜0.30）に手首が当たらない位置   // 2026-12-18：腕が伸び切り手首が 2.4cm 後ろだったので 2cm 後ろへ
         };
         public static float Slope(int id) => Manual.TryGetValue(id, out var m) ? m.Slope : 0f;
@@ -432,7 +439,7 @@ namespace FPCustom
         // アングルフォアグリップの前後の中心を決めて置く武器（ゲームの枠が前すぎて、ハンドガードの前の端から出る）
         // PK-Prime（2026-12-19 ユーザー指摘で見直し）：手をバニラの持ち方の位置（手首 z 0.325）から動かさず、AFG をその前（後ろの端が手首の AfgGap 前）に置く。
         //   前は AFG を z 0.34 に置いて手を 4cm 後ろへずらしていたので、太い機関部の前に指が食い込んだ
-        static readonly Dictionary<int, float> AfgZ = new() { [11] = 0.138f, [30] = 0.325f + AfgGap + AfgLength / 2f, [36] = 0.0797f + AfgGap + AfgLength / 2f };   // 30・36：手はバニラの前後の位置のまま（dz = 0）   // AKSU：レール付きハンドガード z 0.073〜0.200 の中央
+        static readonly Dictionary<int, float> AfgZ = new() { [11] = 0.138f, [32] = 0.3050f /* 後ろの端が引き金の枠のすぐ前。大きさはほかの銃と同じ（2026-12-29 ユーザー指示） */, [30] = 0.325f + AfgGap + AfgLength / 2f, [36] = 0.0797f + AfgGap + AfgLength / 2f };   // 30・36：手はバニラの前後の位置のまま（dz = 0）   // AKSU：レール付きハンドガード z 0.073〜0.200 の中央
 
         // アングルフォアグリップの上面の高さを決めて置く武器（ゲームのバーティカルの枠の金具がレールより高い）
         static readonly Dictionary<int, float> AfgTop = new() { [36] = -0.0233f + Guards.RailHook };   // M16 Tactical：RIS の下のレールの歯の下 -0.0233（custall の AFGFIT）
@@ -487,7 +494,7 @@ namespace FPCustom
             go.transform.localPosition = new Vector3(-c.x, spot.Value.x - (c.y + b.extents.y), spot.Value.y - c.z);
             if (Fits.GripShiftZ.TryGetValue(id, out var dz)) go.transform.localPosition += new Vector3(0f, 0f, dz);
             if (AfgShiftZ.TryGetValue(id, out var adz)) go.transform.localPosition += new Vector3(0f, 0f, adz);
-            Skin.Apply(go, root, Skin.Role.Grip);
+            if (!Skin.Own(go, root)) Skin.Apply(go, root, Skin.Role.Grip);
             return go;
         }
 
@@ -509,6 +516,7 @@ namespace FPCustom
             go.transform.localRotation = rot;
             go.transform.localPosition = new Vector3(top.x - c.x, top.y - (c.y + b.extents.y), top.z - c.z);
             if (model.StartsWith("g_")) { Skin.MatchGun(go, root, grip: true); return go; }   // 絵を焼き込んだ自作の模型：銃の色とつやに合わせる
+            if (Skin.Own(go, root)) return go;
             Skin.ApplyPart(go, root, role);   // ほかのアタッチメントと同じ細かさの汚れ・凹凸・つや（銃の材質を引き伸ばすとのっぺりする）
             return go;
         }
@@ -520,7 +528,7 @@ namespace FPCustom
         static readonly Dictionary<(int, string), (float raise, Vector3 fix, PoseList list)> _raised = new();
         // AR 型の持ち方（M16・R-15・Type 89・ER-15S）：ゲームのバーティカルの持ち方がもともと高い（手首がグリップの上面の 5cm 下。AK 型は 8.5cm 下）ので、
         //   上へずらすと手が銃にめり込む。ずらさない（custgriphand：スタビーの手首が AK-74 と同じ 5cm 下）
-        static readonly HashSet<int> NoRaise = new() { 10, 15, 20, 21 };
+        static readonly HashSet<int> NoRaise = new() { 10, 15, 20, 21, 32 };   // 32（MP-9C）：純正の前グリップの下の端が短いグリップと同じ高さ
         // 純正のグリップの枠の持ち方を使う武器（M16 Tactical）：KAC・短いグリップは既存の武器と同じ握り方（手首がグリップ上面の中心から (-0.056, -0.062/-0.047, -0.047)）へ。
         //   2026-12-18 Unity の計測：純正のグリップ用の手のままでは 16〜30mm 浮いていた
         static readonly Dictionary<int, Vector3> SlotHandFix = new() { [36] = new(-0.0180f, -0.0394f, -0.0559f) };   // 手首を合わせた後、Unity で手をずらして探した（触れる所 KAC 68・短いグリップ 53、中に入る 1%。既存の武器は 53・27）

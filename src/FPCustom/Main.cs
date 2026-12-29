@@ -74,7 +74,7 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
-                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); TacReloadTest.Register(); FollowCheck.Register(); RapidHit.Register(); ArmorPen.Register(); NewAtt1222.Register(); NewAtt1226.Register(); LangScan.Register();
+                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); TacReloadTest.Register(); FollowCheck.Register(); RapidHit.Register(); ArmorPen.Register(); NewAtt1222.Register(); NewAtt1226.Register(); AttLook.Register(); LangScan.Register();
                 AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");

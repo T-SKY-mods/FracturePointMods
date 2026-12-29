@@ -237,7 +237,7 @@ namespace FPCustom
                 Set(Ak, (Cat.Grip, att), (Cat.Muzzle, "muzzle_brake"));   // 撃っている間に変わる反動と一緒でも効くか
                 s.Add(($"{att} live", () => { var r = Now(); Check($"{att} + muzzle brake: vertical/horizontal ratio x{r.V / r.H / (_r0.V / _r0.H):0.000} (want {v / h:0.000}), live data in use {Effects.LiveUsedForTest(Active(), Ak, out _)}", Near(r.V / r.H, _r0.V / _r0.H * v / h) && Effects.LiveUsedForTest(Active(), Ak, out _)); }));
             }
-            Axis("rk6_grip", Effects.AxisCut, Effects.AxisRise); Axis("bcm_grip", Effects.AxisRise, Effects.AxisCut);
+            Axis("rk6_grip", Effects.AxisCutV, Effects.AxisRise); Axis("bcm_grip", Effects.AxisRise, Effects.AxisCutH);
             Set(Ak, (Cat.Grip, "shift_grip"));
             s.Add(("still", () => Effects.MovingOverrideForTest = false)); s.Add(("wait", () => { }));
             s.Add(("still check", () => { var r = Now(); Check($"SHIFT standing: recoil x{r.V / _r0.V:0.000} (control -3)", Near(r.V / _r0.V, Effects.ScaleForTest(_ctl0 - 3f) / Effects.ScaleForTest(_ctl0))); Effects.MovingOverrideForTest = true; })); s.Add(("wait", () => { }));
@@ -274,6 +274,7 @@ namespace FPCustom
                 }
                 s.Add(AdsAudit.Cleanup(id)); s.Add(("wait", () => { }));
             }
+            if (Environment.GetEnvironmentVariable("FP_AFG_TRY") != null) s.AddRange(AdsAudit.AfgSteps());
             return s;
         }
     }

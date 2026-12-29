@@ -87,6 +87,7 @@ namespace FPCustom
         // 足した部品（ストック・ハンドガード・レール）：ほかのアタッチメント（レーザーサイト）と同じ質感。見つからなければ銃の材質
         public static void ApplyPart(GameObject part, Transform gun, Role role, params int[] keepSubs)
         {
+            if (Own(part, gun, metal: PartMaterial())) return;
             if (PartMaterial() is { } pm) ApplyTiled(part, gun, pm, role, keepSubs);
             else Apply(part, gun, role, keepSubs);
         }
@@ -163,6 +164,7 @@ namespace FPCustom
         // ほかのアタッチメントと同じ質感・つや（ApplyPart）のまま、色合いだけ target（sRGB の平均の色）に合わせる
         public static void ApplyPartTint(GameObject part, Transform gun, Role role, Color target)
         {
+            if (Own(part, gun, tint: target)) return;
             ApplyPart(part, gun, role);
             try
             {
@@ -419,7 +421,27 @@ namespace FPCustom
         // 自前の絵（無彩色の下地。削り目・擦れ・煤）の部品を、付けた銃の銃身・スライドの色とつやに合わせる（2026-12-26 ユーザー指摘：マズルの色が銃から浮く）
         //   下地の平均（tools/make_muzzles.py）：色はリニアで MatchBase、滑らかさは MatchSmooth
         const float MatchBase = 0.235f, MatchSmooth = 0.52f;
-        static readonly Dictionary<(IntPtr, IntPtr, bool), Material> _matched = new();
+        // 傷んだ見た目の銃：部品も使い込んだ版の絵（tex_*_w。tools/make_parts2.py・worn_tex.py）にする。部品だけ新品に見えないように（2026-12-28 ユーザー指示）
+        static readonly HashSet<int> WornGuns = new() { 1, 4, 5, 8, 10, 11, 12, 19, 22, 25 };
+        public static int GunId = -1;   // いま組み立てている銃（Mount.Apply が入れる）
+        static bool Worn => WornGuns.Contains(GunId);
+        static readonly Dictionary<string, Texture2D> _wornTex = new();
+        static void UseWorn(Material m, string model)
+        {
+            foreach (var (prop, linear) in new[] { ("_BaseMap", false), ("_MetallicGlossMap", true) })
+            {
+                var cur = m.GetTexture(prop); if (cur == null || !cur.name.StartsWith("FPR_")) continue;
+                var f = cur.name.Substring(4); var path = System.IO.Path.Combine(ModelLoader.Resolve(System.IO.Path.Combine(Guards.ModelDir, model)), System.IO.Path.GetFileNameWithoutExtension(f) + "_w" + System.IO.Path.GetExtension(f));
+                if (!_wornTex.TryGetValue(path, out var t) || t == null)
+                {
+                    if (!ModelLoader.FileExists(path)) { Main.Log("[skin] no worn texture " + path); continue; }
+                    t = new Texture2D(2, 2, TextureFormat.RGBA32, true, linear) { name = cur.name, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                    ImageConversion.LoadImage(t, ModelLoader.ReadBytes(path), false); _wornTex[path] = t;
+                }
+                m.SetTexture(prop, t);
+            }
+        }
+        static readonly Dictionary<(IntPtr, IntPtr, bool, bool), Material> _matched = new();
         static readonly Dictionary<IntPtr, (Vector3 F0, float Smooth)> _finish = new();
         public static void MatchGun(GameObject part, Transform gun, bool grip = false)   // grip：黒い仕上げのグリップ（ゲームのグリップと同じく、銃身より暗く・つやを抑える）
         {
@@ -433,15 +455,16 @@ namespace FPCustom
                     for (int i = 0; i < mats.Length; i++)
                     {
                         if (mats[i] == null) continue;
-                        if (!_matched.TryGetValue((mats[i].Pointer, src.Pointer, grip), out var m) || m == null)
+                        if (!_matched.TryGetValue((mats[i].Pointer, src.Pointer, grip, Worn), out var m) || m == null)
                         {
                             m = new Material(mats[i]) { name = Mount.Prefix + "match_" + src.name, hideFlags = HideFlags.DontUnloadUnusedAsset };
                             static float G(float v) => Mathf.LinearToGammaSpace(v / MatchBase);
                             float F(float v) => grip ? Mathf.Clamp(v * 0.8f, 0.024f, 0.045f) : v;
                             m.SetColor("_BaseColor", new Color(G(F(f.F0.x)), G(F(f.F0.y)), G(F(f.F0.z)), 1f));
-                            float s = grip ? 0.80f : Mathf.Clamp(f.Smooth / MatchSmooth, 0.85f, 1.35f);
+                            float s = grip ? 0.95f : Mathf.Clamp(f.Smooth / MatchSmooth, 0.85f, 1.35f);
                             foreach (var p in new[] { "_Smoothness", "_GlossMapScale" }) if (m.HasProperty(p)) m.SetFloat(p, s);
-                            _matched[(mats[i].Pointer, src.Pointer, grip)] = m;
+                            if (Worn && mats[i].name.StartsWith("FPR_")) UseWorn(m, mats[i].name.Substring(4));
+                            _matched[(mats[i].Pointer, src.Pointer, grip, Worn)] = m;
                         }
                         mats[i] = m;
                     }
@@ -449,6 +472,56 @@ namespace FPCustom
                 }
             }
             catch (Exception e) { Main.Log($"[skin] match failed on {part.name}: {e.Message}"); }
+        }
+        // 絵を焼き込んだ部品（tools/make_parts2.py、材質の名前が own_）：銃の色とつやに合わせる。付いていなければ false
+        //   own_m_：金属（metal の材質、無ければ銃身。tint＝決まった色）。own_p_：樹脂（poly の材質の色、無ければ黒いグリップの明るさ）。own_c_：絵の色のまま（木）
+        const string OwnTag = "FPR_own_"; const float PolyBase = 0.19f, PolySmooth = 0.48f;
+        static readonly Dictionary<(IntPtr, IntPtr, IntPtr, Color, bool), Material> _owned = new();
+        public static bool Own(GameObject part, Transform gun, Material poly = null, Material metal = null, Color tint = default)
+        {
+            bool any = false; Material src = metal;
+            foreach (var mr in part.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mats = mr.sharedMaterials; bool hit = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var o = mats[i]; if (o == null) continue;
+                    if (o.name.StartsWith(Mount.Prefix + "own_")) { any = true; continue; }   // もう合わせてある
+                    if (!o.name.StartsWith(OwnTag)) continue;
+                    any = true; char t = o.name[OwnTag.Length]; string model = o.name.Substring(OwnTag.Length + 2);
+                    if (t == 'c')   // 木：絵の色のまま。傷んだ銃では使い込んだ版
+                    {
+                        if (!Worn) continue; var ck = (o.Pointer, IntPtr.Zero, IntPtr.Zero, default(Color), true);
+                        if (!_owned.TryGetValue(ck, out var wm) || wm == null) { wm = new Material(o) { name = Mount.Prefix + "own_" + model, hideFlags = HideFlags.DontUnloadUnusedAsset }; UseWorn(wm, model); _owned[ck] = wm; }
+                        mats[i] = wm; hit = true; continue;
+                    }
+                    if (src == null) src = Source(gun, Role.Barrel, Lab.MeshBounds(part.transform, gun)) ?? PartMaterial();
+                    if (src == null) continue;
+                    var key = (o.Pointer, src.Pointer, poly != null ? poly.Pointer : IntPtr.Zero, tint, Worn);
+                    if (!_owned.TryGetValue(key, out var m) || m == null)
+                    {
+                        if (!_finish.TryGetValue(src.Pointer, out var f)) _finish[src.Pointer] = f = Finish(src);
+                        var c = f.F0; float s = Mathf.Clamp(f.Smooth / MatchSmooth, 0.85f, 1.3f), b = MatchBase;
+                        if (t == 'p')
+                        {
+                            b = PolyBase;
+                            if (poly != null) { var d = DomColor(poly).linear; c = new Vector3(d.r, d.g, d.b); s = 1f; }
+                            else { for (int k = 0; k < 3; k++) c[k] = Mathf.Clamp(c[k] * 0.7f, 0.020f, 0.036f); s = 1.05f; }
+                        }
+                        else if (tint.a > 0f) { var d = tint.linear; c = new Vector3(d.r, d.g, d.b) * 2.2f; s = 1f; }   // 金属は拡散の色が無いので、同じ見た目の明るさには濃いめに
+                        else { for (int k = 0; k < 3; k++) c[k] = Mathf.Clamp(c[k] * 1.35f, 0.046f, 0.42f); s = Mathf.Min(s, 1.05f); }
+                        m = new Material(o) { name = Mount.Prefix + "own_" + src.name, hideFlags = HideFlags.DontUnloadUnusedAsset };
+                        m.SetColor("_BaseColor", new Color(Mathf.LinearToGammaSpace(c.x / b), Mathf.LinearToGammaSpace(c.y / b), Mathf.LinearToGammaSpace(c.z / b), 1f));
+                        foreach (var p in new[] { "_Smoothness", "_GlossMapScale" }) if (m.HasProperty(p)) m.SetFloat(p, s);
+                        if (Worn) UseWorn(m, model);
+                        Main.Log($"[skin] own {o.name}{(Worn ? " worn" : "")}: {c.ToString("F3")} smooth x{s:F2}");
+                        _owned[key] = m;
+                    }
+                    mats[i] = m; hit = true;
+                }
+                if (hit) mr.sharedMaterials = mats;
+            }
+            return any;
         }
         // 材質の無地の所の、金属として見たときの色（反射の色＋拡散の分）と滑らかさ
         static (Vector3, float) Finish(Material src)

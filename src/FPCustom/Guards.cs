@@ -48,7 +48,7 @@ namespace FPCustom
         };
 
         // ボルト留めのレール（Hexagon のレール。上下逆さにしてハンドガードの下面に当てる）
-        public static readonly HashSet<int> BoltOn = new() { 3, 20, 17, 19 };   // QBZ・Type 89・Swiss 751・Hunter-12（PP-41 はグリップをやめたので足さない 2026-12-19）
+        public static readonly HashSet<int> BoltOn = new() { 3, 20, 17, 19, 32 };   // QBZ・Type 89・Swiss 751・Hunter-12（PP-41 はグリップをやめたので足さない 2026-12-19）
 
         // レール付きの台を付ける武器：四角い台（銃の材質）の上下左右に Hexagon のレール（実物のクアッドレールのブロック）
         //   VAL：サプレッサーの根元（樹脂のハンドガードのすぐ前 z 0.165〜0.245）。台はサプレッサーの管（中心の高さ 0.006・半径 0.020）を包む
@@ -68,8 +68,32 @@ namespace FPCustom
         };
 
         // 足したレールの下にグリップが付く武器で、グリップが下がる量
-        public static float RailDrop(int id) => BoltOn.Contains(id) && File.Exists(Path.Combine(ModelDir, RailModel, "model.json"))
-            ? ModelLoader.Load(Path.Combine(ModelDir, RailModel)).Bounds.size.y - RailHook : 0f;
+        public static float RailDrop(int id) => BoltOn.Contains(id) && File.Exists(Path.Combine(ModelDir, RailOf(id), "model.json"))
+            ? ModelLoader.Load(Path.Combine(ModelDir, RailOf(id))).Bounds.size.y - RailHook : 0f;
+        // 下面が傾いている武器の短いレール：レールを下面に沿わせ、グリップはレールに直角に（純正の前グリップと同じ傾き。MP-9C。2026-12-29 ユーザー指示「元々ついているグリップのように」）
+        //   Z・Y＝レールの中央が付く下面の点（グリップを置く座標）、Slope＝前へ 1m で上へ、Body＝純正の前グリップを除いた本体（骨ごとの形）、Roll＝模型の左右の傾き
+        public sealed class Tilt { public string Model, Renderer, Body; public float Y, Z, Slope, Roll, BoreY; }
+        public static readonly Dictionary<int, Tilt> Tilted = new()
+        {
+            [32] = new Tilt { Model = "mp9_rail", Renderer = "weapon/Body.001", Body = "mp9_ng", Y = -0.0544f - 0.0256f, Z = 0.2945f, Slope = 0.185f, Roll = 4.66f, BoreY = -0.0544f },
+        };
+        static string RailOf(int id) => Tilted.TryGetValue(id, out var t) ? t.Model : RailModel;
+        static bool ApplyTilted(Transform root, int id, int layer, GameObject grip, Tilt t)
+        {
+            var size = ModelLoader.Load(Path.Combine(ModelDir, t.Model)).Bounds.size;
+            var rail = Spawn(t.Model, root, layer, "rail", Quaternion.Euler(0f, 0f, 180f), new Vector3(-size.x / 2f, t.Y - size.y, t.Z - size.z / 2f), new Vector3(size.x / 2f, t.Y, t.Z + size.z / 2f));
+            if (rail == null) return false;
+            rail.transform.RotateAround(root.TransformPoint(new Vector3(0f, t.Y, t.Z)), root.TransformDirection(Vector3.right), -Mathf.Atan(t.Slope) * Mathf.Rad2Deg);
+            var gb = Lab.MeshBounds(grip.transform, root);
+            float under = t.Y - size.y * Mathf.Sqrt(1f + t.Slope * t.Slope) + (gb.center.z - t.Z) * t.Slope;   // グリップの真上のレールの下面
+            grip.transform.position += root.TransformVector(new Vector3(0f, under - gb.max.y, 0f));
+            // グリップの上面の中心を軸にレールと同じだけ回し、レールの面に直角に RailHook だけかける
+            grip.transform.RotateAround(root.TransformPoint(new Vector3(0f, under, gb.center.z)), root.TransformDirection(Vector3.right), -Mathf.Atan(t.Slope) * Mathf.Rad2Deg);
+            grip.transform.position += root.TransformVector(new Vector3(0f, 1f, -t.Slope).normalized * RailHook);
+            // 純正の前グリップが付いた本体を、除いた形に（外すと StockCut.Undo が元の描画に戻す）
+            if (root.Find(t.Renderer)?.GetComponent<SkinnedMeshRenderer>() is { } sk) MuzzleCut.SplitSkinned(sk, t.Body);
+            return true;
+        }
         public const string RailModel = "hex_rail";
         public const float RailHook = 0.004f;   // グリップの留め具がレールにかかる深さ
 
@@ -78,7 +102,7 @@ namespace FPCustom
         public static string ModelDir => Path.Combine(Main.Dir, "models");
         public static bool Available(int id)
         {
-            string m = Replace.TryGetValue(id, out var g) ? g.Model : BoltOn.Contains(id) || Blocks.ContainsKey(id) ? RailModel : null;
+            string m = Replace.TryGetValue(id, out var g) ? g.Model : BoltOn.Contains(id) || Blocks.ContainsKey(id) ? RailOf(id) : null;
             if (m == null) return true;
             if (!File.Exists(Path.Combine(ModelDir, m, "model.json"))) return false;
             if (g != null) foreach (var s in g.Swaps) if (!File.Exists(Path.Combine(ModelDir, s.Mesh)) || (s.AltMesh != null && !File.Exists(Path.Combine(ModelDir, s.AltMesh)))) return false;
@@ -135,6 +159,7 @@ namespace FPCustom
             var root = inst.transform;
             int layer = inst.layer;
             if (FromWeapon.TryGetValue(id, out var dn)) { ApplyDonated(root, prefab, dn, layer); return; }   // グリップの位置は Grips.Manual で合わせてある
+            if (Tilted.TryGetValue(id, out var tl)) { ApplyTilted(root, id, layer, grip, tl); return; }
             var gb = Lab.MeshBounds(grip.transform, root);
             float bottom;   // レールの下面
             GameObject rail = null;

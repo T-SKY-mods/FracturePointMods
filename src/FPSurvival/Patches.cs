@@ -63,6 +63,8 @@ namespace FPSurvival
             ok &= SafePatcher.Patch(h, typeof(Inventory), "SpawnDroppedObject", null, null, nameof(Drop_Post), c);
             if (!ok) return false;
 
+            // 中距離役の敵が距離を保つ（欠けても遊べる：詰めてくるだけ）
+            MidHold.Patch(h);
             // 表示（欠けても遊べる）
             SafePatcher.Patch(h, typeof(NotificationsManager), "NotifyWithColor", null, nameof(Notify_Pre), null, c);
             SafePatcher.Patch(h, typeof(VendingMachine), "GetDescription", null, null, nameof(VendingText_Post), c);

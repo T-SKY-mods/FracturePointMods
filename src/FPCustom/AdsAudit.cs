@@ -439,9 +439,9 @@ namespace FPCustom
             p = default; r = Quaternion.identity; var dw = Active(); if (dw == null) return false;
             var root = dw.transform; var lh = Refs.Fps.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "Left_Hand");
             var ag = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == Mount.Prefix + "agrip"); if (lh == null || ag == null) return false;
-            var b = Lab.MeshBounds(ag, root); p = root.InverseTransformPoint(lh.position) - new Vector3(b.center.x, b.max.y, b.center.z); r = Quaternion.Inverse(root.rotation) * lh.rotation; return true;
+            var b = Lab.MeshBounds(ag, root); var fi = Quaternion.Inverse(Mount.Frame(id)); var c = fi * b.center; float top = Mathf.Max((fi * b.min).y, (fi * b.max).y); p = fi * root.InverseTransformPoint(lh.position) - new Vector3(c.x, top, c.z); r = Quaternion.Inverse(root.rotation) * lh.rotation; return true;
         }
-        static List<(string, Action)> AfgSteps()
+        internal static List<(string, Action)> AfgSteps()
         {
             var s = new List<(string, Action)> { ("afg setup", () => Directory.CreateDirectory(ShotDir)) };
             void Set(int id, bool equip) { s.Add(("afg set " + id, () => { AdsLab.ResetAll(id); Store.SetForTest(id, Cat.Grip, "angled_grip"); Tracker.ApplyAll(); })); s.Add(("wait", () => { })); s.Add(("wait", () => { })); s.Add(("settle", StartSettle)); }
@@ -461,13 +461,14 @@ namespace FPCustom
                 {
                     int d = int.Parse(d0[1]); var extra = Vector3.zero; string tag = "from" + d;
                     if (d0.Length > 2) { var v = d0[2].Split('/').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); extra = new Vector3(v[0], v[1], v[2]) / 1000f; tag += "_" + string.Join("_", d0[2].Split('/')); }
+                    bool abs = d0.Length > 3;
                     for (int k = 0; k < 2; k++)
                     {
                         int kk = k;
                         s.Add(($"afg try {id}<-{d} {k}", () =>
                         {
                             if (kk == 0) Grips.AfgDonor[id] = (d, Vector3.zero);
-                            else if (AfgRel(id, out var p, out _) && _afgRel.TryGetValue(d, out var t)) { var e = t.p + extra - p; Grips.AfgDonor[id] = (d, Grips.AfgDonor[id].adj + e); L($"[{id}<-{d}] AFGTRY {kk}: off by {V(e)} -> adj {V(Grips.AfgDonor[id].adj)}"); }
+                            else if (AfgRel(id, out var p, out _) && (_afgRel.TryGetValue(d, out var t) || abs)) { var e = Mount.Frame(id) * ((abs ? Vector3.zero : t.p) + extra - p); Grips.AfgDonor[id] = (d, Grips.AfgDonor[id].adj + e); L($"[{id}<-{d}] AFGTRY {kk}: off by {V(e)} -> adj {V(Grips.AfgDonor[id].adj)}"); }
                             Tracker.ApplyAll();
                         }));
                         s.Add(("wait", () => { })); s.Add(("settle", StartSettle));
