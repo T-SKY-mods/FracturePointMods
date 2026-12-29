@@ -187,7 +187,7 @@ namespace FPCustom
                 {
                     float aw = Mathf.SmoothStep(0f, 1f, _aimW);
                     // 後ろへ引く量は銃ごと：床尾が肩の位置（頭の骨から ShoulderY）に来るまで。ストックが長い銃は引かない
-                    var pull = new Vector3(AimPull.x, Mathf.Clamp(ShoulderY - (IdleRootY + _butt.z), -MaxPullBack, 0f), AimPull.z);
+                    var pull = new Vector3(AimPull.x, PullBack(_butt.z), AimPull.z);
                     _weaponBone.position += head.TransformVector(pull) * aw;
                     // カメラの位置は構えの層が先に決めているので、銃を動かした分（左右・上下）だけカメラも動かす。前後は AimEye だけ前へ（目をサイトに近づける）
                     if (_camBone != null) _camBone.position += head.TransformVector(new Vector3(AimPull.x, AimEye, AimPull.z)) * aw;
@@ -205,6 +205,7 @@ namespace FPCustom
         public static Vector3 AimPull = new(0.025f, -0.030f, -0.040f);   // エイム中に銃を動かす量（頭の骨の座標。x = 右、y = 前、z = 下）
         public static float AimPullSpeed = 5f;
         public static float ShoulderY = -0.095f, IdleRootY = 0.272f, MaxPullBack = 0.060f;   // 肩の位置（頭の骨から前後）・構えていないときの銃の根元の位置・引く量の上限
+        public static float PullBack(float buttZ) => Mathf.Clamp(ShoulderY - (IdleRootY + buttZ), -MaxPullBack, 0f);   // 構えたとき銃を肩へ引く量（m、後ろが -）
         public static float AimEye = 0.0f;
         public static Vector3 AimElbow = new(0.10f, -0.04f, 0.00f);   // エイム中（銃を肩へ引いたとき）に右肘をさらに外・下へ
         static float _aimW;

@@ -248,6 +248,12 @@ namespace FPCustom
             const int P = 1;
             EffectTest.HoldForLab(s, P); s.Add(("wait", () => { })); Set(P); s.Add(("base p", () => { _d0 = Bw.MuzzleDamage; _f0 = Active().fireRate; })); Set(P, (Cat.Muzzle, "p_tjs"));
             s.Add(("rrd check", () => Check($"TJ's comp: damage {_d0:0.#} -> {Bw.MuzzleDamage:0.#}, rate {_f0:0} -> {Active().fireRate:0}", Near(Bw.MuzzleDamage, _d0 * 1.1f) && Near(Active().fireRate, _f0))));
+            // FLUX ブレース（2026-12-29）：SHIFT グリップと同じ効果（コントロール -3・エルゴ -4、移動中 +10）
+            Set(P); s.Add(("base f", () => { _r0 = Now(); _ctl0 = Link.Recoil(Active())?.Control ?? 0f; })); Set(P, (Cat.Stock, "p_flux_stock"));
+            s.Add(("flux still", () => Effects.MovingOverrideForTest = false)); s.Add(("wait", () => { }));
+            s.Add(("flux still check", () => { var r = Now(); Check($"Flux Brace standing: recoil x{r.V / _r0.V:0.000} (control -3)", Near(r.V / _r0.V, Effects.ScaleForTest(_ctl0 - 3f) / Effects.ScaleForTest(_ctl0))); Effects.MovingOverrideForTest = true; })); s.Add(("wait", () => { }));
+            s.Add(("flux moving check", () => { var r = Now(); Check($"Flux Brace moving: recoil x{r.V / _r0.V:0.000} (control +7), live data in use {Effects.LiveUsedForTest(Active(), P, out _)}", Near(r.V / _r0.V, Effects.ScaleForTest(_ctl0 + 7f) / Effects.ScaleForTest(_ctl0))); Effects.MovingOverrideForTest = null;
+                string St(string a) => string.Join(",", Effects.Stats(Catalog.Get(a), P).Select(e => $"{e.Stat}{e.Value}")) + "|" + string.Join(",", Catalog.Get(a).Notes.Select(n => n.Ja + n.En)); Check($"Flux Brace: same effects as the SHIFT grip ({St("p_flux_stock")})", St("p_flux_stock") == St("shift_grip")); }));
             Set(P);
             foreach (int g0 in new[] { 19, 18 })
             {

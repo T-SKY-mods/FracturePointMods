@@ -60,6 +60,13 @@ namespace FPCustom
                 foreach (var id in new[] { 13, 25, 9, 23 }) { var cfg = $"fram{id:00}"; AttOf[cfg] = "p_frame_stock"; list.Add((cfg, id, true, 3)); }
                 return Steps(list.ToArray());
             };
+            // どのストックでも：FP_SL_ATT=部品 FP_SL_IDS=銃の番号
+            TestMode.ExternalScenarios["custstk"] = () =>
+            {
+                Every = 0.25f; Short = true; var att = Environment.GetEnvironmentVariable("FP_SL_ATT") ?? "p_flux_stock"; var list = new List<(string, int, bool, int)>();
+                foreach (var id in (Environment.GetEnvironmentVariable("FP_SL_IDS") ?? "13").Split(',').Select(int.Parse)) { var cfg = $"{att.Substring(2, 4)}{id:00}"; AttOf[cfg] = att; list.Add((cfg, id, true, 3)); }
+                return Steps(list.ToArray());
+            };
             TestMode.ExternalScenarios["custclip1"] =() => { Every = 0.25f; Short = true; return Steps(new[] { ("m93r13", 13, true, 3) }); };
             TestMode.ExternalScenarios["custclip0"] = () => { Every = 0.25f; Short = true; Stance.ArmsOn = false; return Steps(new[] { ("noarm13", 13, true, 3) }); };
             // 見た目の確認：ゲームの中の明るさで、手に持った銃とストックを左から近くで撮る（look_<設定>.png）

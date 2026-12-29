@@ -100,11 +100,43 @@ namespace FPCustom
             {
                 var lp = inst.transform.InverseTransformPoint(ap.position);
                 lp.z = sa.HeelZ - ShoulderReach;
+                if (eq == null && IronLine.TryGetValue(id, out var il))    // アイアンサイト：目を前後のサイトを結ぶ線の上へ。照準点を決めた後に Stance が銃を肩へ引く（目がその分サイトに近づく）ので、その目の位置で合わせる
+                {
+                    var butt = Stance.ButtLocal(inst.transform, true); float z = lp.z;
+                    lp = OnIronLine(il, z - Stance.PullBack(butt == Vector3.zero ? -0.306f : butt.z)); lp.z = z;
+                }
+                else if (eq == null && id == 9) lp.y -= 0.002f + EyeAbove;   // SP-320：前後の高さが同じで、照準点は照星の 2mm 上（ToIron）
                 ap.position = inst.transform.TransformPoint(lp);
             }
         }
 
         public const float ShoulderReach = 0.16f;
+
+        // ---------- ストック付きで構えたときの、前後のアイアンサイトの合わせ（2026-12-30 ユーザー指摘） ----------
+        //   ゲームの照準点は、目がサイトから 20cm 以上後ろの構えに合わせてあり、サイトの線より 1〜7mm 高い。
+        //   肩当ての構えは目が 10cm ほどまで近づくので、そのままの高さだと前と後ろのサイトがずれて見える（TT・Jericho で 1〜2 度）。
+        //   前後のサイトの上端の中心（銃の座標、m。模型から：research/flux/sight.py）を結んだ線を目の位置まで延ばす。
+        public static readonly Dictionary<int, (Vector3 Rear, Vector3 Front)> IronLine = new()
+        {
+            [1] = (new(0f, 0.0750f, -0.0784f), new(0f, 0.0750f, 0.0926f)),
+            [5] = (new(0f, 0.0858f, -0.0814f), new(0f, 0.0858f, 0.2174f)),
+            [6] = (new(-0.0013f, 0.0691f, -0.0747f), new(-0.0013f, 0.0663f, 0.1043f)),
+            [7] = (new(-0.0012f, 0.0761f, -0.0592f), new(-0.0012f, 0.0764f, 0.1142f)),
+            [8] = (new(0.0001f, 0.0706f, -0.0822f), new(0.0001f, 0.0698f, 0.0914f)),
+            [13] = (new(0f, 0.0583f, -0.0646f), new(0f, 0.0583f, 0.0964f)),
+            [22] = (new(0.0016f, 0.0720f, -0.0597f), new(0.0016f, 0.0681f, 0.0843f)),
+            [23] = (new(0f, 0.0615f, -0.0743f), new(0f, 0.0606f, 0.0520f)),
+            [24] = (new(0f, 0.0611f, -0.0897f), new(0f, 0.0617f, 0.0808f)),
+            [25] = (new(0f, 0.0763f, -0.0640f), new(0f, 0.0743f, 0.0896f)),
+            [37] = (new(-0.0002f, 0.0727f, -0.0878f), new(-0.0002f, 0.0735f, 0.0931f)),
+        };
+        const float EyeAbove = 0.0007f;   // 目は照準点より 0.7mm 上に来る（全ハンドガンで測って同じ）
+        static Vector3 OnIronLine((Vector3 Rear, Vector3 Front) il, float z)
+        {
+            var r = il.Rear; var f = il.Front;
+            var p = Vector3.LerpUnclamped(r, f, (z - r.z) / (f.z - r.z)); p.y -= EyeAbove;
+            return p;
+        }
 
         // ---------- 構えたときにカメラが前へ出る武器（PD-90） ----------
         //   エイムの層（cameraBlend = 1）はカメラを照準点へ動かす。PD-90 のゲームの照準点はサイトそのものの位置（腰だめの目より 12cm 前）で、

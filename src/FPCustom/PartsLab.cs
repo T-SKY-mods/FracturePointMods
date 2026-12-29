@@ -355,6 +355,7 @@ namespace FPCustom
                         // ワイヤーは固定の値なし（ポイントエイム・通常のエイムで変わる。説明 4 行）
                         var want = att.Id == "p_poly_stock" ? (FPModOption.WeaponStat.Control, 3f) : (FPModOption.WeaponStat.Control, -5f);
                         bool fx = att.Id == "p_frame_stock" ? st.Count == 0 && Effects.Notes(att, wi.Id).Count() == 4
+                            : att.Id == "p_flux_stock" ? st.Count == 2 && st.Any(x => x.Stat == FPModOption.WeaponStat.Control && x.Value == -3f) && st.Any(x => x.Stat == FPModOption.WeaponStat.Ergo && x.Value == -4f) && Effects.Notes(att, wi.Id).Any()
                             : st.Count == 1 && st[0].Stat == want.Item1 && st[0].Value == want.Item2 && Effects.Notes(att, wi.Id).Any();
                         Main.Log($"[test] CHECK {wi.GetName()} {att.Id}: no heavier than the M93R stock ({verts} verts <= 5600): {(verts > 0 && verts <= 5600 ? "PASS" : "FAIL")}");
                         Main.Log($"[test] CHECK {wi.GetName()} {att.Id}: effects as specified: {(fx ? "PASS" : "FAIL")}");
@@ -364,7 +365,7 @@ namespace FPCustom
                     // 付けられるストック：VP70 はハンマーの無いハンドガン（SP-320・G-18C・CV-1・GSH・F-57）だけ。木製・スケルトン・M93R は全部
                     var ids = Catalog.For(wi.Id, Cat.Stock).Select(a => a.Id).ToList();
                     bool hammerless = wi.Id is 9 or 13 or 23 or 24 or 37;
-                    bool ok = ids.Contains("p_stock") && ids.Contains("p_wood_stock") && ids.Contains("p_frame_stock") && ids.Contains("p_poly_stock") == hammerless && ids.Count == (hammerless ? 4 : 3);
+                    bool ok = ids.Contains("p_stock") && ids.Contains("p_wood_stock") && ids.Contains("p_frame_stock") && ids.Contains("p_flux_stock") && ids.Contains("p_poly_stock") == hammerless && ids.Count == (hammerless ? 5 : 4);
                     Main.Log($"[test] CHECK {wi.GetName()}: stocks offered [{string.Join(", ", ids)}]: {(ok ? "PASS" : "FAIL")}");
                 }
             }

@@ -73,7 +73,7 @@ namespace FPCustom
         // 散弾を撃つ武器（ゲームの値。Double-12 は部品を付けない武器：Catalog.Realistic）
         public static bool IsShotgun(int id) => Tracker.ItemById(id)?.Weapon?.gameObject?.GetComponentInChildren<Il2CppBallistics.Weapon>(true)?.firePellets == true;
         // 撃っている間・動きに合わせて反動を毎フレーム変えるもの（武器ごとの専用の複製を使う）
-        static readonly string[] LiveAtts = { "vertical_grip", "p_compensator", "muzzle_brake", "bipod", "p_wood_stock", "p_frame_stock", "kac_grip", "stock_prs", "stock_sba3", "stock_moe", "shift_grip" };
+        static readonly string[] LiveAtts = { "vertical_grip", "p_compensator", "muzzle_brake", "bipod", "p_wood_stock", "p_frame_stock", "kac_grip", "stock_prs", "stock_sba3", "stock_moe", "shift_grip", "p_flux_stock" };
         // ポイントエイムで強く、通常のエイムで弱いもの（ワイヤーストック・KAC グリップ）
         static readonly string[] PointAtts = { "p_frame_stock", "kac_grip" };
 
@@ -125,7 +125,8 @@ namespace FPCustom
                 D(id, none, ("腕へのダメージ1倍", "Arm damage x1", true), ($"脚へのダメージ{LegMult:0.#}倍", $"Leg damage x{LegMult:0.#}", false));
             foreach (var id in new[] { "flash_hider", "p_flash_hider" })
                 D(id, new[] { (Stat.Ergo, 3f), (Stat.Control, -2f) }, ("発砲炎なし", "No muzzle flash", true));
-            D("shift_grip", new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true));
+            foreach (var id in new[] { "shift_grip", "p_flux_stock" })   // FLUX ストックは SHIFT グリップと同じ効果（2026-12-29 ユーザー指定）
+                D(id, new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true));
             D("rk6_grip", new[] { (Stat.Ergo, -3f) }, ($"縦反動{AxisText(AxisCutV)}", $"Vertical recoil {AxisText(AxisCutV)}", true), ($"横反動{AxisText(AxisRise)}", $"Horizontal recoil {AxisText(AxisRise)}", false));
             D("bcm_grip", new[] { (Stat.Ergo, -3f) }, ($"横反動{AxisText(AxisCutH)}", $"Horizontal recoil {AxisText(AxisCutH)}", true), ($"縦反動{AxisText(AxisRise)}", $"Vertical recoil {AxisText(AxisRise)}", false));
             D("vr05t", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true), ("連射速度-10%", "Fire rate -10%", false));
@@ -577,7 +578,7 @@ namespace FPCustom
             l.Prs = Has(id, "stock_prs");
             l.Sba3 = Has(id, "stock_sba3");
             l.Moe = Has(id, "stock_moe");
-            l.Shift = Has(id, "shift_grip");
+            l.Shift = Has(id, "shift_grip", "p_flux_stock");
             l.Axis = AxisOf(id);
             SetLive(l, 0);
             return l;
@@ -772,7 +773,7 @@ namespace FPCustom
             var p = s.moveSwayPositionSpring; p.scale = pos; s.moveSwayPositionSpring = p;
             var r = s.moveSwayRotationSpring; r.scale = rot; s.moveSwayRotationSpring = r;
         }
-        static T LayerOf<T>(DemoWeapon w) where T : Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimatorLayerSettings
+        internal static T LayerOf<T>(DemoWeapon w) where T : Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimatorLayerSettings
         {
             var prof = w?.GetComponent<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimatorEntity>()?.animatorProfile;
             if (prof?.settings == null) return null;

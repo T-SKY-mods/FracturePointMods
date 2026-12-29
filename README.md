@@ -45,14 +45,15 @@ Ten mods in one package. Install once, then turn each mod on or off in **Setting
 ### Weapon customization mod (FPCustom)
 - Add and remove attachments on the "CUSTOMIZE" page of the stash
   - **Rifles / SMGs / shotguns**: 32 attachments (muzzle 8, grip 8, sight 6, laser 3, stock 5, magazine 2). Stocks fit weapons that come with a stock. The Update 23 weapons take only the parts that would fit the real gun. The MP-9C takes grips too: its own foregrip comes off and a rail is added under the handguard
-  - **Handguns**: 17 attachments (muzzle 7, stock 4, sight 1, laser 3, magazine 2)
+  - **Handguns**: 18 attachments (muzzle 7, stock 5, sight 1, laser 3, magazine 2)
 - Unlock attachments with "Broken Weapon Parts" (per weapon type)
 - Each attachment has its own effect: recoil, ergonomics, reload, fire rate, damage and more
 - Weapons whose sight can be removed get ergonomics +6 with no sight
 - Reloading with rounds left in the magazine skips the final chambering (slide / bolt), so it ends sooner (35 weapons)
 - Slide changes: while sliding, 70% of enemy bullets miss you. Handguns slide about 5m and can aim and fire while sliding
-- Handguns with a stock are held against the shoulder when aiming, like a main weapon
+- Handguns with a stock are held against the shoulder when aiming, like a main weapon. The iron sights line up in that hold too
 - While aiming, handgun bullets go where the sights point
+- In rapid fire, handgun sights follow the recoil and stay on the aim point (recoil strength is unchanged)
 
 ### New weapon mod (FPNewWeapon)
 Adds six main weapons, each with its own magazine and its own tuned gunshot.
@@ -144,14 +145,15 @@ Details: `README.txt` in the zip.
 ### 武器カスタマイズmod（FPCustom）
 - 保管庫の「カスタマイズ」ページで、武器にアタッチメントを付け外しできます
   - **ライフル・SMG・ショットガン**: 32 種類（マズル 8・グリップ 8・サイト 6・レーザー 3・ストック 5・マガジン 2）。ストックは、元からストックのある武器に付けられます。アップデート23 の新武器には、実物で付けられる物だけを付けられます。MP-9C にもグリップを付けられます。元の前グリップが外れて、下にレールが付きます
-  - **ハンドガン**: 17 種類（マズル 7・ストック 4・サイト 1・レーザー 3・マガジン 2）
+  - **ハンドガン**: 18 種類（マズル 7・ストック 5・サイト 1・レーザー 3・マガジン 2）
 - 解放には「壊れた武器部品」が必要です（武器の種類ごと）
 - アタッチメントごとに効果があります（反動・エルゴ・リロード・連射速度・ダメージなど）
 - サイトを外せる武器は、サイトなしにするとエルゴノミクス +6 になります
 - マガジンに弾が残っているときのリロードでは、最後のコッキング（スライド・ボルトの操作）をしません。その分早く終わります（対象 35 種類）
 - スライディングの調整: スライディング中は敵の弾を 70% の確率で受けません。ハンドガンは約 5m 滑り、滑りながらエイム射撃できます
-- ストックを付けたハンドガンは、メイン武器のようにストックを肩に当てて構えます
+- ストックを付けたハンドガンは、メイン武器のようにストックを肩に当てて構えます。この構えでも、アイアンサイトの前後が合います
 - ハンドガンはエイム中、照準どおりに弾が飛びます
+- ハンドガンを連射しても、サイトは反動に付いていき、狙いの中心から離れません（反動の強さは同じです）
 
 ### 新武器mod（FPNewWeapon）
 メイン武器を 6 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。

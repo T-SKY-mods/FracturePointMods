@@ -155,7 +155,7 @@ namespace FPCustom
                 Check("customize page open", CustomUi.IsOpen);
                 CustomUi.SelectForTest(glock);
                 var ids = Catalog.For(glock, Cat.Stock).Select(a => a.Id).ToList();
-                Check($"G-18C stock options [{string.Join(", ", ids)}]", ids.SequenceEqual(new[] { "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock" }));
+                Check($"G-18C stock options [{string.Join(", ", ids)}]", ids.SequenceEqual(new[] { "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock", "p_flux_stock" }));
             }));
             int used = 0;
             foreach (var id in names)
@@ -200,7 +200,7 @@ namespace FPCustom
             {
                 CustomUi.SelectForTest(m92);
                 var ids = Catalog.For(m92, Cat.Stock).Select(a => a.Id).ToList();
-                Check($"Model 92 stock options [{string.Join(", ", ids)}] (no VP70: it has a hammer)", ids.SequenceEqual(new[] { "p_stock", "p_wood_stock", "p_frame_stock" }));
+                Check($"Model 92 stock options [{string.Join(", ", ids)}] (no VP70: it has a hammer)", ids.SequenceEqual(new[] { "p_stock", "p_wood_stock", "p_frame_stock", "p_flux_stock" }));
                 CustomUi.BrowseToForTest(row, "p_frame_stock");
                 int parts0 = Parts.Count();
                 CustomUi.ClickActForTest(row);

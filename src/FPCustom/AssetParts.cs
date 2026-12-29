@@ -73,7 +73,7 @@ namespace FPCustom
             {
                 Cat.Muzzle => MuzzleModel(id, a) is { } m && Has(m.Name) && Fits.Muzzles.ContainsKey(id),
                 Cat.Stock when !a.Pistol => RifleStocks.Supported(id, a),
-                Cat.Stock => StockModelFor(a.Id, id) is { } sm && Has(sm) && (Hinged(a.Id) ? Has(ClampModel) && (a.Id != "p_wood_stock" || Has(WoodIron)) : a.Id == "p_frame_stock" || Vp70Fit.ContainsKey(id) && Has(Vp70Lug) && Has($"pvp70_foot_{id:00}")) && StockAt.ContainsKey(id),
+                Cat.Stock => StockModelFor(a.Id, id) is { } sm && Has(sm) && (Hinged(a.Id) ? Has(ClampModel) && (a.Id != "p_wood_stock" || Has(WoodIron)) : a.Id is "p_frame_stock" or "p_flux_stock" || Vp70Fit.ContainsKey(id) && Has(Vp70Lug) && Has($"pvp70_foot_{id:00}")) && StockAt.ContainsKey(id),
                 _ => false,
             };
         }
@@ -92,9 +92,10 @@ namespace FPCustom
             "p_wood_stock" => "pwood_stock",
             "p_frame_stock" => $"pwire_stock_{id:00}",   // ワイヤーストック（銃ごとの模型。原点＝かかと。金具なしでグリップの背中に直接付く）
             "p_poly_stock" => $"pvp70_stock_{id:00}",
+            "p_flux_stock" => $"pflux_stock_{id:00}",   // FLUX ストック（銃ごとの模型。原点＝かかと。フレームの後ろをはさむ箱＋2 本の棒＋床尾。tools/make_parts2.py）
             _ => null,
         };
-        static bool Hinged(string att) => att != "p_poly_stock" && att != "p_frame_stock";
+        static bool Hinged(string att) => att is not ("p_poly_stock" or "p_frame_stock" or "p_flux_stock");
         const string WoodIron = "pwood_iron";
         // VP70 を付けられるハンドガン（ハンマーの無いもの）ごとの当て方（実物と同じく、フレームの後ろに当てる。動くスライドには触れない）。
         //   上のあご：フレームの後ろの出っ張り（ビーバーテイル）の先に、後ろから当てる。あごの塊の上の面はビーバーテイルの上の面の高さ（スライドの下）
@@ -170,6 +171,7 @@ namespace FPCustom
                 Skin.ApplyPartTint(arms, root, Skin.Role.Body, WireColor);
                 return go;
             }
+            if (att == "p_flux_stock") { arms.transform.localPosition = heel; Skin.Own(arms, root); return go; }
             if (clamp == null)
             {
                 // VP70：模型の絵（溝・切り替えレバー・床尾の筋）をそのまま使う。高さをあごの間隔に、長さをハンドガンの長さに合わせる

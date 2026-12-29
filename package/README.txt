@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.11.0
+﻿Fracture Point fan MOD set 1.12.0
 =====================================
 
 Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3
@@ -66,7 +66,7 @@ Japanese: README_JA.txt
       Rifles / SMGs / shotguns: 32 attachments (muzzle 8, grip 8, sight 6, laser 3, stock 5, magazine 2)
         Stocks fit weapons that come with a stock
       The Update 23 weapons take only the parts that would fit the real gun
-      Handguns: 17 attachments (muzzle 7, stock 4, sight 1, laser 3, magazine 2)
+      Handguns: 18 attachments (muzzle 7, stock 5, sight 1, laser 3, magazine 2)
       The MP-9C takes grips too: its own foregrip comes off and a rail is added under the handguard
     - Unlocking needs "Broken Weapon Parts" (per weapon type)
     - Each attachment changes stats such as recoil, ergonomics and reload
@@ -78,7 +78,9 @@ Japanese: README_JA.txt
         Handguns    : slide about 5m and keep running with no stiffness; aim and fire while sliding or sprinting; move speed +5%
       An angled foregrip gives a main weapon the handgun movement; an M93R or VP70 stock gives a handgun the main-weapon movement
     - A handgun with a stock is held against the shoulder when aiming, like a main weapon
+      The iron sights line up in that hold too
     - While aiming, handgun bullets go where the sights point
+    - In rapid fire, handgun sights follow the recoil and stay on the aim point (recoil strength is unchanged)
     - With the rarity mod ON, you can switch between the mastery page and the customize page
 
   [New weapon mod] (FPNewWeapon)

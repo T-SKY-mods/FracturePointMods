@@ -44,6 +44,7 @@ namespace FPCustom
                 Effects.Install(HarmonyInstance);
                 TacReload.Install();
                 Stance.Install(HarmonyInstance);
+                SightReturn.Install(HarmonyInstance);
                 Slide.UseRoles(HarmonyInstance);    // スライディング中の回避とメイン武器のエイム制限
                 Slide.UsePistol(HarmonyInstance);   // ハンドガンの動き（アタッチメントで変わる）
                 Parts.Install(HarmonyInstance);
@@ -74,7 +75,7 @@ namespace FPCustom
                 HandLab.Register();
                 AnimLab.Register();
                 StanceLab.Register();
-                Probe23.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); TacReloadTest.Register(); FollowCheck.Register(); RapidHit.Register(); ArmorPen.Register(); NewAtt1222.Register(); NewAtt1226.Register(); AttLook.Register(); LangScan.Register();
+                Probe23.Register(); SightLineLab.Register(); ScopeKick.Register(); SuppCheck.Register(); ReloadProbe.Register(); TacReloadTest.Register(); FollowCheck.Register(); RapidHit.Register(); ArmorPen.Register(); NewAtt1222.Register(); NewAtt1226.Register(); AttLook.Register(); LangScan.Register();
                 AttachAudit.Register(); AdsAudit.Register();
                 Enabled = true;
                 Log("[init] OK");
@@ -98,7 +99,7 @@ namespace FPCustom
             HandLab.Tick();
             TacReloadTest.Tick(); AnimLab.Tick(); ReloadProbe.Tick(); RapidHit.Tick(); ArmorPen.Tick();
             ScopeKick.Tick();
-            StanceLab.Tick();
+            StanceLab.Tick(); SightLineLab.Tick(); SightReturn.Tick();
             StatLab.Tick();
         }
 

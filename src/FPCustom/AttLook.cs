@@ -13,7 +13,7 @@ namespace FPCustom
     {
         const int S = 700; static readonly Vector3 Origin = new(0f, -2000f, 0f);
         static readonly string[] Main_ = { "suppressor", "arrowhead", "flash_cone", "flash_hider", "vr05t", "choke", "muzzle_brake", "pd90_supp", "vertical_grip", "angled_grip", "kac_grip", "stubby_grip", "shift_grip", "rk6_grip", "bcm_grip", "bipod", "stock_mcx", "stock_prs", "stock_sba3", "stock_moe", "stock_glcore", "laser" };
-        static readonly string[] Pist = { "p_suppressor", "p_pd90_supp", "p_compensator", "p_arrowhead", "p_linear_comp", "p_flash_hider", "p_tjs", "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock", "p_laser" };
+        static readonly string[] Pist = { "p_suppressor", "p_pd90_supp", "p_compensator", "p_arrowhead", "p_linear_comp", "p_flash_hider", "p_tjs", "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock", "p_flux_stock", "p_laser" };
         static int[] Ints(string n, string d) => (Environment.GetEnvironmentVariable(n) ?? d).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray();
         public static void Register() => TestMode.ExternalScenarios["attlook"] = Steps;
         static List<(string, Action)> Steps()
