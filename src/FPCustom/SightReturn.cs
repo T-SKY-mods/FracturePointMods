@@ -70,6 +70,7 @@ namespace FPCustom
             {
                 var dw = Weapons.Active(); if (dw == null || dw._fpsCameraController == null || dw._fpsCameraController.Pointer != __instance.Pointer) return;
                 var ra = dw._recoilAnimation; _target = 0f;
+                if (Effects.NoSway(Weapons.IdOf(dw))) { __instance._cameraShakeTarget = Vector3.zero; return; }   // 視点の揺れなし（FLUX ブレース）
                 if (!On || newShake == null || ra == null || !ra.isAiming || !Mine(ra)) return;
                 var v = __instance._cameraShakeTarget; _target = v.x; v.x = 0f; __instance._cameraShakeTarget = v;
                 _ctl = __instance; _shake = newShake;

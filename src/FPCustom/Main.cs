@@ -45,6 +45,7 @@ namespace FPCustom
                 TacReload.Install();
                 Stance.Install(HarmonyInstance);
                 SightReturn.Install(HarmonyInstance);
+                ViewSteady.Install(HarmonyInstance);
                 Slide.UseRoles(HarmonyInstance);    // スライディング中の回避とメイン武器のエイム制限
                 Slide.UsePistol(HarmonyInstance);   // ハンドガンの動き（アタッチメントで変わる）
                 Parts.Install(HarmonyInstance);

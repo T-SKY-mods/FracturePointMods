@@ -54,6 +54,7 @@ Ten mods in one package. Install once, then turn each mod on or off in **Setting
 - Handguns with a stock are held against the shoulder when aiming, like a main weapon. The iron sights line up in that hold too
 - While aiming, handgun bullets go where the sights point
 - In rapid fire, handgun sights follow the recoil and stay on the aim point (recoil strength is unchanged)
+- Aiming right after a reload lines up with the sights at once
 
 ### New weapon mod (FPNewWeapon)
 Adds six main weapons, each with its own magazine and its own tuned gunshot.
@@ -154,6 +155,7 @@ Details: `README.txt` in the zip.
 - ストックを付けたハンドガンは、メイン武器のようにストックを肩に当てて構えます。この構えでも、アイアンサイトの前後が合います
 - ハンドガンはエイム中、照準どおりに弾が飛びます
 - ハンドガンを連射しても、サイトは反動に付いていき、狙いの中心から離れません（反動の強さは同じです）
+- リロードが終わってすぐ構えても、すぐに照準が合います
 
 ### 新武器mod（FPNewWeapon）
 メイン武器を 6 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。

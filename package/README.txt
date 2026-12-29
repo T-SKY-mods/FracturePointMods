@@ -81,6 +81,7 @@ Japanese: README_JA.txt
       The iron sights line up in that hold too
     - While aiming, handgun bullets go where the sights point
     - In rapid fire, handgun sights follow the recoil and stay on the aim point (recoil strength is unchanged)
+    - Aiming right after a reload lines up with the sights at once
     - With the rarity mod ON, you can switch between the mastery page and the customize page
 
   [New weapon mod] (FPNewWeapon)

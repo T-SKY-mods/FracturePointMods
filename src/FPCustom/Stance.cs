@@ -44,6 +44,7 @@ namespace FPCustom
         const float SettledFor = 0.15f;      // 構えが止まってからこの時間たてば、撃ったときに床尾を留める
         static float _lastMoving = -10f;
         static bool _holdForFire;
+        public static bool HurryOn = true;   // テスト用（false = 直す前）
         static bool _hasButt, _inAction, _hold;
         static float _holdUntil;
         static Quaternion _refRot;
@@ -175,6 +176,8 @@ namespace FPCustom
                 var nowRot = Quaternion.Inverse(head.rotation) * _weaponBone.rotation;
                 if (act && !_inAction && !_hold) { _ref = now; _refRot = nowRot; _holdForFire = !playing; }
                 if (playing) _holdForFire = false;
+                // リロード等が終わってすぐ構えた：床尾を留めたままだと構えが途中で止まるので、すぐ放す
+                if (HurryOn && _hold && !act && !_holdForFire && fps._aimState == AimState.Aiming) _hold = false;
                 if (act) { _hold = true; _holdUntil = Time.time + (_holdForFire ? FireSettleTime : SettleTime); }
                 _inAction = act;
                 // 動作の終わりの合図の後も、アニメーションの残りで銃が動く。元の位置に戻るまで（長くても SettleTime）続ける
@@ -343,6 +346,7 @@ namespace FPCustom
             catch (Exception e) { _spMoved = null; Core.LogOnce("stancefire", "[stance] aim bullets failed: " + e.Message); }
         }
         public static Action AfterFireForTest;
+        public static string HoldForTest => FormattableString.Invariant($"hold {(_hold ? 1 : 0)} w {_w:F2} aimW {_aimW:F2}");
         public static bool FireAnchor = true;
         const float FireHold = 0.15f;
         static float _lastFire = -10f;

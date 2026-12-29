@@ -72,6 +72,7 @@ namespace FPModOption
         static readonly Dictionary<IntPtr, (Vector3 pos, Quaternion rot)> _before = new();
         public static void Before(DemoWeapon w)
         {
+            _rest = null;
             _empty = w?.SelectedMag != null && w.SelectedMag.AmmoCount <= 0;
             // ゲームは OnReload の中で武器の形をいったん最初に戻す。留める部品がその前にあった位置を覚えておく
             _before.Clear();
@@ -86,6 +87,7 @@ namespace FPModOption
         {
             if (!started || w == null) return;
             StartedAt = Time.time; CurrentSpeed = 1f;
+            _rest = w; _restEnd = -1f;
             float m = 1f;
             try { m *= BaseMult?.Invoke(w) ?? 1f; } catch { }
             try { m *= ExtraMult?.Invoke(w) ?? 1f; } catch { }
@@ -126,7 +128,8 @@ namespace FPModOption
         // リロードが終わった・武器を持ち替えた：速さを元に戻す
         public static void End(DemoWeapon w, bool actionEnded = false)
         {
-            if (actionEnded) EndedAt = Time.time;
+            if (actionEnded) { EndedAt = Time.time; if (_rest != null && w != null && _rest.Pointer == w.Pointer && _restEnd < 0f) _restEnd = Time.time; }
+            else _rest = null;
             // 途中で武器をしまった等：残りの区切りの処理はしない。普通に終わったときは、戻る動きの続きだけ最後まで見る
             if (_run != null && w != null && _run.W.Pointer == w.Pointer && (!actionEnded || !_run.CutDone)) EndRun();
             if (_active == null || w == null || _active.Pointer != w.Pointer) return;
@@ -258,9 +261,31 @@ namespace FPModOption
             catch (Exception e) { Core.Log("[reload] audio: " + e.Message); return false; }
         }
 
+        // ---- リロードが終わった直後に構えたとき：残っているリロードのカメラの揺れを、なめらかに止める（2026-12-30 ユーザー指摘） ----
+        //   カメラの揺れ（FPSCameraAnimation）はリロードの速さに関係なく元の速さで流れ、「終わった」後も残る（速くしたリロードほど長い）。
+        //   その間に構えると、画面がサイトから 4〜7 度ずれたまま止まって見える
+        public static Func<DemoWeapon, bool> SteadyFor;   // 止める武器か（FPCustom）。無ければゲームのまま
+        const float SteadyBlend = 0.2f;
+        static DemoWeapon _rest; static float _restEnd = -1f;
+        static void Steady()
+        {
+            if (_rest == null || _restEnd < 0f || _run != null) return;
+            var w = _rest;
+            if (!w.isActiveAndEnabled || Time.time - _restEnd > 3f) { _rest = null; return; }
+            var fps = w.GetComponentInParent<FPSController>();
+            if (fps == null || fps._aimState != Il2CppDemo.Scripts.Runtime.Character.FPSAimState.Aiming) return;
+            _rest = null;
+            if (!(SteadyFor?.Invoke(w) ?? false)) return;
+            var c = w._fpsCameraController;
+            if (c == null || c._isStoppingCameraAnimation || c._animationPlayback >= c._animationLength) return;
+            Core.Log($"[reload] {w.name} aimed right after the reload: camera motion {c._animationPlayback:0.00}/{c._animationLength:0.00}s stopped");
+            c.StopCameraAnimation(SteadyBlend);
+        }
+
         // 毎フレーム：マガジンが入った時刻になったら、腕も武器も構えの形へなめらかに戻す
         public static void Tick()
         {
+            Safe(Steady);
             var r = _run;
             if (r == null) return;
             if (r.W == null || !r.W.isActiveAndEnabled) { EndRun(); return; }

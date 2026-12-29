@@ -125,8 +125,9 @@ namespace FPCustom
                 D(id, none, ("腕へのダメージ1倍", "Arm damage x1", true), ($"脚へのダメージ{LegMult:0.#}倍", $"Leg damage x{LegMult:0.#}", false));
             foreach (var id in new[] { "flash_hider", "p_flash_hider" })
                 D(id, new[] { (Stat.Ergo, 3f), (Stat.Control, -2f) }, ("発砲炎なし", "No muzzle flash", true));
-            foreach (var id in new[] { "shift_grip", "p_flux_stock" })   // FLUX ストックは SHIFT グリップと同じ効果（2026-12-29 ユーザー指定）
-                D(id, new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true));
+            D("shift_grip", new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true));
+            // FLUX ストックは SHIFT グリップと同じ効果（2026-12-29 ユーザー指定）＋構え中・射撃時の揺れなし（歩行の視点の揺れは半分：ViewSteady。2026-12-30 ユーザー指定）
+            D("p_flux_stock", new[] { (Stat.Control, -3f), (Stat.Ergo, -4f) }, ($"移動中コントロール+{ShiftMoveControl:0}", $"Control +{ShiftMoveControl:0} while moving", true), ("構え中・射撃時の揺れなし", "No sway when aiming or firing", true), ("歩行時の視点の揺れ-50%", "View sway while walking -50%", true));
             D("rk6_grip", new[] { (Stat.Ergo, -3f) }, ($"縦反動{AxisText(AxisCutV)}", $"Vertical recoil {AxisText(AxisCutV)}", true), ($"横反動{AxisText(AxisRise)}", $"Horizontal recoil {AxisText(AxisRise)}", false));
             D("bcm_grip", new[] { (Stat.Ergo, -3f) }, ($"横反動{AxisText(AxisCutH)}", $"Horizontal recoil {AxisText(AxisCutH)}", true), ($"縦反動{AxisText(AxisRise)}", $"Vertical recoil {AxisText(AxisRise)}", false));
             D("vr05t", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true), ("連射速度-10%", "Fire rate -10%", false));
@@ -153,6 +154,9 @@ namespace FPCustom
         // 武器ごとの違い：G-18C の M93R ストックはフルオート 500RPM の代わりに、連射速度 -50%・コントロール +50（マイナスの効果は同じ）
         // リーン中の手ぶれ・揺れなし：今は付けているものなし（2026-11-15 に KAC グリップ・ワイヤーストックから外した。仕組みは残す）
         static readonly string[] Lean = { };
+        // 揺れなし（歩いたときの体の動きによる視点の揺れは ViewSteady で半分に）：構えて歩くときの銃の揺れ、撃ったときの画面の揺れ（SightReturn）、体力が減ったときの手ぶれを、付けている間ずっと 0 に
+        public static bool NoSwayOn = true;   // テスト用
+        public static bool NoSway(int id) => NoSwayOn && id >= 0 && Has(id, "p_flux_stock");
         // VP70 ストックの 3 点バースト：M16 のバーストを使う
         const int M16Id = 10;
         static bool Burst(int id) => Has(id, "p_poly_stock") && Catalog.IsPistol(id);
@@ -739,8 +743,8 @@ namespace FPCustom
             try
             {
                 Active(out int id);
-                if (id < 0 || !Has(id, Lean)) return;
-                bool lean = LeanOverrideForTest ?? (Refs.Fps != null && Refs.Fps._isLeaning);
+                if (id < 0 || !Has(id, Lean) && !NoSway(id)) return;
+                bool lean = NoSway(id) || (LeanOverrideForTest ?? (Refs.Fps != null && Refs.Fps._isLeaning));
                 if (lean && __instance._tremorSettings != null) __instance._tremorSettings.alpha = 0f;
             }
             catch (Exception e) { Core.LogOnce("kacgrip", "[effect] KAC grip failed: " + e.Message); }
@@ -756,7 +760,7 @@ namespace FPCustom
         static void TickKacSway()
         {
             var dw = Active(out int id);
-            bool on = dw != null && id >= 0 && Has(id, Lean) && (LeanOverrideForTest ?? (Refs.Fps != null && Refs.Fps._isLeaning));
+            bool on = dw != null && id >= 0 && (NoSway(id) || Has(id, Lean) && (LeanOverrideForTest ?? (Refs.Fps != null && Refs.Fps._isLeaning)));
             var s = on ? LayerOf<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Layers.SwayLayer.SwayLayerSettings>(dw) : null;
             if (_kacSway != null && (s == null || s.Pointer != _kacSway.Pointer)) { SetSwayScale(_kacSway, _kacPos, _kacRot); _kacSway = null; }
             if (s != null && _kacSway == null)

@@ -40,7 +40,7 @@ namespace FPCustom
         }
 
         public static bool OffForTest;
-        public static void Install() { ReloadSpeed.Tactical = PlanFor; ReloadSpeed.OnReturn = StartGrip; }
+        public static void Install() { ReloadSpeed.Tactical = PlanFor; ReloadSpeed.OnReturn = StartGrip; ReloadSpeed.SteadyFor = w => Stance.HurryOn && !CoopGuard.Off; }
 
         static Plan PlanFor(DemoWeapon w)
         {

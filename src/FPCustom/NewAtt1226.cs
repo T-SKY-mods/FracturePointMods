@@ -253,7 +253,7 @@ namespace FPCustom
             s.Add(("flux still", () => Effects.MovingOverrideForTest = false)); s.Add(("wait", () => { }));
             s.Add(("flux still check", () => { var r = Now(); Check($"Flux Brace standing: recoil x{r.V / _r0.V:0.000} (control -3)", Near(r.V / _r0.V, Effects.ScaleForTest(_ctl0 - 3f) / Effects.ScaleForTest(_ctl0))); Effects.MovingOverrideForTest = true; })); s.Add(("wait", () => { }));
             s.Add(("flux moving check", () => { var r = Now(); Check($"Flux Brace moving: recoil x{r.V / _r0.V:0.000} (control +7), live data in use {Effects.LiveUsedForTest(Active(), P, out _)}", Near(r.V / _r0.V, Effects.ScaleForTest(_ctl0 + 7f) / Effects.ScaleForTest(_ctl0))); Effects.MovingOverrideForTest = null;
-                string St(string a) => string.Join(",", Effects.Stats(Catalog.Get(a), P).Select(e => $"{e.Stat}{e.Value}")) + "|" + string.Join(",", Catalog.Get(a).Notes.Select(n => n.Ja + n.En)); Check($"Flux Brace: same effects as the SHIFT grip ({St("p_flux_stock")})", St("p_flux_stock") == St("shift_grip")); }));
+                string St(string a) => string.Join(",", Effects.Stats(Catalog.Get(a), P).Select(e => $"{e.Stat}{e.Value}")) + "|" + string.Join(",", Catalog.Get(a).Notes.Select(n => n.Ja + n.En)); Check($"Flux Brace: SHIFT grip effects + less sway ({St("p_flux_stock")})", St("p_flux_stock") == St("shift_grip") + ",構え中・射撃時の揺れなしNo sway when aiming or firing,歩行時の視点の揺れ-50%View sway while walking -50%"); }));
             Set(P);
             foreach (int g0 in new[] { 19, 18 })
             {
