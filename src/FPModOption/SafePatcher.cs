@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -42,7 +42,10 @@ namespace FPModOption
         {
             _ptrCount = new Dictionary<IntPtr, int>();
             foreach (var a in AppDomain.CurrentDomain.GetAssemblies()
-                         .Where(a => a.GetName().Name is "Assembly-CSharp" or "Il2CppFPLeaderboard.Client"))
+                         .Where(a => a.GetName().Name is "Assembly-CSharp" or "Il2CppFPLeaderboard.Client")) Index(a, _ptrCount);
+        }
+        static void Index(Assembly a, Dictionary<IntPtr, int> to)
+        {
             {
                 Type[] types;
                 try { types = a.GetTypes(); } catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
@@ -54,7 +57,7 @@ namespace FPModOption
                     {
                         if (!f.Name.StartsWith("NativeMethodInfoPtr_") || f.FieldType != typeof(IntPtr)) continue;
                         var p = ReadNativePtr(f);
-                        if (p != IntPtr.Zero) _ptrCount[p] = _ptrCount.TryGetValue(p, out var c) ? c + 1 : 1;
+                        if (p != IntPtr.Zero) to[p] = to.TryGetValue(p, out var c) ? c + 1 : 1;
                     }
                 }
             }
@@ -68,6 +71,27 @@ namespace FPModOption
                 return info == IntPtr.Zero ? IntPtr.Zero : System.Runtime.InteropServices.Marshal.ReadIntPtr(info);
             }
             catch { return IntPtr.Zero; }
+        }
+
+        // 差し替えの前処理・後処理を自分で用意する所（優先度つき等）のための安全な入口。関数が無い・例外は false。
+        //   初めてのビルドでは、ほかの関数と本体を共有しているもの（差し替えると無関係な処理まで変わって落ちる）も入れない
+        static readonly HashSet<string> _indexed = new() { "Assembly-CSharp", "Il2CppFPLeaderboard.Client" }; static readonly Dictionary<IntPtr, int> _more = new();
+        public static bool Raw(HarmonyLib.Harmony h, MethodBase m, HarmonyMethod pre, HarmonyMethod post, string mod, string name)
+        {
+            if (m == null) { Core.Log($"[patch] NOT FOUND {name}"); Track(mod, name, "not found"); return false; }
+            try
+            {
+                if (GameVersion.Untested)
+                {
+                    if (_ptrCount == null) BuildIndex();
+                    var a = m.DeclaringType.Assembly; if (_indexed.Add(a.GetName().Name)) Index(a, _more);
+                    var f = Il2CppInterop.Common.Il2CppInteropUtils.GetIl2CppMethodInfoPointerFieldForGeneratedMethod(m); var p = f == null ? IntPtr.Zero : ReadNativePtr(f);
+                    if (f != null && p == IntPtr.Zero) { Core.Log($"[patch] no native ptr {name}"); Track(mod, name, "no native code"); return false; }
+                    if (p != IntPtr.Zero && Math.Max(_ptrCount.GetValueOrDefault(p), _more.GetValueOrDefault(p)) > 1) { Core.Log($"[patch] SHARED native body, skipped {name}"); Track(mod, name, "shared code"); return false; }
+                }
+                h.Patch(m, pre, post); Installed++; return true;
+            }
+            catch (Exception e) { Core.Log($"[patch] FAIL {name}: {e}"); Track(mod, name, e.GetType().Name); return false; }
         }
 
         // 調査用：差し替え可能か（共有実体でないか）を文字列で返す

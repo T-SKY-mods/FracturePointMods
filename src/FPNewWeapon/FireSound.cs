@@ -14,7 +14,7 @@ namespace FPNewWeapon
     {
         public sealed class Tone { public float Pitch, Low, Thump, ThumpHz, Cut, Clack1, Clack2, Clack; public int Seed, From = -1;
             // 重ねる作り方（PM40）：本編の 2 丁の銃声（From と With）だけを、削って・低くして・余韻を切って重ねる。合成の音は使わない
-            public int With = -1; public Layer[] Mix; }   // From＝元の音の武器（-1 は同じ弾の武器）
+            public int With = -1; public Layer[] Mix; public float Len = 0.9f, Loud /* 撃った直後 0.15 秒の大きさ。0＝From の録音に合わせる */; }   // From＝元の音の武器（-1 は同じ弾の武器）
         // Src 0＝From・1＝With、Gain＝大きさ、Lo〜Hi＝残す高さ（0 は切らない）、At＝置く時刻、A〜B＝使う区間（発射から秒）、Hold の後 Tau で Floor まで下げる
         public sealed class Layer { public int Src; public float Gain, Pitch, Lo, Hi, At, A, B = 9f, Hold, Tau, Floor = 1f; }
         sealed class Job { public Gun G; public Il2CppSystem.Collections.Generic.List<AudioClip> List, Src, Src2; public int I, Wait, Made; public string Report = ""; }
@@ -42,7 +42,7 @@ namespace FPNewWeapon
                 if (d == null || j.G.Tone.Mix != null && d2 == null) j.Report += $" | {c.name}: can't be read ({c.loadType}, {c.loadState})";
                 else
                 {
-                    var o = ReloadSound.Make(j.G.Prefix + "_fire" + (j.I + 1), j.G.Tone.Mix != null ? Blend(d, ch, hz, d2, c2.channels, c2.frequency, j.I, j.G.Tone.Mix) : Shape(d, ch, hz, j.I, j.G.Tone), ch, hz);
+                    var o = ReloadSound.Make(j.G.Prefix + "_fire" + (j.I + 1), j.G.Tone.Mix != null ? Blend(d, ch, hz, d2, c2.channels, c2.frequency, j.I, j.G.Tone) : Shape(d, ch, hz, j.I, j.G.Tone), ch, hz);
                     if (o != null) { j.List[j.I] = o; j.Made++; Made++; j.Report += $" | {c.name} {c.length:0.00}s -> {o.length:0.00}s {sw.Elapsed.TotalMilliseconds:0} ms"; }
                 }
             }
@@ -84,10 +84,10 @@ namespace FPNewWeapon
             return d;
         }
 
-        // 2 丁の録音を重ねる。出来上がりは 1 つ目の録音の形（チャンネル数・周波数）で 0.9 秒
-        static float[] Blend(float[] s0, int ch0, int hz0, float[] s1, int ch1, int hz1, int k, Layer[] mix)
+        // 2 丁の録音を重ねる。出来上がりは 1 つ目の録音の形（チャンネル数・周波数）で Tone.Len 秒
+        static float[] Blend(float[] s0, int ch0, int hz0, float[] s1, int ch1, int hz1, int k, Tone tone)
         {
-            const float Len = 0.9f, Pre = 0.004f, Drive = 1.25f, Loud = 0.2786f /* 撃った直後 0.15 秒の大きさ：PP-41 と同じ -11.1 dB */;
+            const float Pre = 0.004f, Drive = 1.25f; float Len = tone.Len; var mix = tone.Mix;
             int m = (int)(Len * hz0); var o = new float[m * ch0]; float K(float f) => 1f - MathF.Exp(-6.2832f * f / hz0);
             foreach (var l in mix)
             {
@@ -109,8 +109,9 @@ namespace FPNewWeapon
             }
             float pk = 0f; for (int i = 0; i < o.Length; i++) { o[i] = MathF.Tanh(Drive * o[i]); pk = MathF.Max(pk, MathF.Abs(o[i])); }
             int at = 0; while (at < m - 1 && MathF.Abs(o[at * ch0]) < pk * 0.15f) at++;
-            double v = 0; int z = 0; for (int i = at * ch0; i < Math.Min(o.Length, (at + hz0 * 15 / 100) * ch0); i++) { v += o[i] * o[i]; z++; }
-            float gain = MathF.Min((float)(Loud / Math.Max(1e-6, Math.Sqrt(v / Math.Max(1, z)))), 0.98f / MathF.Max(1e-6f, pk)); int fade = hz0 / 25;
+            double Rms(float[] q, int from) { double v = 0; int z = 0; for (int i = from * ch0; i < Math.Min(q.Length, (from + hz0 * 15 / 100) * ch0); i++) { v += q[i] * q[i]; z++; } return Math.Sqrt(v / Math.Max(1, z)); }
+            float loud = tone.Loud; if (loud <= 0f) { float p0 = 0f; foreach (var x in s0) p0 = MathF.Max(p0, MathF.Abs(x)); int a0 = 0, n0 = s0.Length / ch0; while (a0 < n0 - 1 && MathF.Abs(s0[a0 * ch0]) < p0 * 0.15f) a0++; loud = (float)Rms(s0, a0); }
+            float gain = MathF.Min((float)(loud / Math.Max(1e-6, Rms(o, at))), 0.98f / MathF.Max(1e-6f, pk)); int fade = hz0 / 25;
             for (int i = 0; i < m; i++) { float g = gain * MathF.Min(1f, (m - 1 - i) / (float)fade); for (int c = 0; c < ch0; c++) o[i * ch0 + c] *= g; }
             return o;
         }

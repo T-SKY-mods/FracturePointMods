@@ -224,6 +224,8 @@ namespace FPRarity
         const int Unp45Id = 90001; const float Unp45Damage = 1.205f;   // 新武器mod の UNP45：レジェンダリーの平均 247。他のレアリティも同じ割合（2026-12-23 ユーザー指定）
         const int FamsId = 90005; const float FamsDamage = 1.256f;   // 新武器mod の FAMS：反動が大きい分を見てレジェンダリーの平均 147（2026-12-24 ユーザー指定。前は 1.555 = 181。コントロールを 69 → 64 に下げた分のダメージの上乗せ 2% は引いてある）
         const int Pm40Id = 90006; static readonly float[] Pm40Damage = { 1.02f, 1.02f, 1.02f, 1.02f, 1.205f };   // 新武器mod の PM40：平均 エリート 250・レジェンダリー 300（2026-12-25 ユーザー指定。レジェンダリーだけ 1 発の上限に当たるので、同じ倍率だとエリートと差が付かない）
+        const int G63Id = 90007, SkarId = 90008; const float G63Damage = 1.034f; static readonly float[] SkarDamage = { 0.935f, 0.935f, 0.947f, 0.896f, 1.059f } /* コントロールを 48 → 39 に下げた分のダメージの上乗せを引いて、平均は前と同じ（158・212・264）。2027-01-01 */;   // 新武器mod の G63（平均 エリート 142・レジェンダリー 185、コントロール 72。ER-15S と分けて扱いやすさ重視に、2026-12-30 ユーザー OK）・SKAR-H（平均 レア 158・エリート 212・レジェンダリー 263）。2026-12-30 ユーザー指摘「少し強すぎる。SKAR-H のレジェンダリーは高すぎ」（前は 165・215、170・238・299）
+        const int StnId = 90009, G4Id = 90010, Sr3vId = 90011, RfvId = 90012; static readonly float[] RfvDamage = { 0.815f, 0.818f, 0.792f, 0.965f, 1.199f } /* RFV：セミオートだけ。平均 レア 171・エリート 240・レジェンダリー 300。2026-12-31 ユーザー指定で 320 から（レジェンダリーは 1 発の上限に当たるので段ごと） */; static readonly float[] StnDamage = { 0.702f, 0.702f, 0.702f, 0.687f, 0.80f }, G4Damage = { 1.02f, 1.02f, 1.02f, 1.02f, 1.16f }, Sr3vDamage = { 1.112f, 1.112f, 1.112f, 1.112f, 1.112f };   // 新武器mod の STN・G4・SR-3V（2026-12-31）
         static (float oldBase, float newBase, float oldSpecial)? ChangeV17(int id) => id switch { Ar75Id => (173f, 167f, 1.18f), Sg552Id => (280f, 206f, 1.305f), FamsId => (140f, 114f, 1.523f), _ => null };   // newBase は FPNewWeapon の Guns.cs の Damage と同じ値
         public static float SpecialDamage(int weaponId, Tier tier) => weaponId switch
         {
@@ -236,6 +238,12 @@ namespace FPRarity
             Unp45Id => Unp45Damage,
             FamsId => FamsDamage,
             Pm40Id => Pm40Damage[(int)tier],
+            G63Id => G63Damage,
+            SkarId => SkarDamage[(int)tier],
+            StnId => StnDamage[(int)tier],
+            G4Id => G4Damage[(int)tier],
+            Sr3vId => Sr3vDamage[(int)tier],
+            RfvId => RfvDamage[(int)tier],
             Hunter32Id => Hunter32Damage[(int)tier],
             Hunter12Id => Hunter12Damage[(int)tier],
             _ => 1f,

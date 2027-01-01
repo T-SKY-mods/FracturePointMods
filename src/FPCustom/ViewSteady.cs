@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FPModOption;
 using HarmonyLib;
 using UnityEngine;
@@ -16,7 +16,7 @@ namespace FPCustom
         static Transform _node; static IntPtr _player; static Vector3 _base, _wrote, _off, _avg, _keep; static bool _has; static float _w;
         public static Vector3 OffsetForTest => _off;
 
-        public static void Install(HarmonyLib.Harmony h) => h.Patch(AccessTools.Method(typeof(CamCtl), "UpdateCamera"), null, CoopGuard.Hm(typeof(ViewSteady), nameof(Post)));
+        public static void Install(HarmonyLib.Harmony h) => FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(CamCtl), "UpdateCamera"), null, CoopGuard.Hm(typeof(ViewSteady), nameof(Post)), "FPCustom", "CamCtl.UpdateCamera");
 
         static void Post(CamCtl __instance)
         {

@@ -14,7 +14,7 @@ namespace FPNewWeapon
     {
         public sealed class Arm { public Transform Up, Low, Hand; public Transform[] Fingers; }
         public static bool Hooked; public static Arm Left, Right; static IntPtr _rig;
-        static readonly int Reload = Animator.StringToHash("Reload");
+        static readonly int Reload = Animator.StringToHash("Reload"), ReloadEmpty = Animator.StringToHash("ReloadEmpty");
 
         public static bool Bind(Transform rig)
         {
@@ -54,21 +54,45 @@ namespace FPNewWeapon
             a.Hand.rotation = rot;
         }
 
-        public static void Before(Component animator) { Pd90Reload.Restore(); FamsReload.Restore(); Pm40Reload.Restore(); Grips.Undo(); }
+        public static void Before(Component animator) { SafeWay.Restore(); Pd90Reload.Restore(); FamsReload.Restore(); RfvReload.Restore(); Pm40Reload.Restore(); G4Pull.Restore(); Grips.Undo(); }
 
         public static void After(Component animator)
         {
             var w = Weapons.Active(); var g = w == null ? null : Guns.Of(Weapons.IdOf(w)); if (g == null || !w.transform.IsChildOf(animator.transform)) return;
-            if (!Bind(animator.transform)) return; Grips.Begin(); Fix(w, g, animator); Grips.End();
+            if (!Bind(animator.transform)) return; Grips.Begin(); SafeWay.Clock(w, g); Fix(w, g, animator); SafeWay.Apply(w); Grips.End();
         }
+        // MPS-5 の動きで、左手がハンドルに掛かっている間（1）と前後のつなぎ
+        public static float HandleTime(DemoWeapon w)
+        {
+            if (!ReloadShape.Same(27)) return 0f; var an = w._weaponAnimator; if (an == null || ReloadSpeed.TacticalRunning) return 0f; var st = an.GetCurrentAnimatorStateInfo(0); if (st.shortNameHash != Reload && st.shortNameHash != ReloadEmpty) return 0f;
+            float t = st.normalizedTime * st.length; float S(float a, float d) => Mathf.SmoothStep(0f, 1f, (t - a) / d); return Mathf.Max(S(0.08f, 0.18f) * (1f - S(0.62f, 0.22f)), S(3.00f, 0.22f) * (1f - S(3.44f, 0.20f)));
+        }
+        internal static bool EmptyState(DemoWeapon w) { var an = w._weaponAnimator; if (an == null) return false; return an.GetCurrentAnimatorStateInfo(0).shortNameHash == ReloadEmpty || an.IsInTransition(0) && an.GetNextAnimatorStateInfo(0).shortNameHash == ReloadEmpty; }
+        // 空のリロードの時刻（リロード中でなければ -1）
+        static float EmptyTime(DemoWeapon w) { var an = w._weaponAnimator; if (an == null || ReloadSpeed.TacticalRunning) return -1f; var st = an.GetCurrentAnimatorStateInfo(0); return st.shortNameHash == Reload || st.shortNameHash == ReloadEmpty ? st.normalizedTime * st.length : -1f; }
         static void Fix(DemoWeapon w, Gun g, Component animator)
         {
+            if (g.SideLever) { FamsReload.HoldRight(w); Grips.Hold(w, g.Id); if (RfvReload.Running) RfvReload.Apply(w); return; }
             if (g.Bullpup) { FamsReload.Hold(w); Grips.Hold(w, g.Id); if (FamsReload.Running) FamsReload.Apply(w, animator.transform); return; }
             Grips.Hold(w, g.Id);
             if (g.MagHold) { Pm40Reload.Hold(w); if (Pm40Reload.Running) Pm40Reload.Apply(w); return; }
             if (g.Pd90Reload) { if (Pd90Reload.Running) Pd90Reload.Apply(w, animator.transform); return; }
             if (g.Id == 90001) { if (!Grips.RawLeftForTest) UnpHand.Apply(w); return; }
             Grips.Reload(w, g.Id);
+            if (!ReloadShape.Same(g.Id)) return;   // 借りている武器のリロードがゲームの更新で変わった：時刻に頼る手の直しはしない
+            if (g.SlapCatch)
+            {
+                // SKAR-H：空のマガジンからのリロードの最後に、左の手のひらでこの銃のボルトの留め具を叩く
+                var ca = w._weaponAnimator; if (ca == null) return; var cs = ca.GetCurrentAnimatorStateInfo(0); if (cs.shortNameHash != ReloadEmpty || ReloadSpeed.TacticalRunning) return;   // M16 は空のときの動きが別の名前
+                float ct = cs.normalizedTime * cs.length; Grips.Catch(w, Mathf.SmoothStep(0f, 1f, (ct - 1.60f) / 0.30f) * (1f - Mathf.SmoothStep(0f, 1f, (ct - 2.06f) / 0.28f)), g.Id == 90009 ? new Vector3(-0.003f, 0.022f, 0.013f) : Vector3.zero); return;
+            }
+            if (g.Id == 90010)
+            {
+                // G4：左手を、この銃の左前のハンドルの所へ（引くときと、最後に上から叩くとき。MPS-5 のハンドルより 42mm 前・33mm 下）
+                if (G4Pull.Apply(w, EmptyTime(w))) return;   // 引くとき：PM40・RFV と同じ流れ
+                float hk = HandleTime(w); if (hk > 0.001f) { var el = Left.Low.position; var mv = w.transform.TransformVector(new Vector3(-0.006f, -0.033f, 0.042f) * hk); Reach(Left, Left.Hand.position + mv, Left.Hand.rotation, el + mv * 0.5f); }
+                return;
+            }
             if (g.PullShift == Vector3.zero) return;
             // Vityag・SG 552：空のマガジンからのリロードの最後に、右手をこの銃のハンドルの位置へ
             var an = w._weaponAnimator; if (an == null) return; var st = an.GetCurrentAnimatorStateInfo(0); if (st.shortNameHash != Reload || an.IsInTransition(0) || ReloadSpeed.TacticalRunning) return;
@@ -83,7 +107,13 @@ namespace FPNewWeapon
     internal static class HandPath
     {
         internal sealed class Pose { public Vector3 P, E; public Quaternion R; public Quaternion[] F; public Pose Shift(Vector3 d) => new() { P = P + d, E = E + d * 0.5f, R = R, F = F }; }
-        internal readonly struct Way { public readonly Vector3 A, B; public readonly float Open; public Way(Vector3 a, Vector3 b, float o) { A = a; B = b; Open = o; } }
+        // Late：1＝着いてから指を閉じる・2＝先に指を開いてから離れる（グリップを握っている手。0 は前からの動き）。Wait：その間、手を止めておく割合。Dip：開け閉めする間の逃げ（2027-01-01、research/n5/ways.py）
+        internal readonly struct Way
+        {
+            public readonly Vector3 A, B, Dip; public readonly float Open, Wait; public readonly int Late;
+            public Way(Vector3 a, Vector3 b, float o) { A = a; B = b; Open = o; Dip = Vector3.zero; Wait = 0f; Late = 0; }
+            public Way(Vector3 a, Vector3 b, float o, int late, float wait, Vector3 dip) { A = a; B = b; Open = o; Late = late; Wait = wait; Dip = dip; }
+        }
         static float S(float x) => Mathf.SmoothStep(0f, 1f, x);
         // いまの左手（指は UnpHand.Bones が見つけた骨）
         internal static Pose Get(Transform root)
@@ -93,8 +123,9 @@ namespace FPNewWeapon
         }
         internal static Pose At(Pose a, Pose b, Way w, float k)
         {
-            k = Mathf.Clamp01(k); float u = 1f - k; var o = new Pose { P = u * u * u * a.P + 3f * u * u * k * (a.P + w.A) + 3f * u * k * k * (b.P + w.B) + k * k * k * b.P, E = Vector3.Lerp(a.E, b.E, S(k)), R = Quaternion.Slerp(a.R, b.R, S((k - 0.1f) / 0.8f)), F = new Quaternion[15] };
-            float open = w.Open * S(k / 0.22f) * S(u / 0.30f), m = S((k - 0.15f) / 0.7f); var z = k > 0.5f ? b.F : a.F;
+            k = Mathf.Clamp01(k); float kf = k; if (w.Late == 2) k = Mathf.Clamp01((k - w.Wait) / (1f - w.Wait)); else if (w.Late == 1) k = Mathf.Clamp01(k / (1f - w.Wait)); float u = 1f - k; var o = new Pose { P = u * u * u * a.P + 3f * u * u * k * (a.P + w.A) + 3f * u * k * k * (b.P + w.B) + k * k * k * b.P, E = Vector3.Lerp(a.E, b.E, S(k)), R = Quaternion.Slerp(a.R, b.R, S((k - 0.1f) / 0.8f)), F = new Quaternion[15] };
+            if (w.Late > 0) { float v = w.Late == 2 ? kf : 1f - kf; o.P += w.Dip * (S(v / 0.13f) * (1f - S((v - 0.13f) / 0.27f))); }
+            float open = w.Open * (w.Late == 2 ? S(kf / 0.14f) * S((1f - kf) / 0.30f) : w.Late == 1 ? S(kf / 0.22f) * S((1f - kf) / 0.16f) : S(k / 0.22f) * S(u / 0.30f)), m = w.Late > 0 ? S((kf - 0.10f) / 0.8f) : S((k - 0.15f) / 0.7f); var z = kf > 0.5f ? b.F : a.F;
             for (int i = 0; i < 15; i++)
             {
                 int f = i / 3, j = i % 3; var q = Quaternion.Slerp(a.F[i], b.F[i], m); float c = -open * (f == 4 ? 0.7f : 1f) * (j == 0 ? 0.5f : j == 1 ? 1f : 1.3f);
@@ -214,7 +245,7 @@ namespace FPNewWeapon
 
         public static void Setup(DemoWeapon dw, DemoWeapon pd)
         {
-            Ready = false; if (!Hands.Hooked) return; var clip = pd?.reloadClip?.clip; if (clip == null || Mathf.Abs(clip.length - Len) > 0.05f) { Core.Log($"[nw] AR75: the PD-90 reload changed ({clip?.length}), the donor's reload is kept"); return; }
+            Ready = false; if (!Hands.Hooked) return; var clip = pd?.reloadClip?.clip; if (clip == null || Mathf.Abs(clip.length - Len) > 0.05f || !ReloadShape.Same(90003, pd)) { Core.Log($"[nw] AR75: the PD-90 reload changed ({clip?.length}), the donor's reload is kept"); return; }
             var host = pd.transform.Find("Model Alignment/weapon")?.GetComponent<Animator>(); var rc = host?.runtimeAnimatorController; if (rc == null) return;
             foreach (var c in rc.animationClips) if (Mathf.Abs(c.length - Len) < 0.05f) _gun = c;
             if (_gun == null) return; _arm = clip;

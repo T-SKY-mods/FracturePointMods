@@ -30,10 +30,11 @@ namespace FPNewWeapon
         static readonly Vector3 Pivot = new(0f, -0.080f, -0.110f), MagAt = new(0f, -0.120f, 0.170f);
 
         public static bool Ready; static AnimationClip _clip0;
+        static float Rate = 1f;   // 借りている元のリロードの長さが変わったら、動き全体をその長さに合わせる
         public static void Setup(DemoWeapon dw)
         {
             Ready = false; if (!Hands.Hooked) return; var clip = dw.reloadClip?.clip;
-            if (clip == null || Mathf.Abs(clip.length - Len) > 0.05f) { Core.Log($"[nw] PM40: the donor's reload changed ({clip?.length}), it is kept"); return; }
+            Rate = ReloadShape.Rate(clip, Len); if (Rate <= 0f) { Core.Log($"[nw] PM40: the donor's reload changed ({clip?.length}), it is kept"); return; }
             // 腕には流さない（入り方の時間をとても長くした複製）：FAMS・AR75 と同じ
             Asset Quiet(Asset src) { var a = UnityEngine.Object.Instantiate(src); a.name = src.name + "_PM40"; a.hideFlags = HideFlags.DontUnloadUnusedAsset; var b = a.blendTime; b.blendInTime = 1e9f; a.blendTime = b; a.curves = new Il2CppSystem.Collections.Generic.List<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.AnimCurve>(); return a; }
             var e = dw.reloadEmptyClip ?? dw.reloadClip; dw.reloadClip = Quiet(dw.reloadClip); dw.reloadEmptyClip = Quiet(e); _clip0 = clip; Ready = true;
@@ -105,7 +106,7 @@ namespace FPNewWeapon
         {
             if (_w == null || _w.Pointer != w.Pointer || !w.isActiveAndEnabled) { Stop(); return; }
             if (!UnpHand.Bones(Hands.Left.Hand)) return;
-            if (_first) { _first = false; _tac = ReloadSpeed.TacticalRunning; } else _t += Time.deltaTime * ReloadSpeed.CurrentSpeed;
+            if (_first) { _first = false; _tac = ReloadSpeed.TacticalRunning; } else _t += Time.deltaTime * ReloadSpeed.CurrentSpeed * Rate;
             if (FreezeForTest >= 0f) { _t = FreezeForTest; _tac = TacForTest; }
             float end = _tac ? Cut + Back : End; if (_t >= end) { Stop(); Hold(w); return; }
             float t = _t, back = _tac ? FamsReload.Snap(t, Cut, end) : 0f; var root = w.transform; _p0 = root.localPosition; _r0 = root.localRotation;

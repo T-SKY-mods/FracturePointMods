@@ -30,6 +30,7 @@ namespace FPCustom
         {
             TestMode.ExternalScenarios["attaudit"] = Steps;
             TestMode.ExternalScenarios["attrepeat"] = RepeatSteps;
+            TestMode.ExternalScenarios["mountsec"] = SecSteps;   // サイトの台座とレールの断面（全武器）
             // 1 回の起動でまとめて：複製での測定＋構えの確認（新武器と ER-15S・R-15 の全サイト）
             TestMode.ExternalScenarios["attall"] = () => { var s = Steps(); s.AddRange(AdsLab.Steps(new HashSet<int> { 15, 21, 30, 32, 33, 34, 35, 36, 37 })); return s; };
             // 修正後：同じ起動で修正前（FitTable を止める）と修正後を測り、構え・付け外し 10 回・保存と読み込み
@@ -305,6 +306,82 @@ namespace FPCustom
                 }
             }
             var bb = new Bounds(); bb.SetMinMax(lo, hi); return bb;
+        }
+
+        // ---------- 台座とレールの断面：FP_SEC_ATT（既定 ace_sight,sr20_scope）× 全武器。1 組 1 枚（断面 3 か所・後ろ斜め・横） ----------
+        static List<(string, Action)> SecSteps()
+        {
+            var s = new List<(string, Action)> { ("setup", () => Directory.CreateDirectory(ShotDir)) };
+            var only = Environment.GetEnvironmentVariable("FP_SEC_IDS")?.Split(',');
+            foreach (var wi in Tracker.Inv.WeaponData.Weapons.ToArray())
+            {
+                if (!Catalog.Eligible(wi)) continue;
+                int id = wi.Id; if (only != null && !only.Contains(id.ToString())) continue;
+                foreach (var an in (Environment.GetEnvironmentVariable("FP_SEC_ATT") ?? "ace_sight,sr20_scope").Split(','))
+                {
+                    var a = Catalog.For(id, Cat.Sight).Find(x => x != null && x.Id == an); if (a == null) continue;
+                    s.Add(($"sec {id} {an}", () => { try { Section(id, a); } catch (Exception e) { L($"[{id}] {a.Id} failed: {e}"); } }));
+                }
+            }
+            s.Add(("done", () => L("sec done")));
+            return s;
+        }
+        static Material Flat(Color c) { var m = new Material(Shader.Find("Universal Render Pipeline/Unlit")); m.SetFloat("_Cull", 0f); m.SetColor("_BaseColor", c); return m; }
+        static void Section(int id, Att att)
+        {
+            var prefab = Tracker.ItemById(id).Weapon.gameObject;
+            var holder = new GameObject("FPC_secHolder"); holder.SetActive(false); holder.transform.position = SightLab.Origin + new Vector3(0f, -50f, 0f);
+            GameObject camGo = null, lightGo = null; RenderTexture rt = null; Texture2D tex = null; var mats = new List<Material>();
+            try
+            {
+                var go = UnityEngine.Object.Instantiate(prefab, holder.transform, false);
+                go.transform.localPosition = Vector3.zero; go.transform.localRotation = Quaternion.identity;
+                Store.Override = new Dictionary<Cat, Att> { [Cat.Sight] = att };
+                try { Mount.Apply(go, prefab, id); } finally { Store.Override = null; }
+                foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) UnityEngine.Object.DestroyImmediate(mb);
+                foreach (var an in go.GetComponentsInChildren<Animator>(true)) UnityEngine.Object.DestroyImmediate(an);
+                Lab.HideNonMesh(go); holder.SetActive(true);
+                var root = go.transform; var fr = root.rotation * Mount.Frame(id);
+                var all = go.GetComponentsInChildren<Renderer>(false).Where(r => r.enabled && SightLab.IsMesh(r)).ToList();
+                var sightT = FindRoot(root, n => n.StartsWith("optic_")); var mountT = FindRoot(root, n => n == "sight");
+                bool factory = sightT == null; if (factory) sightT = root.Find(Optics.Get(att)?.Path ?? "-");
+                if (sightT == null) { L($"S id={id} att={att.Id} nopart"); return; }
+                var part = all.Where(r => r.transform.IsChildOf(sightT)).ToList();
+                var mount = all.Where(r => !part.Contains(r) && mountT != null && r.transform.IsChildOf(mountT)).ToList();
+                var foot = part.Where(r => r.name.Contains("Mount") || r.name.StartsWith("Cube.001")).ToList(); if (foot.Count == 0) foot = part;
+                var fb = CanonBounds(foot, root, fr); var pb = CanonBounds(part, root, fr);
+                const int N = 520; rt = new RenderTexture(N, N, 24); tex = new Texture2D(N * 5, N, TextureFormat.RGB24, false);
+                camGo = new GameObject("FPC_secCam"); var c = camGo.AddComponent<Camera>(); c.enabled = false; c.orthographic = true; c.targetTexture = rt; c.clearFlags = CameraClearFlags.SolidColor;
+                lightGo = new GameObject("FPC_secLight"); var lt = lightGo.AddComponent<Light>(); lt.type = LightType.Directional; lt.intensity = 2f;
+                c.cullingMask = 0; foreach (var r in all) c.cullingMask |= 1 << r.gameObject.layer;
+                void Snap(int k, Vector3 ctr, Vector3 dir, Vector3 up, float half, float near, float far, Color bg)
+                {
+                    camGo.transform.position = root.position + fr * (ctr - dir * 1f); camGo.transform.rotation = Quaternion.LookRotation(fr * dir, fr * up);
+                    lightGo.transform.rotation = Quaternion.LookRotation(fr * (dir - up * 0.6f + Vector3.right * 0.3f), fr * up);
+                    c.orthographicSize = half; c.nearClipPlane = near; c.farClipPlane = far; c.backgroundColor = bg; c.Render();
+                    RenderTexture.active = rt; tex.ReadPixels(new Rect(0, 0, N, N), N * k, 0); RenderTexture.active = null;
+                }
+                var sky = new Color(0.55f, 0.6f, 0.65f);
+                var fc = new Vector3(pb.center.x, fb.min.y + 0.006f, fb.center.z);
+                Snap(3, fc, new Vector3(-0.55f, -0.35f, 1f).normalized, Vector3.up, 0.040f, 0.2f, 2f, sky);
+                Snap(4, fc, Vector3.left, Vector3.up, Mathf.Max(0.03f, fb.extents.z * 1.25f), 0.2f, 2f, sky);
+                var mw = Flat(Color.white); var mg = Flat(Color.green); var mr = Flat(Color.red); mats.Add(mw); mats.Add(mg); mats.Add(mr);
+                foreach (var r in all) { var m = part.Contains(r) ? mg : mount.Contains(r) ? mr : mw; var arr = new Material[Math.Max(1, r.sharedMaterials.Length)]; for (int i = 0; i < arr.Length; i++) arr[i] = m; r.sharedMaterials = arr; }
+                // 塗られた所＝中身：手前を切った後に見える「裏の面」。表の面は黒い複製で隠す
+                foreach (var m in mats) m.SetFloat("_Cull", 1f);
+                var mk = Flat(new Color(0.1f, 0.1f, 0.12f)); mk.SetFloat("_Cull", 2f); mats.Add(mk);
+                var dup = UnityEngine.Object.Instantiate(go, holder.transform, false);
+                foreach (var r in dup.GetComponentsInChildren<Renderer>(false)) { var arr = new Material[Math.Max(1, r.sharedMaterials.Length)]; for (int i = 0; i < arr.Length; i++) arr[i] = mk; r.sharedMaterials = arr; }
+                for (int k = 0; k < 3; k++) { var q = fc; q.z = Mathf.Lerp(fb.min.z, fb.max.z, 0.2f + 0.3f * k); Snap(k, q, Vector3.forward, Vector3.up, 0.025f, 1f, 1.4f, new Color(0.1f, 0.1f, 0.12f)); }
+                tex.Apply(); File.WriteAllBytes(Path.Combine(ShotDir, $"sec_{id:00}_{att.Id}.png"), ImageConversion.EncodeToPNG(tex));
+                L($"S id={id} att={att.Id} factory={factory} foot={V(fb.min)}{V(fb.max)} part={V(pb.min)}{V(pb.max)} centre=({fc.x:F5},{fc.y:F5}) ret={(Optics.ReticleById.TryGetValue(id, out var rr) ? V(Quaternion.Inverse(Mount.Frame(id)) * rr) : "-")}");
+            }
+            finally
+            {
+                Store.Override = null; holder.SetActive(false); UnityEngine.Object.DestroyImmediate(holder);
+                foreach (var m in mats) UnityEngine.Object.Destroy(m); if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); }
+                if (tex != null) UnityEngine.Object.Destroy(tex); if (camGo != null) UnityEngine.Object.Destroy(camGo); if (lightGo != null) UnityEngine.Object.Destroy(lightGo);
+            }
         }
 
         // ---------- 高さの地図での接合 ----------

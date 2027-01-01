@@ -140,10 +140,11 @@ namespace FPNewWeapon
             new(-0.51829f, -0.12459f, -0.67517f, 0.50991f),
         };
         static bool _solid;
+        static float Rate = 1f;   // 借りている元のリロードの長さが変わったら、動き全体をその長さに合わせる
         public static void Setup(DemoWeapon dw)
         {
             Ready = false; if (!Hands.Hooked) return; var clip = dw.reloadClip?.clip;
-            if (clip == null || Mathf.Abs(clip.length - Len) > 0.05f) { Core.Log($"[nw] FAMS: the donor's reload changed ({clip?.length}), it is kept"); return; }
+            Rate = ReloadShape.Rate(clip, Len); if (Rate <= 0f) { Core.Log($"[nw] FAMS: the donor's reload changed ({clip?.length}), it is kept"); return; }
             _arm = clip;
             // 腕には流さない（入り方の時間をとても長くした複製。重みはほぼ 0 のまま）：AR75 と同じ
             Asset Quiet(Asset src) { var a = UnityEngine.Object.Instantiate(src); a.name = src.name + "_FAMS"; a.hideFlags = HideFlags.DontUnloadUnusedAsset; var b = a.blendTime; b.blendInTime = 1e9f; a.blendTime = b; a.curves = new Il2CppSystem.Collections.Generic.List<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.AnimCurve>(); return a; }
@@ -176,11 +177,11 @@ namespace FPNewWeapon
         }
         // 右手：弾倉がグリップのすぐ後ろにあるので、手首を外へ少し回し、ひじを右へ開いて、前腕を弾倉の右横に通す（構え・照準・リロードの全部）
         static Transform _up; static Vector3 _up0, _shoulder = new(0.32f, -0.06f, 0.1f); static float _yaw = -20f; static Vector3 _open = new(0.26f, -0.1f, 0f); static readonly Vector3 GripAt = new(0f, -0.085f, -0.125f);
-        public static void Hold(DemoWeapon w)
+        public static void Hold(DemoWeapon w) { HoldRight(w); HoldLeft(w); }
+        public static void HoldRight(DemoWeapon w)
         {
             var h = Hands.Right.Hand; var q = w.transform.rotation * Quaternion.Euler(0f, _yaw, 0f) * Quaternion.Inverse(w.transform.rotation); var c = w.transform.TransformPoint(GripAt);
             var p = c + q * (h.position - c); Hands.Reach(Hands.Right, p, q * h.rotation, p + w.transform.rotation * _open);
-            HoldLeft(w);
         }
         // 左手（グリップを付けていないとき）：指がハンドガードに入らないよう、手を 4mm 下げて指を少し開く。ほかのグリップの持ち方には何もしない
         static void HoldLeft(DemoWeapon w)
@@ -207,7 +208,7 @@ namespace FPNewWeapon
             if (_w == null || _w.Pointer != w.Pointer || !w.isActiveAndEnabled) { Stop(); return; }
             if (!Pd90Reload.Arms(rig)) return;
             if (_fingers == null) Pose();
-            if (_first) { _first = false; _tac = ReloadSpeed.TacticalRunning; } else _t += Time.deltaTime * ReloadSpeed.CurrentSpeed;
+            if (_first) { _first = false; _tac = ReloadSpeed.TacticalRunning; } else _t += Time.deltaTime * ReloadSpeed.CurrentSpeed * Rate;
             if (FreezeForTest >= 0f) { _t = FreezeForTest; _tac = TacForTest; }
             if (_t >= (_tac ? Cut + Back : End)) { Stop(); return; }
             float t = _t, back = _tac ? (_live ? Snap(t, Cut, Cut + Back) : Ease(t, Cut, Cut + Back)) : 0f; var bone = w.transform.parent; _p0 = w.transform.localPosition; _r0 = w.transform.localRotation;

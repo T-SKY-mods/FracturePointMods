@@ -25,7 +25,8 @@ namespace FPModOption
         public const float ErgoStep = 1.02f;
         public static float AdsMult(float ergo) => Mathf.Clamp(Mathf.Pow(ErgoStep, ergo), AdsSpeed.Min, AdsSpeed.Max);
         // 0.1% 未満は 0（コントロール +216 くらいから反動なし）
-        public static float RecoilMult(float control) { float m = Mathf.Exp(-control / CtlLog); return m < 0.001f ? 0f : Mathf.Min(m, 1.6f); }
+        // 以前は 1.6 倍で頭打ち（約 -15 より下は数字だけ下がって反動が変わらなかった）。表示と実際をそろえるため、上限は壊れた値よけだけにした（2026-12-31 ユーザー指定）
+        public static float RecoilMult(float control) { float m = Mathf.Exp(-control / CtlLog); return m < 0.001f ? 0f : Mathf.Min(m, 10f); }
 
         // 以前の単位（+1 = 反動 -1%）の増減を、同じ強さの今の単位に直す
         public static float FromOld(float oldPoints) => -CtlLog * Mathf.Log(Mathf.Clamp(1f - oldPoints * 0.01f, 0.01f, 1.6f));

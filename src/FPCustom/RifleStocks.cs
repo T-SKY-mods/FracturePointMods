@@ -16,6 +16,8 @@ namespace FPCustom
         {
             public Vector3 At;            // 取り付け面の中心（武器の根元の座標）
             public string[] Hide;         // 元のストックの描画物（武器の根元からの道）
+            public string[] Show = System.Array.Empty<string>();   // 替えのストックのときだけ見せる受けの部品（SKAR-H の黒いブロック）
+            public float Axis = float.NaN; // 受けの中心の高さ。入れると、ストックごとの筒の中心をここに合わせる（At.y は使わない）
             public float Thick = 1f;      // 太さ・高さの倍率（長さはそのまま）。機関部の後ろの大きさに合わせて、チューブが細すぎ・太すぎに見えないように
             public StockCut.Spec Cut;     // ストックが本体とひとつのメッシュの武器：除く三角形
             public int[] Bones;           // ストックが動くメッシュの骨ごとの部品の武器（PK-Prime）：消す骨（MuzzleCut.HideBones）
@@ -46,7 +48,7 @@ namespace FPCustom
             // MPS-5・Viper M5A3：動くメッシュひとつ（伸縮ストックの棒・支柱・床尾板は z -0.29〜-0.12、機関部の後ろの蓋は z -0.113〜。custsmgscan で測定）
             [27] = new Fit { At = new(0f, -0.047f, -0.113f), Hide = Array.Empty<string>(),
                 Cut = new StockCut.Spec { Renderer = "mp5/Magazine_release_button_1", Src = "mps5", Min = new(-0.05f, -0.16f, -0.40f), Max = new(0.05f, 0.0f, -0.1135f), LongMax = new(0.05f, 0.0f, 0.0f), CapX = new(-0.0145f, 0.0145f), CapY = new(-0.070f, 0f), Skinned = true } },   // MPS-5
-            [90002] = new Fit { At = new(0f, -0.012f, -0.2030f), Thick = 1.1f, Hide = new[] { "Vityag_stock" } }, [90003] = new Fit { At = new(0f, 0.004f, -0.1940f), Thick = 1.1f, Hide = new[] { "AR75_stock" } }, [90004] = new Fit { At = new(0f, 0.004f, -0.1660f), Thick = 1.1f, Hide = new[] { "SG552_stock" } },
+            [90002] = new Fit { At = new(0f, -0.012f, -0.2030f), Thick = 1.1f, Hide = new[] { "Vityag_stock" } }, [90003] = new Fit { At = new(0f, 0.004f, -0.1940f), Thick = 1.1f, Hide = new[] { "AR75_stock" } }, [90004] = new Fit { At = new(0f, 0.004f, -0.1660f), Thick = 1.1f, Hide = new[] { "SG552_stock" } }, [90007] = new Fit { At = new(0f, 0.0142f, -0.2280f), Thick = 1.1f, Hide = new[] { "G63_stock" } }, [90008] = new Fit { At = new(0f, 0.0309f, -0.1562f), Thick = 1.1f, Hide = new[] { "SKAR-H_stock" }, Show = new[] { "SKAR-H_adapt" } }, [90009] = new Fit { At = new(0f, 0.0140f, -0.1100f), Thick = 1.1f, Hide = new[] { "STN_stock" } }, [90010] = new Fit { At = new(0f, -0.0310f, -0.1490f), Axis = -0.0266f, Thick = 1.1f, Hide = new[] { "G4_stock" }, Show = new[] { "G4_adapt" } }, [90011] = new Fit { At = new(0f, -0.0257f, -0.2042f), Axis = -0.0213f, Thick = 1.1f, Hide = new[] { "SR-3V_stock" }, Show = new[] { "SR-3V_adapt" } },
             [90001] = new Fit { At = new(-0.0055f, -0.038f, -0.0800f), Thick = 1.1f, Hide = new[] { "mp5/Armature/Root/UNP45_stock" },
                 Cut = new StockCut.Spec { Renderer = "mp5/Armature/Root/UNP45_body", Min = new(-0.05f, -0.12f, -0.12f), Max = new(0.05f, 0.05f, -0.0770f), CapOnly = true } },   // UNP45
             [28] = new Fit { At = new(0f, -0.047f, -0.113f), Hide = Array.Empty<string>(),
@@ -122,6 +124,8 @@ namespace FPCustom
             Main.Log($"[rstock] drop: {src.name} {drop.Count} islands, {removed} triangles");
         }
 
+        // 模型の中の、根元の丸い板と筒の中心の高さ（rstock_*_hw の前の端で測定）
+        static float TubeY(string att) => att switch { "stock_glcore" or "stock_moe" => 0.0040f, "stock_sba3" => 0.0037f, "stock_prs" => 0.0019f, "stock_mcx" => 0.0065f, _ => 0f };
         public static string ModelFor(string att) => att switch
         {
             "stock_mcx" => "rstock_mcx",
@@ -144,6 +148,7 @@ namespace FPCustom
                 if (r == null || pr == null) { Main.Log($"[rstock] [{id}] renderer not found: {path}"); continue; }
                 r.enabled = show && pr.enabled;
             }
+            foreach (var path in f.Show) if (root.Find(path)?.GetComponent<Renderer>() is { } sr) sr.enabled = !show;
         }
 
         // 付け根の板の形による前後の補正。PK-Prime の MCX：板の前に 2.5mm 出ている歯を機関部の面に埋める
@@ -155,7 +160,8 @@ namespace FPCustom
             if (!Fits.TryGetValue(id, out var f) || ModelFor(a.Id) is not { } model) return null;
             var go = new GameObject(Mount.Prefix + Name) { layer = root.gameObject.layer };
             go.transform.SetParent(root, false);
-            go.transform.localPosition = f.At + new Vector3(0f, 0f, ModelZ.TryGetValue((id, a.Id), out var mz) ? mz : 0f);
+            if (!float.IsNaN(f.Axis)) go.transform.localPosition = new Vector3(f.At.x, f.Axis - TubeY(a.Id) * f.Thick, f.At.z + (ModelZ.TryGetValue((id, a.Id), out var mz0) ? mz0 : 0f));
+            else go.transform.localPosition = f.At + new Vector3(0f, 0f, ModelZ.TryGetValue((id, a.Id), out var mz) ? mz : 0f);
             go.transform.localScale = new Vector3(f.Thick, f.Thick, 1f);
             // 機関部が傾いている武器（MP-9C）は付け根を同じだけ傾ける（2026-12-19 ユーザー指摘：付け根が斜め）
             if (StockTurn.TryGetValue(id, out var roll)) go.transform.localRotation = Quaternion.AngleAxis(roll, Vector3.forward);

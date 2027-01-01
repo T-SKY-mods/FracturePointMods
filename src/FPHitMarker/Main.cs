@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using System;
 using System.Collections.Generic;
 using FPModOption;
@@ -32,7 +32,7 @@ namespace FPHitMarker
                 HitTest.Register();
                 Core.Log($"[hit] hit marker {(Active ? "on" : "OFF (patch failed)")}");
             }
-            catch (Exception e) { Active = false; Core.Log("[hit] init failed: " + e); }
+            catch (Exception e) { Active = false; Core.Log("[hit] init failed: " + e); GameVersion.ModOff("FPHitMarker", e.GetType().Name); }
         }
 
         public override void OnUpdate()
@@ -57,9 +57,9 @@ namespace FPHitMarker
             var m = AccessTools.Method(typeof(Il2CppBallistics.BulletHandler), "BulletHit");
             if (m == null) { Core.Log("[hit] BulletHandler.BulletHit not found"); return false; }
             // 武器カスタマイズmod が部位の倍率を変える前処理より後に見る（効いている倍率で青を決める）
-            h.Patch(m, CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Pre)) { priority = Priority.Last }), CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Post)) { priority = Priority.First }));
+            if (!SafePatcher.Raw(h, m, CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Pre)) { priority = Priority.Last }), CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Post)) { priority = Priority.First }), "FPHitMarker", "BulletHandler.BulletHit")) return false;
             var d = AccessTools.Method(typeof(Il2CppBallistics.BulletHandler), "DeactivateBullet");
-            if (d != null) h.Patch(d, CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Gone))));
+            SafePatcher.Raw(h, d, CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Gone))), null, "FPHitMarker", "BulletHandler.DeactivateBullet");
             return true;
         }
 

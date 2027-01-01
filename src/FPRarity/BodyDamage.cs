@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using FPModOption;
 using HarmonyLib;
@@ -34,12 +34,10 @@ namespace FPRarity
             var m = AccessTools.Method(typeof(BulletHandler), "BulletHit");
             if (m == null) { Main.Log("[body] BulletHandler.BulletHit not found: Eagle damage stays as in the game"); SafePatcher.Track("FPRarity", "BulletHandler.BulletHit", "not found"); GameVersion.AddDegraded("イーグルのダメージ補正"); return; }
             // 武器カスタマイズ mod の PD90 サプレッサー（同じ値を後から掛ける）より先
-            try { h.Patch(m, CoopGuard.Hm(new HarmonyMethod(typeof(BodyDamage), nameof(Pre)) { priority = Priority.First })); }
-            catch (Exception e) { Main.Log("[body] patch failed: " + e.Message); return; }
+            if (!SafePatcher.Raw(h, m, CoopGuard.Hm(new HarmonyMethod(typeof(BodyDamage), nameof(Pre)) { priority = Priority.First }), null, "FPRarity", "BulletHandler.BulletHit")) return;
             // 弾が消える直前。ヒットマーカーとマネキンが弾の記録を消す前に
             var g = AccessTools.Method(typeof(BulletHandler), "DeactivateBullet");
-            try { if (g != null) h.Patch(g, CoopGuard.Hm(new HarmonyMethod(typeof(BodyDamage), nameof(Gone)) { priority = Priority.First })); }
-            catch (Exception e) { Main.Log("[body] patch failed: " + e.Message); }
+            SafePatcher.Raw(h, g, CoopGuard.Hm(new HarmonyMethod(typeof(BodyDamage), nameof(Gone)) { priority = Priority.First }), null, "FPRarity", "BulletHandler.DeactivateBullet");
         }
 
         static void Gone(BulletData bullet)

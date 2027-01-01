@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -36,7 +36,8 @@ namespace FPRarity
             try
             {
                 if (!File.Exists(PathOf)) { Main.Log("[save] no state.json (fresh)"); return; }
-                var s = JsonSerializer.Deserialize<SaveFile>(File.ReadAllText(PathOf), Opts);
+                var s = SafeFile.Load(PathOf, t => JsonSerializer.Deserialize<SaveFile>(t, Opts), m => Main.Log("[save] " + m));
+                if (s == null) return;   // 壊れていて控えも無い：空から始める（ゲームのセーブには影響しない）
                 _held = s?.Held ?? new();
                 _stash = s?.Stash ?? new();
                 if (s != null && s.Version < 3) Upgrade(s);
@@ -45,9 +46,8 @@ namespace FPRarity
             }
             catch (Exception e)
             {
-                // 壊れていたら退避して空から始める（ゲームのセーブには影響しない）
                 Main.Log("[save] load failed: " + e.Message);
-                try { File.Move(PathOf, PathOf + $".broken_{DateTime.Now:yyyyMMdd_HHmmss}"); } catch { }
+                try { File.Copy(PathOf, PathOf + $".broken_{DateTime.Now:yyyyMMdd_HHmmss}", true); } catch { }
             }
         }
 
@@ -107,10 +107,7 @@ namespace FPRarity
         {
             try
             {
-                var tmp = PathOf + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(new SaveFile { Held = _held, Stash = _stash, Spare = Tracker.Spare.ToList() }, Opts));
-                File.Copy(tmp, PathOf, true);
-                File.Delete(tmp);
+                SafeFile.Save(PathOf, JsonSerializer.Serialize(new SaveFile { Held = _held, Stash = _stash, Spare = Tracker.Spare.ToList() }, Opts));
                 Main.Log($"[save] committed {what}: held={_held.Count} stash={_stash.Count} spare={Tracker.Spare.Count}");
             }
             catch (Exception e) { Main.Log("[save] write failed: " + e.Message); }

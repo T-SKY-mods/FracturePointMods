@@ -25,6 +25,8 @@ namespace FPModOption
         public static Func<DemoWeapon, float> BaseMult;
         // FPCustom（アタッチメント）がかける倍率。ハンドガン以外にも効く
         public static Func<DemoWeapon, float> ExtraMult;
+        // FPNewWeapon（銃そのものの速さ。STN は速い）
+        public static Func<DemoWeapon, float> GunMult;
 
         public static void Install(HarmonyLib.Harmony h)
         {
@@ -91,7 +93,9 @@ namespace FPModOption
             float m = 1f;
             try { m *= BaseMult?.Invoke(w) ?? 1f; } catch { }
             try { m *= ExtraMult?.Invoke(w) ?? 1f; } catch { }
+            try { m *= GunMult?.Invoke(w) ?? 1f; } catch { }
             if (Factor <= 0f) return;
+            CamStart(w, m);
             EndRun();
             // 弾が残っているマガジンからのリロード：後半（薬室に弾を送る動作）を省く形が決まっている武器か（FPCustom）
             TacticalPlan plan = null;
@@ -282,9 +286,28 @@ namespace FPModOption
             c.StopCameraAnimation(SteadyBlend);
         }
 
+        // ---- リロードのカメラの揺れも、リロードと同じ速さで進める（2026-12-31 ユーザー指摘「画面揺れだけ、速くなった分残っている」） ----
+        //   ゲームは再生位置（_animationPlayback）を 1 秒に 1 ずつ進めるだけなので、残りの (倍率 - 1) の分を足す。揺れの大きさは変えない
+        static FPSCameraController _cam; static IntPtr _camAsset; static float _camSpeed = 1f;
+        public static bool CamOffForTest;
+        static void CamStart(DemoWeapon w, float m)
+        {
+            _cam = null; if (MathF.Abs(m - 1f) < 0.005f || CamOffForTest) return;
+            var c = w._fpsCameraController; if (c == null || c._cameraAnimationAsset == null || c._animationPlayback > 0.05f) return;   // このリロードで始まった揺れだけ
+            _cam = c; _camAsset = c._cameraAnimationAsset.Pointer; _camSpeed = m;
+        }
+        static void CamTick()
+        {
+            if (_cam == null) return;
+            // 別の揺れに替わった・終わった・止めている途中：何もしない
+            if (_cam._cameraAnimationAsset == null || _cam._cameraAnimationAsset.Pointer != _camAsset || _cam._isStoppingCameraAnimation || _cam._animationPlayback >= _cam._animationLength) { _cam = null; return; }
+            _cam._animationPlayback = Mathf.Clamp(_cam._animationPlayback + (_camSpeed - 1f) * Time.deltaTime, 0f, _cam._animationLength);
+        }
+
         // 毎フレーム：マガジンが入った時刻になったら、腕も武器も構えの形へなめらかに戻す
         public static void Tick()
         {
+            Safe(CamTick);
             Safe(Steady);
             var r = _run;
             if (r == null) return;
@@ -294,7 +317,7 @@ namespace FPModOption
                 r.CutDone = true;
                 Return(r);
                 try { OnReturn?.Invoke(r.W, r.P); } catch (Exception e) { Core.LogOnce("reloadret", "[reload] return: " + e.Message); }
-                try { r.W.GetComponentInParent<FPSController>()?.GetComponentInChildren<FPSCameraController>()?.StopCameraAnimation(Mathf.Max(0.4f, r.P.Blend)); }
+                try { r.W.GetComponentInParent<FPSController>()?.GetComponentInChildren<FPSCameraController>()?.StopCameraAnimation(Mathf.Max(0.4f, r.P.Blend) / (CamOffForTest ? 1f : Mathf.Max(1f, r.Speed))); }   // 速いリロードでは止める時間も短く
                 catch (Exception e) { Core.LogOnce("reloadcam", "[reload] camera: " + e.Message); }
                 if (r.Silence) r.W.ReloadAudio?.Stop();   // 音を作り直せなかったときだけ、元の音をここで止める
             }

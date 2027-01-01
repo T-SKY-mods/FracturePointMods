@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using FPModOption;
 using MelonLoader;
@@ -42,13 +42,15 @@ namespace FPCustom
                 Mount.Install(HarmonyInstance);
                 FPModOption.Link.DecorateWeapon = Mount.ApplyRandom;
                 Effects.Install(HarmonyInstance);
-                TacReload.Install();
-                Stance.Install(HarmonyInstance);
-                SightReturn.Install(HarmonyInstance);
-                ViewSteady.Install(HarmonyInstance);
-                Slide.UseRoles(HarmonyInstance);    // スライディング中の回避とメイン武器のエイム制限
-                Slide.UsePistol(HarmonyInstance);   // ハンドガンの動き（アタッチメントで変わる）
-                Parts.Install(HarmonyInstance);
+                // ここから下は 1 つずつ独立：ゲームの更新で 1 つ失敗しても、ほかの機能は動かす
+                void Step(string n, Action a) { try { a(); } catch (Exception e) { Log($"[init] {n} failed: " + e); SafePatcher.Track("FPCustom", n, e.GetType().Name); } }
+                Step("TacReload", TacReload.Install);
+                Step("Stance", () => Stance.Install(HarmonyInstance));
+                Step("SightReturn", () => SightReturn.Install(HarmonyInstance));
+                Step("ViewSteady", () => ViewSteady.Install(HarmonyInstance));
+                Step("Slide", () => Slide.UseRoles(HarmonyInstance));         // スライディング中の回避とメイン武器のエイム制限
+                Step("SlidePistol", () => Slide.UsePistol(HarmonyInstance));   // ハンドガンの動き（アタッチメントで変わる）
+                Step("Parts", () => Parts.Install(HarmonyInstance));
                 Scan.Register();
                 StockScan.Register(); AimTest.Register();
                 StockFxTest.Register();
@@ -81,7 +83,7 @@ namespace FPCustom
                 Enabled = true;
                 Log("[init] OK");
             }
-            catch (Exception e) { Log("[init] failed: " + e); Slide.StopRoles(); Slide.StopPistol(); try { HarmonyInstance.UnpatchSelf(); } catch { } }
+            catch (Exception e) { Log("[init] failed: " + e); GameVersion.ModOff("FPCustom", e.GetType().Name); Slide.StopRoles(); Slide.StopPistol(); try { HarmonyInstance.UnpatchSelf(); } catch { } }
         }
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)

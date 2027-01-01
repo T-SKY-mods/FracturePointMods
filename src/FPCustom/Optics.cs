@@ -79,9 +79,9 @@ namespace FPCustom
             new Optic { Att = "m16t_scope", WeaponId = 36, Path = "WPN_M16/WPN_Optic_Scope", LensGlass = "scope pro glass (1) (Pro Glass)",
                         Extra = new[] { "WPN_M16/WPN_Optic_Scope_lenses", "WPN_M16/WPN_Optic_Scope_reticle", "WPN_M16/scope pro glass (1) (Pro Glass)" },
                         ReticlePath = "WPN_M16/scope pro glass (1) (Pro Glass)",
-                        NotOn = new() { 35, 28 } },   // Viper M5A3：ポイントエイムしかできない（のぞけない）。SR-20S：照準点が無く目の線が決まっている（Burris の筒の中心。レールの上 21mm）。ACOG の目の線は 43mm 上で、のぞけない
+                        NotOn = new() { 35, 28, 90011 /* SR-3V：スコープは付けない（2026-12-31 ユーザー指定） */ } },   // Viper M5A3：ポイントエイムしかできない（のぞけない）。SR-20S：照準点が無く目の線が決まっている（Burris の筒の中心。レールの上 21mm）。ACOG の目の線は 43mm 上で、のぞけない
             new Optic { Att = "sr20_scope", WeaponId = 35, Path = "Model Alignment/SR20 Mechanism/Source/WeaponRig.001/Root/scopes_sr20/Burris_XTR_14", LensGlass = "scope pro glass (1) (Pro Glass)",
-                        Reticle = "scope pro glass (1) (Pro Glass)", NotOn = new() { 28, 11, 18, 19, 36, 90002, 90003 /* Vityag・AR75：レールが短く台座の半分がはみ出す（ユーザー指定 2026-12-23） */ } },   // M16 Tactical(36)：付けない（2026-12-19 3 回目）   // Viper M5A3：ポイントエイムだけ。AKSU(11)・Hunter-32(18)・Hunter-12(19)：付けない（ユーザー指定 2026-12-19 2回目）
+                        Reticle = "scope pro glass (1) (Pro Glass)", NotOn = new() { 90011, 16 /* ACE-31：続けて撃つと筒の内側が見える（ユーザー指定 2026-12-31） */, 28, 11, 18, 19, 36, 90002, 90003 /* Vityag・AR75：レールが短く台座の半分がはみ出す（ユーザー指定 2026-12-23） */ } },   // M16 Tactical(36)：付けない（2026-12-19 3 回目）   // Viper M5A3：ポイントエイムだけ。AKSU(11)・Hunter-32(18)・Hunter-12(19)：付けない（ユーザー指定 2026-12-19 2回目）
         };
 
         // スコープを前へずらす量（m）。構えるとき・撃った反動で銃が目に寄ると、目がスコープの中に入って筒の中が見えた（2026-12-19 ユーザー指摘：PK-Prime・M16 Tactical）。
@@ -140,7 +140,10 @@ namespace FPCustom
                                                   Ref = "mp5 custom/Armature/sight/holo", RefCenter = "mp5 custom/Armature/sight/cobra-glass", RefAtt = "holo", TopFix = -0.006f } },
             // UNP45（新武器mod）：もとからある上のレール
             // Vityag・AR75・SG 552：上のレールの歯の上
-            [90002] = new Spot { Z = -0.098f, BaseY = 0.0450f }, [90003] = new Spot { Z = -0.093f, BaseY = 0.0529f, Hide = new[] { "AR75_rear", "AR75_front" } }, [90004] = new Spot { Z = -0.018f, BaseY = 0.0508f }, [90005] = new Spot { X = 0.0016f, Z = -0.045f, BaseY = 0.1168f, Hide = new[] { "FAMS_rear", "FAMS_front" } },
+            [90002] = new Spot { Z = -0.098f, BaseY = 0.0450f }, [90003] = new Spot { Z = -0.093f, BaseY = 0.0529f, Hide = new[] { "AR75_rear", "AR75_front" } }, [90004] = new Spot { Z = -0.018f, BaseY = 0.0508f }, [90005] = new Spot { X = 0.0016f, Z = -0.045f, BaseY = 0.1168f, Hide = new[] { "FAMS_rear", "FAMS_front" } }, [90007] = new Spot { Z = -0.040f, BaseY = 0.0681f, Hide = new[] { "G63_rear", "G63_front" } }, [90008] = new Spot { Z = -0.045f, BaseY = 0.0620f, Hide = new[] { "SKAR-H_rear", "SKAR-H_front" } }, [90009] = new Spot { Z = -0.010f, BaseY = 0.0445f, Hide = new[] { "STN_rear", "STN_front" } },
+            [90010] = new Spot { Z = 0.040f, BaseY = 0.0025f, Hide = new[] { "G4_rear", "G4_front" }, Parts = new[] { new Part { Model = "rail_riser", Pos = new Vector3(0f, -0.0030f, 0.040f), Scale = new Vector3(0.53f, 0.53f, 0.94f) } } },
+            [90012] = new Spot { Z = -0.030f, BaseY = 0.0583f, Hide = new[] { "RFV_rear", "RFV_front" } },
+            [90011] = new Spot { Z = -0.060f, BaseY = 0.0245f, Parts = new[] { new Part { Model = "rail_riser", Pos = new Vector3(0f, 0.0190f, -0.060f), Scale = new Vector3(0.53f, 0.53f, 0.70f) } } },
             // PM40：機関部の筒の上、照門の後ろに短いレール（サイトを付けたときだけ出る）
             [90006] = new Spot { Z = -0.060f, BaseY = 0.0265f, Parts = new[] { new Part { Model = "rail_riser", Pos = new Vector3(0f, 0.0215f, -0.060f), Scale = new Vector3(0.53f, 0.53f, 0.55f) } } },
             [90001] = new Spot { Z = 0.055f, BaseY = 0.001f, Body = "mp5/Armature/Root" },
@@ -281,7 +284,7 @@ namespace FPCustom
         public static readonly Dictionary<int, float> GunRoll = new();
         // 爪の埋め込み（m）。かさ上げの台に載せたときだけ
         //   2026-12-19 断面の絵で測った値（爪がライザーの上面から Burris 1.3〜1.5mm・ACE 1.1mm 上）。docs/attach_fix.md
-        static readonly Dictionary<(int, string), float> SightDrop = new() { [(90001, "holo")] = 0.0048f, [(90002, "holo")] = 0.0048f, [(90003, "holo")] = 0.0048f, [(90004, "holo")] = 0.0048f, [(90005, "holo")] = 0.0048f, [(90006, "holo")] = 0.0017f, [(90001, "ace_sight")] = 0.0067f, [(90002, "ace_sight")] = 0.0067f, [(90003, "ace_sight")] = 0.0067f, [(90004, "ace_sight")] = 0.0067f, [(90005, "ace_sight")] = 0.0067f, [(90006, "ace_sight")] = 0.0055f, [(90006, "sr20_scope")] = -0.0012f,   // 新武器：足の先だけ乗って浮いて見えた（ユーザー指摘 2026-12-23）。本体の底がレールの歯に付くまで下げる
+        static readonly Dictionary<(int, string), float> SightDrop = new() { [(90001, "holo")] = 0.0048f, [(90002, "holo")] = 0.0048f, [(90003, "holo")] = 0.0048f, [(90004, "holo")] = 0.0048f, [(90005, "holo")] = 0.0048f, [(90006, "holo")] = 0.0017f, [(90007, "holo")] = 0.0048f, [(90008, "holo")] = 0.0048f, [(90007, "ace_sight")] = 0.0067f, [(90008, "ace_sight")] = 0.0067f, [(90009, "holo")] = 0.0048f, [(90009, "ace_sight")] = 0.0067f, [(90012, "holo")] = 0.0048f, [(90012, "ace_sight")] = 0.0067f, [(90010, "holo")] = 0.0017f, [(90010, "ace_sight")] = 0.0055f, [(90010, "sr20_scope")] = -0.0012f, [(90011, "holo")] = 0.0017f, [(90011, "ace_sight")] = 0.0055f, [(90011, "sr20_scope")] = -0.0012f, [(90001, "ace_sight")] = 0.0067f, [(90002, "ace_sight")] = 0.0067f, [(90003, "ace_sight")] = 0.0067f, [(90004, "ace_sight")] = 0.0067f, [(90005, "ace_sight")] = 0.0067f, [(90006, "ace_sight")] = 0.0055f, [(90006, "sr20_scope")] = -0.0012f,   // 新武器：足の先だけ乗って浮いて見えた（ユーザー指摘 2026-12-23）。本体の底がレールの歯に付くまで下げる
             [(33, "holo")] = 0.0017f, [(33, "ace_sight")] = 0.0055f, [(32, "ace_sight")] = 0.0029f,   // ACE：中央のすき間（2.4・3.0mm）＋0.5mm（2026-12-19 ユーザー OK）
              [(33, "sr20_scope")] = -0.0012f };
         static readonly Dictionary<string, float> ClawEmbed = new() { ["sr20_scope"] = 0.0018f, ["ace_sight"] = 0.0014f };
@@ -414,7 +417,7 @@ namespace FPCustom
                 var go = ModelLoader.Spawn(p.Model, mount.transform, layer);
                 go.transform.localPosition = p.Pos;
                 go.transform.localRotation = Quaternion.Euler(p.Euler);
-                go.transform.localScale = p.Scale;
+                go.transform.localScale = id == 28 && SightMount.IsRms(o.Att) ? new Vector3(p.Scale.x * 0.78f, p.Scale.y, p.Scale.z) : p.Scale;   // Viper のクローの上のレールを本物の幅に
             }
             var sight = UnityEngine.Object.Instantiate(o.Go, mount.transform, false);
             sight.name = Mount.Prefix + "optic_" + o.Att;
@@ -437,15 +440,17 @@ namespace FPCustom
             var shift = new Vector3(-S(o.Ret).x, baseY - S(o.Bounds.min).y - o.Bottom * k, spot.Z - S(o.Bounds.center).z);
             shift.z += ScopeFwdOf(id, o.Att);
             float lift = MinReticle.TryGetValue(id, out var minRet) ? Mathf.Max(0f, minRet - (S(o.Ret) + shift).y) : 0f;
+            GameObject riser = null; Vector3 riserSc = default, riserC = default;
             if (lift > 0.001f)
             {
                 shift.y += lift;
-                var riser = ModelLoader.Spawn(RiserModel, mount.transform, layer);
+                riser = ModelLoader.Spawn(RiserModel, mount.transform, layer);
                 riser.name = Mount.Prefix + "riser";
                 var rb = ModelLoader.Load(RiserModel).Bounds;
                 var sc = new Vector3(o.Bounds.size.x * k * 0.75f / rb.size.x, lift / rb.size.y, o.Bounds.size.z * k * 0.7f / rb.size.z);
                 riser.transform.localScale = sc;
                 riser.transform.localPosition = new Vector3(-rb.center.x * sc.x, baseY + lift / 2f - rb.center.y * sc.y, spot.Z - rb.center.z * sc.z);
+                riserSc = sc; riserC = rb.center;
                 Skin.Apply(riser, root, Skin.Role.Body);
             }
             // 爪（クランプ）で挟む台座のサイト：かさ上げの台（レールより幅が広い）に載せると爪が台の上に乗るだけで噛み合わない。
@@ -461,8 +466,22 @@ namespace FPCustom
             // 測って計算した補正（FitTable、docs/attach_fix.md）：上下
             var fit = FitTable.Sight(id, o.Att);
             shift.y += fit.y;
+            if (riser == null) shift.y += SightMount.Raise(id, o.Att);
             sight.transform.localPosition = o.Pivot + shift;
             var reticle = S(o.Ret) + shift;
+            if (SightMount.Is(o.Att))
+            {
+                float top = float.NaN;
+                if (riser != null)   // かさ上げの台：レールを本物の幅に、RMS は台をサイトのすぐ下まで高く
+                {
+                    top = SightMount.IsRms(o.Att) ? reticle.y + SightMount.RiserTop : baseY + lift;
+                    float h = top - baseY, size = ModelLoader.Load(RiserModel).Bounds.size.y;
+                    var sc = new Vector3(riserSc.x * SightMount.RiserX, h / size, riserSc.z / 0.7f * 0.98f);
+                    riser.transform.localScale = sc;
+                    riser.transform.localPosition = new Vector3(-riserC.x * sc.x, baseY + h / 2f - riserC.y * sc.y, spot.Z - riserC.z * sc.z);
+                }
+                SightMount.Build(id, o.Att, mount, sight, root, reticle, top, layer);
+            }
 
             foreach (var s in spot.Swaps)
             {
@@ -502,7 +521,7 @@ namespace FPCustom
             if (pap != null)
             {
                 var want = FitTable.On && PlaneD.ContainsKey(id) ? PlaneX(id, (gunPos + gunRot * reticle).y) + BodyXFix(id) : FitTable.On && CentreOnBody.Contains(id) ? BodyX(id) + BodyXFix(id) : (fi * prefab.transform.InverseTransformPoint(pap.position)).x + spot.X + fit.x;
-                gunPos.x += want - (gunPos + gunRot * reticle).x;
+                gunPos.x += want + SightMount.ShiftX(id, o.Att) - (gunPos + gunRot * reticle).x;
             }
             else gunPos.x = spot.X + fit.x;   // 照準点の無い武器：模様を X（銃身の中心の線）に
             if (GunRoll.TryGetValue(id, out var roll))

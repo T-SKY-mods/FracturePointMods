@@ -93,7 +93,7 @@ namespace FPModOption
         }
 
         // レアリティと熟練度で、連射速度の代わりにリロード速度を使う武器：ハンドガン、ボルト操作の SR-20S（35）、2 発ごとに弾込めする Double-12（31）
-        public static bool RollsReload(int weaponId) => weaponId is 31 or 35 || IsHandgun(weaponId);
+        public static bool RollsReload(int weaponId) => weaponId is 31 or 35 or 90012 /* RFV：セミオートだけ */ or 90009 /* STN：セミオートだけなので（2026-12-31 ユーザー指定） */ || IsHandgun(weaponId);
         public static bool IsHandgun(int weaponId) => ItemById(weaponId) is { } wi && wi.Type == WeaponItem.SlotType.Small;
 
         static string PrefabName(GameObject go) => go == null ? null : go.name.Replace("(Clone)", "").Trim();

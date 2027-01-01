@@ -26,7 +26,7 @@ namespace FPCustom
             try
             {
                 Version++;
-                if (File.Exists(FilePath)) _data = JsonSerializer.Deserialize<Dictionary<int, Entry>>(File.ReadAllText(FilePath)) ?? new();
+                _data = SafeFile.Load(FilePath, t => JsonSerializer.Deserialize<Dictionary<int, Entry>>(t), m => Main.Log("[store] " + m)) ?? new();
                 // PD-90 の最初のサプレッサーは「サプレッサー」から「PD-90サプレッサー」に変わった（2026-12-22）：前のセーブで付けていた物はそのまま最初の部品に
                 if (_data.TryGetValue(34, out var pd) && pd.Equipped.TryGetValue("Muzzle", out var pm) && pm == "suppressor" && !pd.Unlocked.Contains("suppressor")) pd.Equipped["Muzzle"] = "pd90_supp";
                 Main.Log($"[store] loaded {_data.Count} weapons");
@@ -38,10 +38,7 @@ namespace FPCustom
         {
             try
             {
-                var tmp = FilePath + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(_data, new JsonSerializerOptions { WriteIndented = true }));
-                File.Copy(tmp, FilePath, true);
-                File.Delete(tmp);
+                SafeFile.Save(FilePath, JsonSerializer.Serialize(_data, new JsonSerializerOptions { WriteIndented = true }));
             }
             catch (Exception e) { Main.Log("[store] save failed: " + e.Message); }
         }
@@ -73,8 +70,9 @@ namespace FPCustom
             Att att;
             if (e != null && e.Equipped.TryGetValue(cat.ToString(), out var v)) att = string.IsNullOrEmpty(v) ? null : Catalog.Get(v);
             else att = Catalog.For(id, cat).FirstOrDefault(a => Catalog.IsFactory(a, id));   // 最初から付いている部品
+            if (att == null && cat == Cat.Stock && !Catalog.CanRemove(id, cat)) att = Catalog.For(id, cat).FirstOrDefault(a => Catalog.IsFactory(a, id));
             // この武器に無くなった部品（例：Double-12 のサイトは 2026-12-18 にやめた）は付けない
-            if (att != null && !Catalog.Allowed(id, att)) att = null;
+            if (att != null && !Catalog.Allowed(id, att)) att = Catalog.For(id, cat).FirstOrDefault(a => Catalog.IsFactory(a, id));   // 最初から付いている部品があればそれに戻す（ACE-31 のスコープ、2026-12-31）
             return _equipped[(id, cat)] = att;
         }
 

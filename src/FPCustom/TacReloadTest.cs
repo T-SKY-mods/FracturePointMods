@@ -89,7 +89,7 @@ namespace FPCustom
             if (w == null || Weapons.IdOf(w) != id) { TestMode.Check($"[{id}] in hands", false); return; }
             ReloadProbe.FillMags();
             TacReload.OffForTest = mode is "v" or "y"; ReloadSpeed.NoStillForTest = mode == "o"; if (TacReload.Of.TryGetValue(id, out var gp) && gp.Name == "ar") { gp.P.Tail = mode == "p" ? 0f : 2.36f; gp.P.Blend = mode == "p" ? 0.65f : 0.45f; }   // p：直す前の M16 系
-            _mult = mode == "f" ? 1.35f : mode == "s" ? 0.75f : 1f;
+            _mult = Fast > 0f && mode is "f" or "e" && Fast > 0f ? Fast : mode == "f" ? 1.35f : mode == "s" ? 0.75f : 1f;
             var r = new Rec { W = w, Id = id, Mode = mode };
             var hold = TacReload.Of.TryGetValue(id, out var g) ? g.P.Hold : Array.Empty<string>();
             foreach (var t in w._weaponAnimator.GetComponentsInChildren<Transform>(true)) r.Parts.Add((t, t.localPosition, t.localRotation, 0f, 0f, 0f, t.localPosition));
@@ -166,6 +166,7 @@ namespace FPCustom
             if (Environment.GetEnvironmentVariable("FP_TR_SHOT") == "1" && t >= Mathf.Max(r.Next, From(r)) && r.Shot < 40) { r.Next = Mathf.Max(r.Next, From(r)) + Step; ScreenCapture.CaptureScreenshot(Path.Combine(ShotDir, $"tac_{r.Id:00}_{r.Mode}_{r.Shot++:00}.png")); }
         }
 
+        static readonly float Fast = float.TryParse(Environment.GetEnvironmentVariable("FP_TR_FAST"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fv) ? fv : 0f;   // f・e（空）の速さ
         static readonly float Slow = float.TryParse(Environment.GetEnvironmentVariable("FP_TR_SLOW"), out var sl) ? sl : 1f;   // 撮る間の時間の速さ（撮影の重さで動きが飛ばないように）
         static float ClipTime(DemoWeapon w) { try { return w._playablesController.TryCast<Il2CppKINEMATION.FPSAnimationFramework.Runtime.Playables.FPSPlayablesController>()._slotMixer.GetPlayingTime(); } catch { return -1f; } }
         static readonly float Step = float.TryParse(Environment.GetEnvironmentVariable("FP_TR_STEP"), out var st) ? st : 0.2f;   // 撮る間隔
@@ -206,7 +207,7 @@ namespace FPCustom
             foreach (var p in r.Parts.Where(p => p.t != null && p.mm > 1f)) _out.AppendLine($"   part {p.t.name}: max {p.mm:0}mm last {p.last:0.00} maxspeed {p.jump / 1000f:0.0}m/s final {(p.t.localPosition - p.pos).magnitude * (p.t.parent != null ? p.t.parent.lossyScale.x : 1f) * 1000f:0.0}mm");
             if (r.Mode is "t" or "f" or "s" or "x" && g != null)
             {
-                float want = (g.P.Done - g.P.Start) / _mult;
+                float want = (g.P.Done - g.P.Start) / (_mult * (ReloadSpeed.GunMult?.Invoke(r.W) ?? 1f));
                 TestMode.Check($"{name}: ends at {r.End:0.00}s (plan {want:0.00}s)", Mathf.Abs(r.End - want) < 0.08f);
                 TestMode.Check($"{name}: bolt/slide stays closed (start {r.OpenMm:0.0}mm, moves {r.HoldMm:0.0}mm)", (r.Id == 33 || r.HoldMm < 0.5f && r.OpenMm < 4f));
                 var off = r.Parts.Where((p, i) => p.t != null && (r.W.transform.InverseTransformPoint(p.t.position) - r.HeldW[i]).magnitude > 0.005f && !(r.Id == 33 && p.t.IsChildOf(r.Parts.First(q => q.t.name == "slide").t))).Select(p => p.t.name).ToList();

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FPModOption;
 using HarmonyLib;
 
@@ -67,7 +67,7 @@ namespace FPCustom
             {
                 var t = typeof(Il2Cpp.LootSeller);
                 foreach (var name in new[] { "Interact", "GetInventoryLootPrice" })
-                    h.Patch(AccessTools.Method(t, name), FPModOption.CoopGuard.Hm(typeof(Parts), nameof(Hold)), FPModOption.CoopGuard.Hm(typeof(Parts), nameof(Release)));
+                    if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(t, name), FPModOption.CoopGuard.Hm(typeof(Parts), nameof(Hold)), FPModOption.CoopGuard.Hm(typeof(Parts), nameof(Release)), "FPCustom", "LootSeller." + name)) return;
                 SellPatched = true;
             }
             catch (Exception e) { Main.Log("[parts] sell patch failed: " + e.Message); FPModOption.SafePatcher.Track("FPCustom", "LootSeller", e.GetType().Name); }

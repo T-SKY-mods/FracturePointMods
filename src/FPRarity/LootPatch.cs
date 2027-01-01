@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Il2Cpp;
 
@@ -20,7 +20,7 @@ namespace FPRarity
             try
             {
                 var m = HarmonyLib.AccessTools.Method(typeof(SpawnableLoot), nameof(SpawnableLoot.GetLoot));
-                h.Patch(m, postfix: FPModOption.CoopGuard.Hm(typeof(LootPatch), nameof(Post)));
+                if (!FPModOption.SafePatcher.Raw(h, m, null, FPModOption.CoopGuard.Hm(typeof(LootPatch), nameof(Post)), "FPRarity", "SpawnableLoot.GetLoot")) return false;
                 Main.Log("[loot] weapon drops: every weapon equally likely");
                 return true;
             }

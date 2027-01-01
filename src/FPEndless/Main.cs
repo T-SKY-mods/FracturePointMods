@@ -28,7 +28,7 @@ namespace FPEndless
                 if (GameVersion.Disabled) { Log("[init] all mods are disabled: endless tuning OFF"); return; }
                 if (!Settings.Enabled("FPEndless")) { Log("[init] turned off in the MOD tab: endless tuning OFF"); return; }
                 Tuning.Load();
-                if (!Patches.Install(HarmonyInstance)) { Log("[init] patches failed: endless tuning OFF"); HarmonyInstance.UnpatchSelf(); return; }
+                if (!Patches.Install(HarmonyInstance)) { Log("[init] patches failed: endless tuning OFF"); GameVersion.ModOff("FPEndless", "a game function is missing"); HarmonyInstance.UnpatchSelf(); return; }
                 Maps.Install(HarmonyInstance);   // 出るマップの選択（欠けても遊べる）
                 Link.EndlessLuck = () => Tuning.Active ? Tuning.Luck : 1f;
                 Link.EndlessCount = () => Tuning.Active ? Tuning.Count : 1f;
@@ -36,7 +36,7 @@ namespace FPEndless
                 Enabled = true;
                 Log("[init] OK");
             }
-            catch (Exception e) { Log("[init] failed: " + e); try { HarmonyInstance.UnpatchSelf(); } catch { } }
+            catch (Exception e) { Log("[init] failed: " + e); GameVersion.ModOff("FPEndless", e.GetType().Name); try { HarmonyInstance.UnpatchSelf(); } catch { } }
         }
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)

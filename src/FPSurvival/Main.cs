@@ -35,7 +35,7 @@ namespace FPSurvival
                 BotsOn = Settings.Enabled("FPBots");
                 if (!SurvivalOn && !BotsOn) { Log("[init] survival and bot match turned off in the MOD tab: OFF (records kept)"); return; }
                 Log($"[init] survival {(SurvivalOn ? "on" : "off")}, bot match {(BotsOn ? "on" : "off")}");
-                if (!Patches.Install(HarmonyInstance)) { Log("[init] patches failed: survival mode OFF"); HarmonyInstance.UnpatchSelf(); return; }
+                if (!Patches.Install(HarmonyInstance)) { Log("[init] patches failed: survival mode OFF"); GameVersion.ModOff("FPSurvival", "a game function is missing"); HarmonyInstance.UnpatchSelf(); return; }
                 Stash.Load();
                 // エンドレス調整mod：サバイバルのページ・サバイバル中は調整を出さない・効かせない
                 Link.SurvivalTabletPage = () => Tablet.Page == 0 ? 0 : 1;
@@ -55,7 +55,7 @@ namespace FPSurvival
                 Enabled = true;
                 Log("[init] OK");
             }
-            catch (Exception e) { Log("[init] failed: " + e); try { HarmonyInstance.UnpatchSelf(); } catch { } }
+            catch (Exception e) { Log("[init] failed: " + e); GameVersion.ModOff("FPSurvival", e.GetType().Name); try { HarmonyInstance.UnpatchSelf(); } catch { } }
         }
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)

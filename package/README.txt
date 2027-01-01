@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.12.1
+﻿Fracture Point fan MOD set 1.13.0
 =====================================
 
 Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3
@@ -9,7 +9,7 @@ Japanese: README_JA.txt
   Uninstall.bat                       removes all mods (keeps MelonLoader)
   Uninstall (also MelonLoader).bat    removes all mods and MelonLoader (fully vanilla)
   Mods\ UserData\                     the mods and their models (used by Install.bat)
-  Docs\Weapon_Stats.xlsx              stats of every weapon and rarity (the new weapon mod's six guns are not listed)
+  Docs\Weapon_Stats.xlsx              stats of every weapon and rarity (the new weapon mod's guns are not listed)
   Source\                             source code of the mods
 
 
@@ -70,6 +70,7 @@ Japanese: README_JA.txt
       Handguns: 18 attachments (muzzle 7, stock 5, sight 1, laser 3, magazine 2)
       The MP-9C takes grips too: its own foregrip comes off and a rail is added under the handguard
     - Unlocking needs "Broken Weapon Parts" (per weapon type)
+    - The shown control is always the real recoil, also with very low control
     - Each attachment changes stats such as recoil, ergonomics and reload
     - Weapons whose sight can be removed get ergonomics +6 with no sight
     - Reloading with rounds left in the magazine skips the final chambering (slide / bolt), so it ends sooner (35 weapons)
@@ -86,18 +87,27 @@ Japanese: README_JA.txt
     - With the rarity mod ON, you can switch between the mastery page and the customize page
 
   [New weapon mod] (FPNewWeapon)
-    - Adds six main weapons, each with its own magazine and its own tuned gunshot
+    - Adds twelve main weapons, each with its own magazine and its own tuned gunshot
         UNP45  : .45 ACP submachine gun (25 rounds). Slow at about 600 rpm, but each shot hits hard with very little recoil. Slow to aim
-        Vityag : 9mm submachine gun (30 rounds). The lowest recoil of the six and quick to aim: easy to use. Lighter hits
+        Vityag : 9mm submachine gun (30 rounds). Very low recoil and quick to aim: easy to use. Lighter hits
         AR75   : 5.7mm with a big 50-round magazine lying on top of the gun. About 800 rpm, rifle-like bullet speed, strong recoil
-        SG 552 : short 5.56mm assault rifle (30 rounds). Hard-hitting, with the strongest recoil of the six
+        SG 552 : short 5.56mm assault rifle (30 rounds). Hard-hitting, with strong recoil
         FAMS   : 5.56mm bullpup assault rifle (30 rounds). Very fast at about 1200 rpm. Lighter hits and slow to aim
-        PM40   : old-school 9mm submachine gun with a folding wire stock (30 rounds). Only about 450 rpm, but the hardest hit per shot of the six.
+        PM40   : old-school 9mm submachine gun with a folding wire stock (30 rounds). Only about 450 rpm, but each shot hits very hard.
                  The recoil climbs up and to the right, and it is fairly quick to aim
-    - Base rarity: Vityag is Rare, the others are Elite (with the rarity mod ON, other rarities drop too)
+        G63    : 5.56mm assault rifle (30 rounds). About 750 rpm with fairly low recoil: easy to handle
+        SKAR-H : 7.62mm assault rifle (25 rounds). Slow at about 500 rpm, with heavy hits and strong recoil
+        STN    : 9mm carbine (30 rounds), semi-auto only. Almost no recoil, very quick to aim and to reload.
+                 With the Flash Cone muzzle it fires full auto at 500 rpm
+        G4     : 7.62mm battle rifle (20 rounds). About 550 rpm with very heavy hits. The strongest recoil of the twelve, kicking up and to the left
+        SR-3V  : short and light 9x39mm assault rifle (30 rounds). Fast at about 900 rpm and quick to aim
+        RFV    : 7.62mm bullpup rifle (20 rounds), semi-auto only. Very heavy hits and strong recoil.
+                 With the Flash Cone muzzle it fires full auto at 500 rpm
+    - Base rarity: Vityag, SKAR-H and STN are Rare, the others are Elite (with the rarity mod ON, other rarities drop too)
     - Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
     - You can sell them at any rarity, and buying one back keeps its stats
-    - They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS, no grip or stock on the PM40; customization mod)
+    - They take muzzle, grip, sight, laser, magazine and stock attachments (customization mod)
+      Exceptions: no stock on the FAMS and RFV, no grip or stock on the PM40, no scope or bipod on the SR-3V
     - New weapons are not written into the game's save but into UserData\FPNewWeapon. While the mod is off or removed they
       disappear from your hands and stash, your save stays fine, and they come back when the mod is back
     - NOTE: deleting UserData\FPNewWeapon deletes the new weapons you own. Move this folder too when you change PCs
@@ -235,7 +245,7 @@ Japanese: README_JA.txt
   - 3D models (free Sketchfab models, CC BY 4.0, modified). Authors and links:
       UserData\FPRarity\models\CREDITS.txt (sight rails and mounts)
       UserData\FPCustom\models\CREDITS.txt (handguards, muzzles, grips, bipod)
-  - The six guns of the new weapon mod, main-weapon stocks and more: edited from "Low Poly Modular Weapon Bundle - Pack Alpha"
+  - The guns of the new weapon mod, main-weapon stocks and more: edited from "Low Poly Modular Weapon Bundle - Pack Alpha" and "Pack Delta"
     by KK Models (Unity Asset Store, standard EULA; built into the mods, not shipped as model files)
   - Some models are edited versions of the game's own models
   - All other sights, attachments and weapons use the game's own assets

@@ -40,12 +40,12 @@ namespace FPMall
                 Keycard.Install(HarmonyInstance); LoadScreen.Install(HarmonyInstance);
                 if (ok) Link.MallChance = () => Kit.Failed ? -1f : Floor.ChanceNow;
                 Probe.Register();
-                G1Test.Register();
+                G1Test.Register(); BackTest.Register();
                 GraphProbe.Register(); PlayTest.Register(); PerfTest.Register(); WalkPerf.Register(); ReRunTest.Register(); QualTest.Register(); Play6Test.Register(); KitProf.Register(); KeyProbe.Register(); KeycardTest.Register(); ShowTest.Register(); RideTest.Register(); Play7Test.Register();
                 if (!ok) Floor.Degrade("the floor hooks could not be installed (game update?)");
                 Log($"loaded, floor hook {(ok ? "ok" : "FAILED")}, chance {Config.Chance}");
             }
-            catch (Exception e) { Log("init failed: " + e); }
+            catch (Exception e) { Log("init failed: " + e); GameVersion.ModOff("FPExtraMaps", e.GetType().Name); }
         }
     }
 }

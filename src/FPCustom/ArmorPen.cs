@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using FPModOption;
@@ -43,8 +43,8 @@ namespace FPCustom
             {
                 ("weapons", () =>
                 {
-                    foreach (int i in Enumerable.Range(0, 80).Concat(Enumerable.Range(90001, 9))) { string n = null; try { n = Tracker.NameOf(i); } catch { } if (n != null && names.Contains(n.Trim())) ids.Add(i); }
-                    foreach (int i in Enumerable.Range(0, 80).Concat(Enumerable.Range(90001, 9))) if (Tracker.ItemById(i)?.Weapon?.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } vb) Main.Log($"[speed] {i};{Tracker.NameOf(i)};{(Catalog.IsPistol(i) ? "sub" : "main")};{vb.MaxBulletSpeed:0};{vb.BulletMass};{vb.MuzzleDamage:0};{(vb.firePellets ? vb.pelletCount : 1)}");
+                    foreach (int i in Enumerable.Range(0, 80).Concat(Enumerable.Range(90001, 40))) { string n = null; try { n = Tracker.NameOf(i); } catch { } if (n != null && names.Contains(n.Trim())) ids.Add(i); }
+                    foreach (int i in Enumerable.Range(0, 80).Concat(Enumerable.Range(90001, 40))) if (Tracker.ItemById(i)?.Weapon?.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } vb) Main.Log($"[speed] {i};{Tracker.NameOf(i)};{(Catalog.IsPistol(i) ? "sub" : "main")};{vb.MaxBulletSpeed:0};{vb.BulletMass};{vb.MuzzleDamage:0};{(vb.firePellets ? vb.pelletCount : 1)}");
                     Main.Log($"[apen] weapons {string.Join(", ", ids.Select(i => i + " " + Tracker.NameOf(i)))}");
                     foreach (var id in ids)
                     {

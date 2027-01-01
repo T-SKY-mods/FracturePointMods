@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using FPModOption;
 using HarmonyLib;
@@ -24,7 +24,7 @@ namespace FPRange
             var m = AccessTools.Method(typeof(BulletHandler), "BulletHit");
             if (m == null) { Core.Log("[range] BulletHandler.BulletHit not found"); return false; }
             // 武器カスタマイズ mod が部位の倍率や弾速を変える前処理より後、戻す後処理より前
-            h.Patch(m, CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Pre)) { priority = Priority.Last }), CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Post)) { priority = Priority.First }));
+            if (!SafePatcher.Raw(h, m, CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Pre)) { priority = Priority.Last }), CoopGuard.Hm(new HarmonyMethod(typeof(Hits), nameof(Post)) { priority = Priority.First }), "FPRange", "BulletHandler.BulletHit")) return false;
             SafePatcher.Patch(h, typeof(BulletHandler), "DeactivateBullet", null, nameof(Gone), null, typeof(Hits));
             // マネキンから血を出さない（失敗しても機能には関係しない）
             SafePatcher.Patch(h, typeof(BulletHandler), "SpawnBloodDecals", null, nameof(Blood_Pre), null, typeof(Hits));

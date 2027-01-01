@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FPModOption;
 using HarmonyLib;
 using UnityEngine;
@@ -24,9 +24,9 @@ namespace FPCustom
 
         public static void Install(HarmonyLib.Harmony h)
         {
-            h.Patch(AccessTools.Method(typeof(RecoilAnim), "Play"), CoopGuard.Hm(typeof(SightReturn), nameof(Play_Pre)));
-            h.Patch(AccessTools.Method(typeof(RecoilAnim), "Update"), null, CoopGuard.Hm(typeof(SightReturn), nameof(Update_Post)));
-            h.Patch(AccessTools.Method(typeof(CamCtl), "PlayCameraShake"), null, CoopGuard.Hm(typeof(SightReturn), nameof(Shake_Post)));
+            if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(RecoilAnim), "Play"), CoopGuard.Hm(typeof(SightReturn), nameof(Play_Pre)), null, "FPCustom", "RecoilAnim.Play")) return;
+            if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(RecoilAnim), "Update"), null, CoopGuard.Hm(typeof(SightReturn), nameof(Update_Post)), "FPCustom", "RecoilAnim.Update")) return;
+            if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(CamCtl), "PlayCameraShake"), null, CoopGuard.Hm(typeof(SightReturn), nameof(Shake_Post)), "FPCustom", "CamCtl.PlayCameraShake")) return;
         }
 
         static bool Mine(RecoilAnim a)

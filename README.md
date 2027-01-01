@@ -58,20 +58,26 @@ Ten mods in one package. Install once, then turn each mod on or off in **Setting
 - Aiming right after a reload lines up with the sights at once
 
 ### New weapon mod (FPNewWeapon)
-Adds six main weapons, each with its own magazine and its own tuned gunshot.
+Adds twelve main weapons, each with its own magazine and its own tuned gunshot.
 
 | Weapon | Type | Magazine | Fire rate | Character |
 |---|---|---|---|---|
 | **UNP45** | .45 ACP submachine gun | 25 | ~600 rpm | Slow but hard-hitting, very little recoil. Slow to aim |
-| **Vityag** | 9mm submachine gun | 30 | ~720 rpm | Lowest recoil of the six and quick to aim. Lighter hits |
+| **Vityag** | 9mm submachine gun | 30 | ~720 rpm | Very low recoil and quick to aim. Lighter hits |
 | **AR75** | 5.7mm, magazine on top | 50 | ~800 rpm | Big magazine and rifle-like bullet speed. Strong recoil |
-| **SG 552** | short 5.56mm assault rifle | 30 | ~700 rpm | Hard-hitting, with the strongest recoil of the six |
+| **SG 552** | short 5.56mm assault rifle | 30 | ~700 rpm | Hard-hitting, with strong recoil |
 | **FAMS** | 5.56mm bullpup assault rifle | 30 | ~1200 rpm | Very fast fire. Lighter hits and slow to aim |
-| **PM40** | old-school 9mm submachine gun | 30 | ~450 rpm | Slow, but the hardest hit per shot of the six. Recoil climbs up and to the right. Fairly quick to aim |
+| **PM40** | old-school 9mm submachine gun | 30 | ~450 rpm | Slow, but each shot hits very hard. Recoil climbs up and to the right. Fairly quick to aim |
+| **G63** | 5.56mm assault rifle | 30 | ~750 rpm | Fairly low recoil, easy to handle |
+| **SKAR-H** | 7.62mm assault rifle | 25 | ~500 rpm | Heavy hits, strong recoil |
+| **STN** | 9mm carbine | 30 | semi-auto | Almost no recoil, very quick to aim and reload. Full auto (500 rpm) with the Flash Cone muzzle |
+| **G4** | 7.62mm battle rifle | 20 | ~550 rpm | Very heavy hits, the strongest recoil of the twelve, kicking up and to the left |
+| **SR-3V** | short 9x39mm assault rifle | 30 | ~900 rpm | Light, fast fire and quick to aim |
+| **RFV** | 7.62mm bullpup rifle | 20 | semi-auto | Very heavy hits, strong recoil. Full auto (500 rpm) with the Flash Cone muzzle |
 
-- Base rarity: Vityag is Rare, the others are Elite. Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
+- Base rarity: Vityag, SKAR-H and STN are Rare, the others are Elite. Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
 - You can sell them at any rarity, and buying one back keeps its stats
-- They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS, no grip or stock on the PM40)
+- They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS and RFV, no grip or stock on the PM40, no scope or bipod on the SR-3V)
 - New weapons are kept in `UserData\FPNewWeapon`, not in the game's save. They disappear while the mod is off or removed and come back with it. **Deleting that folder deletes the new weapons you own**
 
 ### Endless tuning mod (FPEndless)
@@ -160,20 +166,26 @@ Details: `README.txt` in the zip.
 - リロードが終わってすぐ構えても、すぐに照準が合います
 
 ### 新武器mod（FPNewWeapon）
-メイン武器を 6 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。
+メイン武器を 12 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。
 
 | 武器 | 種類 | 装弾数 | 連射速度 | 特徴 |
 |---|---|---|---|---|
 | **UNP45** | .45 ACP サブマシンガン | 25 | 約 600rpm | 連射はゆっくりでも 1 発が重く、反動はとても小さめ。構えるのは遅め |
-| **Vityag** | 9mm サブマシンガン | 30 | 約 720rpm | 反動は 6 丁で一番小さく、構えるのも速い。1 発は軽め |
+| **Vityag** | 9mm サブマシンガン | 30 | 約 720rpm | 反動がとても小さく、構えるのも速い。1 発は軽め |
 | **AR75** | 5.7mm、銃の上に寝かせるマガジン | 50 | 約 800rpm | 大容量で、弾速はライフル並み。反動は大きめ |
-| **SG 552** | 5.56mm の短いアサルトライフル | 30 | 約 700rpm | 1 発が重く、反動は 6 丁で一番大きい |
+| **SG 552** | 5.56mm の短いアサルトライフル | 30 | 約 700rpm | 1 発が重く、反動は大きめ |
 | **FAMS** | 5.56mm ブルパップ型アサルトライフル | 30 | 約 1200rpm | とても速い連射。1 発は軽めで、構えるのは遅い |
-| **PM40** | 昔ながらの 9mm サブマシンガン | 30 | 約 450rpm | 連射はゆっくりでも 1 発の威力は 6 丁で一番。反動は右上へ流れる。構えるのはやや速め |
+| **PM40** | 昔ながらの 9mm サブマシンガン | 30 | 約 450rpm | 連射はゆっくりでも 1 発の威力がとても高い。反動は右上へ流れる。構えるのはやや速め |
+| **G63** | 5.56mm アサルトライフル | 30 | 約 750rpm | 反動が小さめで扱いやすい |
+| **SKAR-H** | 7.62mm アサルトライフル | 25 | 約 500rpm | 1 発が重く、反動は大きい |
+| **STN** | 9mm カービン | 30 | セミオート | 反動がほとんどなく、構えるのもリロードも速い。フラッシュコーンを付けるとフルオート（500rpm） |
+| **G4** | 7.62mm バトルライフル | 20 | 約 550rpm | 1 発がとても重い。反動は 12 丁で一番大きく、左上へ跳ね上がる |
+| **SR-3V** | 9x39mm の短いアサルトライフル | 30 | 約 900rpm | 軽くて連射が速く、構えるのも速い |
+| **RFV** | 7.62mm ブルパップ型ライフル | 20 | セミオート | 1 発がとても重く、反動は大きめ。フラッシュコーンを付けるとフルオート（500rpm） |
 
-- 元のレアリティは Vityag がレア、ほかはエリートです。ショップで買えるほか、エンドレスの床や武器箱・ボス部屋・サバイバルの武器箱・モールの武器部屋から出ます
+- 元のレアリティは Vityag・SKAR-H・STN がレア、ほかはエリートです。ショップで買えるほか、エンドレスの床や武器箱・ボス部屋・サバイバルの武器箱・モールの武器部屋から出ます
 - どのレアリティでもショップに売れます。買い戻しても性能は変わりません
-- マズル・グリップ・サイト・レーザー・マガジン・ストックを付けられます（FAMS はストックなし、PM40 はグリップとストックなし）
+- マズル・グリップ・サイト・レーザー・マガジン・ストックを付けられます（FAMS・RFV はストックなし、PM40 はグリップとストックなし、SR-3V はスコープとバイポッドなし）
 - 新武器はゲームのセーブではなく `UserData\FPNewWeapon` に保存します。MOD をオフにしたり外したりしている間は消え、戻すと返ってきます。**このフォルダを消すと、持っている新武器はなくなります**
 
 ### エンドレス調節mod（FPEndless）
@@ -223,7 +235,7 @@ C# (MelonLoader 0.7.3 / Il2CppInterop / Harmony). Build notes: [docs/BUILD.txt](
 
 ## Credits / クレジット
 - 3D models: free models from Sketchfab (CC BY 4.0 / CC0), edited. Authors and links / 作者とリンク: [docs/CREDITS_FPCustom.txt](docs/CREDITS_FPCustom.txt), [docs/CREDITS_FPRarity.txt](docs/CREDITS_FPRarity.txt)
-- The six new weapons, main-weapon stocks and more: edited from "Low Poly Modular Weapon Bundle - Pack Alpha" by KK Models (Unity Asset Store, standard EULA; built into the mod, not shipped as model files) / 新武器 6 丁とメイン武器のストックなど: KK Models「Low Poly Modular Weapon Bundle - Pack Alpha」（Unity Asset Store、標準 EULA。MOD に組み込み、モデルのファイルとしては配布していません）
+- The new weapons, main-weapon stocks and more: edited from "Low Poly Modular Weapon Bundle - Pack Alpha" and "Pack Delta" by KK Models (Unity Asset Store, standard EULA; built into the mod, not shipped as model files) / 新武器とメイン武器のストックなど: KK Models「Low Poly Modular Weapon Bundle - Pack Alpha」「Pack Delta」（Unity Asset Store、標準 EULA。MOD に組み込み、モデルのファイルとしては配布していません）
 - Some models are edited versions of the game's own models / 一部のモデルは、ゲームのモデルを加工したものです
 - Made with the help of AI (Claude) / AI（Claude）の支援で作成
 

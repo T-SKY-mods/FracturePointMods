@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -65,6 +65,7 @@ namespace FPModOption
             TestMode.Update();
             try { ModTab.Tick(); } catch (Exception e) { Core.LogOnce("modtab", "[modtab] tick failed: " + e); }
             Slide.Tick();
+            try { ReloadShape.Tick(); } catch (Exception e) { Core.LogOnce("shape", "[shape] tick failed: " + e.Message); }
             try { ReloadSpeed.Tick(); } catch (Exception e) { Core.LogOnce("reloadtick", "[reload] tick failed: " + e); }
             if (!GameVersion.Disabled) try { AdsSpeed.Tick(); } catch (Exception e) { Core.LogOnce("ads", "[ads] tick failed: " + e.Message); }
         }
@@ -106,7 +107,11 @@ namespace FPModOption
         }
 
         static readonly HashSet<string> _once = new();
-        public static void LogOnce(string key, string msg) { if (_once.Add(key)) Log(msg); }
+        public static void LogOnce(string key, string msg)
+        {
+            if (!_once.Add(key)) return; Log(msg);
+            if (GameVersion.Untested && (msg.Contains("fail") || msg.Contains("Exception") || msg.Contains("ERROR"))) GameVersion.Note("while playing: " + msg.Split('\n')[0].Trim());   // 初めてのビルドで遊んでいる間の失敗も compat.txt に残す
+        }
 
         // ゲームの言語が日本語か（日本語以外は英語で出す）
         public static bool Ja

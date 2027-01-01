@@ -141,7 +141,7 @@ namespace FPMall
         static int OfficeModuleCount() { var c = Resources.FindObjectsOfTypeAll<Il2CppDungeonArchitect.Builders.Snap.SnapConfig>().FirstOrDefault(x => x != null && x.gameObject.name == "DungeonSnapOffice"); return c?.Modules?.Length ?? -1; }
 
         static LevelElevator Start => Core.FindAll<LevelElevator>().FirstOrDefault(e => e.LevelBuilder != null);
-        static void MoveUp()
+        internal static void MoveUp()
         {
             var fps = Refs.Fps; var el = Start;
             if (el == null || fps == null) { Log("no elevator"); return; }
@@ -150,7 +150,7 @@ namespace FPMall
             if (b != null) b.Interact(); else el.MoveToNextFloor();
         }
 
-        static void Rebuild(uint seed)
+        internal static void Rebuild(uint seed)
         {
             var el = Start; var d = el?.LevelBuilder;
             if (d == null) { Log("no dungeon"); return; }

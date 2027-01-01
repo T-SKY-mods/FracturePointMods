@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FPModOption;
 using HarmonyLib;
 using UnityEngine;
@@ -54,11 +54,11 @@ namespace FPCustom
         {
             try
             {
-                h.Patch(AccessTools.Method(typeof(IkState), "OnEvaluatePose"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Ik_Pre)));
-                h.Patch(AccessTools.Method(typeof(DemoWeapon), "OnEquip"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Equip_Pre)));
-                h.Patch(AccessTools.Method(typeof(AdsState), "OnGameThreadUpdate"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Ads_Pre)));
-                h.Patch(AccessTools.Method(typeof(AdsState), "InitializeState"), null, FPModOption.CoopGuard.Hm(typeof(Stance), nameof(AdsInit_Post)));
-                h.Patch(AccessTools.Method(typeof(Il2Cpp.FPSFireManager), "Fire", new[] { typeof(UnityEngine.Transform) }), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Pre)), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Post)));
+                if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(IkState), "OnEvaluatePose"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Ik_Pre)), null, "FPCustom", "IkState.OnEvaluatePose")) return;
+                if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(DemoWeapon), "OnEquip"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Equip_Pre)), null, "FPCustom", "DemoWeapon.OnEquip")) return;
+                if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(AdsState), "OnGameThreadUpdate"), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Ads_Pre)), null, "FPCustom", "AdsState.OnGameThreadUpdate")) return;
+                if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(AdsState), "InitializeState"), null, FPModOption.CoopGuard.Hm(typeof(Stance), nameof(AdsInit_Post)), "FPCustom", "AdsState.InitializeState")) return;
+                if (!FPModOption.SafePatcher.Raw(h, AccessTools.Method(typeof(Il2Cpp.FPSFireManager), "Fire", new[] { typeof(UnityEngine.Transform) }), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Pre)), FPModOption.CoopGuard.Hm(typeof(Stance), nameof(Fire_Post)), "FPCustom", "Il2Cpp.FPSFireManager.Fire")) return;
                 Patched = true;
             }
             catch (Exception e) { Main.Log("[stance] patch failed: " + e.Message); FPModOption.SafePatcher.Track("FPCustom", "Stance", e.GetType().Name); }

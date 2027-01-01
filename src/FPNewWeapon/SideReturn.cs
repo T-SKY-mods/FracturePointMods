@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FPModOption;
 using UnityEngine;
 using DemoWeapon = Il2CppDemo.Scripts.Runtime.Item.Weapon;
@@ -10,7 +10,7 @@ namespace FPNewWeapon
     //   左右対称の銃は平均 0 なので目立たないが、PM40 は 1 マガジンで何十度もずれた（ユーザー指摘 2026-12-29）。左右対称の銃は本編のまま
     internal static class SideReturn
     {
-        const float Lean = 0.5f;            // 横の範囲の平均（度/発）がこれを超える銃だけ。本編で一番寄っている PP-41 は 0.35
+        const float Lean = 0.14f;           // 横の範囲の平均（度/発）がこれを超える新武器だけ（2026-12-31 に全武器へ独自のくせを付けたので 0.5 から下げた）
         internal static bool Off;           // テスト用（直す前と比べる）
         static float _start, _x; static bool _go;
 

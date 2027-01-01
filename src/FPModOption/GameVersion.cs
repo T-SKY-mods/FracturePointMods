@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -70,11 +70,26 @@ namespace FPModOption
             if (!Simulated) File.WriteAllText(seen, BuildGuid);
         }
 
+        // compat.txt に後から分かったことを足す
+        static readonly List<string> _notes = new();
+        public static void Note(string s) { if (_notes.Contains(s)) return; _notes.Add(s); if (_reported) try { File.AppendAllLines(Path.Combine(Core.Dir, "compat.txt"), new[] { s }); } catch { } }
+        // Mod がまるごと止まった（登録の失敗・例外）。必ず画面で知らせる
+        public static void ModOff(string id, string why) { Core.Log($"[version] {id} OFF: {why}"); SafePatcher.Track(id, "whole mod", why); AddDegraded(id); }
+        // 確認済みのビルドでも入らない差し替え（前からの既知）
+        static readonly HashSet<string> KnownMissing = new() { "FPController.OnChangeWeapon", "FPController.OnNextWeapon", "FPController.OnCrouch", "FPSController.OnChangeWeapon", "FPSController.OnNextWeapon", "FPSController.OnCrouch" };
+        static string ModName(string id, bool ja) { var m = Settings.Known.FirstOrDefault(x => x.Id == id); return m == null ? null : ja ? m.NameJa : m.NameEn; }
+
         // 全 Mod の準備が終わったら一度だけ、動かなくなった所を UserData/FPModOption/compat.txt に書く（更新の対応で最初に見るファイル）
         static bool _reported;
         public static void WriteReport()
         {
             if (_reported) return; _reported = true;
+            // 初めてのビルド：使っている物が無くなっていないかを調べ、何かが入らなかった Mod の名前を画面でも知らせる
+            if (Untested && !Disabled)
+            {
+                try { CompatScan.Run(); } catch (Exception e) { Core.Log("[compat] scan failed: " + e.Message); }
+                foreach (var g in SafePatcher.Failed.Where(f => !KnownMissing.Contains(f.Name)).GroupBy(f => f.Mod)) if (ModName(g.Key, true) != null) AddDegraded(g.Key);
+            }
             try
             {
                 var l = new List<string>
@@ -82,7 +97,7 @@ namespace FPModOption
                     $"game build {BuildGuid} / mods checked with {TestedVersion.BuildGuid} (Steam {TestedVersion.SteamBuildId}): {(Untested ? "UNTESTED" : "same")}",
                     Disabled ? "ALL MODS OFF: " + DisabledReason : "mods on", $"game functions hooked: {SafePatcher.Installed}, not hooked: {SafePatcher.Failed.Count}",
                 };
-                l.AddRange(SafePatcher.Failed.Select(f => $"  {f.Mod}: {f.Name} ({f.Why})")); l.AddRange(_degraded.Select(d => "feature off: " + English(d)));
+                l.AddRange(SafePatcher.Failed.Select(f => $"  {f.Mod}: {f.Name} ({f.Why})")); l.AddRange(_degraded.Select(d => "feature off: " + English(d))); l.AddRange(_notes);
                 File.WriteAllLines(Path.Combine(Core.Dir, "compat.txt"), l); Core.Log("[compat] " + string.Join(" | ", l.Take(3)));
             }
             catch (Exception e) { Core.Log("[compat] report failed: " + e.Message); }
@@ -102,12 +117,13 @@ namespace FPModOption
             ["エンドレスのボス部屋"] = "endless boss floors", ["サイト"] = "optics", ["ホロサイト"] = "holo sight",
             ["スライディングの調整"] = "slide changes", ["ハンドガンの動き"] = "handgun movement", ["売値の補正"] = "sell price", ["拾う時の性能表示"] = "stats on pickup",
             ["熟練度のキル計測"] = "mastery kill counting", ["熟練度画面"] = "mastery page", ["熟練度画面の Esc で戻る"] = "Esc on the mastery page",
-            ["リロード速度"] = "reload speed", ["武器の性能の反映"] = "weapon stats", ["レアリティmod"] = "rarity mod", ["ヒットマーカー"] = "hit marker", ["射撃場のマネキン"] = "range mannequins", ["イーグルのダメージ補正"] = "Eagle damage fix",
+            ["リロード速度"] = "reload speed", ["リロードの動き"] = "reload shortcuts", ["武器の性能の反映"] = "weapon stats", ["レアリティmod"] = "rarity mod", ["ヒットマーカー"] = "hit marker", ["射撃場のマネキン"] = "range mannequins", ["イーグルのダメージ補正"] = "Eagle damage fix",
             ["テスト用の模擬停止"] = "simulated failure (test)", ["保管庫・インベントリの性能表示"] = "stats popup on the stash / inventory screen",
         };
 
         static string English(string name)
         {
+            if (ModName(name, false) is { } mn) return mn;
             if (EnglishNames.TryGetValue(name, out var en)) return en;
             if (name.StartsWith("サイト（")) return "optics (" + name.Substring(4).TrimEnd('）').Replace("、", ", ") + ")";   // 武器名はそのまま
             return name.Any(c => c >= 0x3040) ? "other features" : name;   // 英語名の無いもの（日本語のまま出さない）
@@ -123,7 +139,7 @@ namespace FPModOption
                 {
                     _degradedNotified = _degraded.Count;
                     var msg = Core.Ja
-                        ? "MOD: ゲーム更新の影響で一部機能が停止中（" + string.Join("、", _degraded) + "）"
+                        ? "MOD: ゲーム更新の影響で一部機能が停止中（" + string.Join("、", _degraded.Select(d => ModName(d, true) ?? d)) + "）"
                         : "MOD: some features are off after a game update (" + string.Join(", ", _degraded.Select(English)) + ")";
                     try { dn.NotifyWithColor(msg, new Color(1f, 0.6f, 0.2f)); } catch { }
                 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using FPModOption;
@@ -32,7 +32,7 @@ namespace FPCustom
         const int StockRecoil = 9;                   // M93R ストックのハンドガンの反動の見本：SP-320
         public const float MagMult = 1.5f;           // 拡張マガジン：容量
         public const float LoadSpeed = 0.85f;        // 拡張マガジン・ファストマグ：弾込め速度
-        public const float FastReload = 1.2f;        // ファストマグ：リロード速度
+        public const float FastReload = 1.5f; /* 2026-12-31 ユーザー指定（全武器） */       // ファストマグ：リロード速度
         public const float ChestMult = 2f;           // スイスのスコープ：胸の倍率を 2 倍に（敵の胸は 1.3〜1.8 倍。頭は 55 倍が大半）
         public const int CompShots = 5;              // コンペンセイター：引き金を引いてから何発目までコントロールが上がるか
         public static readonly float CompBonus = Old(20f);   // コンペンセイター：その間のコントロール（7）
@@ -116,7 +116,7 @@ namespace FPCustom
             foreach (var id in new[] { "ext_mag", "p_ext_mag" })
                 D(id, new[] { (Stat.Control, Old(5f)) }, ("マガジン容量1.5倍", "Magazine capacity x1.5", true), ("弾込め速度-15%", "Loading speed -15%", false));
             foreach (var id in new[] { "fast_mag", "p_fast_mag" })
-                D(id, new[] { (Stat.Ergo, 8f) }, ("リロード速度+20%", "Reload speed +20%", true), ("弾込め速度-15%", "Loading speed -15%", false));
+                D(id, new[] { (Stat.Ergo, 8f) }, ($"リロード速度+{(FastReload - 1f) * 100f:0}%", $"Reload speed +{(FastReload - 1f) * 100f:0}%", true), ("弾込め速度-15%", "Loading speed -15%", false));
             if (Catalog.NoSight.Effects.Count == 0) Catalog.NoSight.Effects.Add((Stat.Ergo, NoSightErgo));
             D("swiss_scope", new[] { (Stat.Ergo, -20f) }, ("胸の倍率アップ", "Chest multiplier up", true));
             D("bipod", new[] { (Stat.Control, -5f) }, ($"しゃがみ中コントロール+{BipodControl:0}", $"Control +{BipodControl:0} while crouching", true));
@@ -163,6 +163,10 @@ namespace FPCustom
         static DemoWeapon M16() => Tracker.ItemById(M16Id)?.Weapon?.gameObject?.GetComponent<DemoWeapon>();
         public static string BurstForTest(DemoWeapon w) => w == null ? "" : $"mode={w._fireMode} burst={w.supportsBurst}x{w.burstLength} rpm={w.fireRate:0} m16={M16()?.supportsBurst}x{M16()?.burstLength}@{M16()?.fireRate:0}";
 
+        // STN（セミオートだけ）のフラッシュコーン：連射速度アップの代わりにフルオート 500RPM（2026-12-31 ユーザー指定）
+        static bool SemiOnly(int id) => id is 90009 or 90012;   // STN・RFV（RFV も同じ効果に。2026-12-31 ユーザー指定）
+        static bool ConeAuto(int id) => SemiOnly(id) && Has(id, "flash_cone");
+
         static bool G18Stock(Att a, int weaponId) => a?.Id == "p_stock" && weaponId == G18C;
 
         public static IEnumerable<(Stat Stat, float Value)> Stats(Att a, int weaponId)
@@ -175,6 +179,7 @@ namespace FPCustom
         {
             if (a == null) yield break;
             if (a.Id == "arrowhead" && weaponId == SniperArrow) yield return ("胸へのダメージはヘッドショットと同じ倍率", "Chest damage same as headshot", true);
+            if (a.Id == "flash_cone" && SemiOnly(weaponId)) { yield return ("フルオート500RPM", "Full auto 500 RPM", true); yield break; }
             foreach (var n in a.Notes)
                 yield return G18Stock(a, weaponId) && n.En.StartsWith("Full auto") ? ("連射速度-50%", "Fire rate -50%", true) : n;
         }
@@ -252,7 +257,7 @@ namespace FPCustom
             AdsSpeed.ExtraErgo = id => Deltas(id).Ergo + (Has(id, "stubby_grip") && Moving() ? StubbyMoveErgo : 0f)   // スタビーグリップ：歩く・走る・スライディング中は構えが速い
                 + (Has(id, PointAtts) ? (PointTarget(id) ? PointErgo : NormalErgo) : 0f)                        // ワイヤーストック：構える先（ポイントエイム・通常のエイム）で
                 + (MoeOn(id) ? MoeErgo : 0f);                                                                      // MOE：リロードの後
-            Link.RpmShown = (id, rpm) => (Has(id, "p_stock") && Catalog.IsPistol(id) ? (id == G18C ? rpm * G18Rate : StockRpm) : Burst(id) && M16() is { } m16 ? m16.fireRate : rpm) * (Has(id, "flash_cone") ? BoosterRate : 1f) * HeavyRateOf(id);
+            Link.RpmShown = (id, rpm) => (Has(id, "p_stock") && Catalog.IsPistol(id) ? (id == G18C ? rpm * G18Rate : StockRpm) : Burst(id) && M16() is { } m16 ? m16.fireRate : ConeAuto(id) ? StockRpm : rpm) * (Has(id, "flash_cone") && !ConeAuto(id) ? BoosterRate : 1f) * HeavyRateOf(id);
             Link.DamageShown = (id, dmg) => (dmg + DamageAdd(id)) * DamageMult(id);
             Link.SyncMags = SyncMags;
             Link.ExtMagsForTest = on =>
@@ -287,8 +292,7 @@ namespace FPCustom
             Patch(h, typeof(DemoWeapon), "OnReload", null, nameof(Reload_Post));
             Patch(h, typeof(DemoWeapon), "OnActionEnded", null, nameof(ActionEnded_Post));
             // MCX：ダッシュ中にリロードを始められる（ゲームは走っている間はリロードを受け付けない）、リロード中も走り続けられる（走る条件＝何もしていない）
-            SprintReloadPatched = Patch(h, typeof(Il2CppDemo.Scripts.Runtime.Character.FPSController), "OnReload", nameof(FpsReload_Pre), nameof(FpsReload_Post))
-                & Patch(h, typeof(Il2CppDemo.Scripts.Runtime.Character.FPSController), "_InitializeMovement_b__68_4", null, nameof(SprintCondition_Post));
+            SprintReloadPatched = Patch(h, typeof(Il2CppDemo.Scripts.Runtime.Character.FPSController), "OnReload", nameof(FpsReload_Pre), nameof(FpsReload_Post));
             // MCX・MOE の弾込めのキーは止めない（2026-11-23：遅くなるだけ。ButtonLoad_Post が時間を延ばす）
 
             Patch(h, typeof(DemoWeapon), "OnEquip", null, nameof(OnEquip_Post));
@@ -318,8 +322,7 @@ namespace FPCustom
             {
                 var m = AccessTools.Method(t, name);
                 if (m == null) { Main.Log($"[effect] {t.Name}.{name} not found"); FPModOption.SafePatcher.Track("FPCustom", $"{t.Name}.{name}", "not found"); return false; }
-                h.Patch(m, pre == null ? null : FPModOption.CoopGuard.Hm(typeof(Effects), pre), post == null ? null : FPModOption.CoopGuard.Hm(typeof(Effects), post));
-                return true;
+                return FPModOption.SafePatcher.Raw(h, m, pre == null ? null : FPModOption.CoopGuard.Hm(typeof(Effects), pre), post == null ? null : FPModOption.CoopGuard.Hm(typeof(Effects), post), "FPCustom", $"{t.Name}.{name}");
             }
             catch (Exception e) { Main.Log($"[effect] patch {t.Name}.{name} failed: {e.Message}"); FPModOption.SafePatcher.Track("FPCustom", $"{t.Name}.{name}", e.GetType().Name); return false; }
         }
@@ -336,9 +339,11 @@ namespace FPCustom
             // M93R ストック：フルオート 500RPM（もともとフルオートの G-18C は連射速度が半分）。外したら元の撃ち方に戻す
             bool stock = Has(id, "p_stock");
             Stance.Apply(dw, id);
-            dw.supportsAuto = pdw.supportsAuto || stock;
+            bool cone = ConeAuto(id);
+            dw.supportsAuto = pdw.supportsAuto || stock || cone;
             if (stock) dw.fireRate = id == G18C ? dw.fireRate * G18Rate : StockRpm;
-            if (stock) dw._fireMode = FireMode.Auto;
+            if (cone) dw.fireRate = StockRpm;
+            if (stock || cone) dw._fireMode = FireMode.Auto;
             // VP70 ストック：M16 の 3 点バースト（発数・連射速度を M16 から）。外したらゲームの値に
             bool burst = Burst(id);
             dw.supportsBurst = pdw.supportsBurst || burst;
@@ -350,7 +355,7 @@ namespace FPCustom
                 dw._fireMode = FireMode.Burst;
             }
             else if (!dw.supportsBurst && dw._fireMode == FireMode.Burst) dw._fireMode = FireMode.Semi;
-            if (Has(id, "flash_cone")) dw.fireRate *= BoosterRate;
+            if (Has(id, "flash_cone") && !cone) dw.fireRate *= BoosterRate;
             dw.fireRate *= HeavyRateOf(id);
             // ダメージ（リニアコンペンセイター）：レアリティmod が当てた値に掛ける
             if (inst.GetComponentInChildren<Il2CppBallistics.Weapon>(true) is { } bw)
@@ -462,7 +467,7 @@ namespace FPCustom
                 if (id >= 0) Flash(__instance, (Has(id, "suppressor", "p_suppressor") && !Catalog.IsFactory(Store.Equipped(id, Cat.Muzzle), id)) || (Has(id, "pd90_supp", "p_pd90_supp") && id != 34) || Has(id, "flash_hider", "p_flash_hider"));
                 // 装備のときゲームは武器ごとに覚えた撃ち方（PlayerPrefs「名前+FireMode」）に戻す（CV-1 は "semi" が残っている）。
                 // M93R ストックならフルオートに。フルオートの無い武器に "auto" が残っていたらセミに
-                bool stock = id >= 0 && Has(id, "p_stock");
+                bool stock = id >= 0 && (Has(id, "p_stock") || ConeAuto(id));
                 var want = stock ? FireMode.Auto : id >= 0 && Burst(id) ? FireMode.Burst
                     : !__instance.supportsAuto && __instance._fireMode == FireMode.Auto ? FireMode.Semi
                     : !__instance.supportsBurst && __instance._fireMode == FireMode.Burst ? FireMode.Semi : __instance._fireMode;
@@ -636,7 +641,7 @@ namespace FPCustom
 
         static void Reload_Post(DemoWeapon __instance, bool __result)
         {
-            if (__result) _reloadWeapon = __instance.Pointer;
+            if (__result) { _reloadWeapon = __instance.Pointer; AllowSprint(__instance); }
         }
 
         static void ActionEnded_Post(DemoWeapon __instance)
@@ -681,17 +686,21 @@ namespace FPCustom
             catch { }
         }
 
-        // 走る条件（ゲーム：何もしていないとき）。MCX のリロード中は走ってよい
-        static void SprintCondition_Post(ref bool __result)
+        // 走る条件（ゲーム：何もしていないとき）。MCX のリロード中は走ってよい。
+        //   ゲームが条件を入れておく項目（_sprintActionCondition）を、同じ条件＋MCX の物に替える。前は自動で付いた名前の関数（b__68_4）を差し替えていて、
+        //   伏せる・滑るの条件と本体が同じで一緒に変わる恐れがあり、更新で名前も変わりやすかった（2026-12-31）
+        static Il2CppDemo.Scripts.Runtime.Character.FPSMovement.ActionConditionDelegate _sprintOk; static IntPtr _sprintOf;
+        static void AllowSprint(DemoWeapon w)
         {
-            if (__result) return;
             try
             {
-                Active(out int id);
-                if (Has(id, "stock_mcx") && Reloading()) __result = true;
+                var mv = Refs.Fps?._movementComponent; if (mv == null || _sprintOf == mv.Pointer && _sprintOk != null && mv._sprintActionCondition?.Pointer == _sprintOk.Pointer || !Has(Weapons.IdOf(w), "stock_mcx")) return;
+                var old = mv._sprintActionCondition; if (old == null) return;
+                _sprintOk = (Func<bool>)(() => old.Invoke() || SprintAnyway()); _sprintOf = mv.Pointer; mv._sprintActionCondition = _sprintOk;
             }
-            catch { }
+            catch (Exception e) { Core.LogOnce("mcxsprint", "[effect] MCX sprint condition failed: " + e.Message); }
         }
+        static bool SprintAnyway() { try { if (FPModOption.CoopGuard.Off) return false; Active(out int id); return Has(id, "stock_mcx") && Reloading(); } catch { return false; } }
 
         // ---------- バイポッド：しゃがんでいる間 ----------
         static bool Crouching;

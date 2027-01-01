@@ -51,7 +51,7 @@ namespace FPCustom
             [37] = new[] { "p_suppressor", "p_pd90_supp", "p_compensator", "p_tjs", "p_arrowhead", "p_linear_comp", "p_flash_hider", "p_stock", "p_poly_stock", "p_wood_stock", "p_frame_stock", "p_flux_stock", "p_dot", "p_light", "p_laser", "p_laser_blue", "p_laser_green", "p_ext_mag", "p_fast_mag" },           // F-57（サプレッサーは最初から付いている。外せる。ハンマーの無い形なので VP70 ストックも）
         };
         // 見た目の位置を確かめた Update 23 の武器
-        public static readonly HashSet<int> Fitted = new() { 30, 31, 32, 33, 34, 35, 36, 37, 90001, 90002, 90003, 90004, 90005, 90006 };
+        public static readonly HashSet<int> Fitted = new() { 30, 31, 32, 33, 34, 35, 36, 37, 90001, 90002, 90003, 90004, 90005, 90006, 90007, 90008, 90009, 90010, 90011, 90012 };
 
         // レーザーの色違い（色相だけ。明るさ・濃さはゲームの赤の光線のまま）
         public static readonly UnityEngine.Color BlueBeam = new(0.10f, 0.35f, 1f), GreenBeam = new(0.15f, 1f, 0.20f);
@@ -97,7 +97,7 @@ namespace FPCustom
             new Att { Id = "stock_prs",     Cat = Cat.Stock,    Ja = "PRSストック",           En = "PRS stock",        Source = Source.Asset },
             new Att { Id = "stock_sba3",    Cat = Cat.Stock,    Ja = "SBA3ストック",          En = "SBA3 stock",       Source = Source.Asset },
             new Att { Id = "stock_moe",     Cat = Cat.Stock,    Ja = "MOEストック",           En = "MOE stock",        Source = Source.Asset },
-            new Att { Id = "stock_glcore", Cat = Cat.Stock,   Ja = "GL-COREストック", En = "GL-CORE stock", Source = Source.Asset },   // KK の Stock_7（名前はユーザー指定 2026-12-22）
+            new Att { Id = "stock_glcore", Cat = Cat.Stock,   Ja = "GL-COREストック", En = "GL-CORE stock", Source = Source.Asset, Factory = new[] { 90009 } /* STN は最初から（見た目は STN のストック。2026-12-31 ユーザー指定） */ },   // KK の Stock_7（名前はユーザー指定 2026-12-22）
             new Att { Id = "ext_mag",       Cat = Cat.Mag,      Ja = "拡張マガジン",          En = "Extended mag",     Source = Source.StatsOnly },
             new Att { Id = "fast_mag",      Cat = Cat.Mag,      Ja = "ファストマグ",          En = "Fast mag",         Source = Source.StatsOnly },
 
@@ -153,7 +153,7 @@ namespace FPCustom
 
         // その武器に付けられるもの（見た目の確認が済むまでは、メイン武器用・ハンドガン用の全部）
         // 実物で付けられる部品の一覧（Realistic）に入っているか（一覧の無い武器はいつも true）
-        public static bool Allowed(int weaponId, Att a) => !Realistic.TryGetValue(weaponId, out var ok) || ok.Contains(a.Id);
+        public static bool Allowed(int weaponId, Att a) => (!Realistic.TryGetValue(weaponId, out var ok) || ok.Contains(a.Id)) && (IsFactory(a, weaponId) || a.Cat != Cat.Sight || Optics.Get(a) is not { } o || !o.NotOn.Contains(weaponId));
 
         public static List<Att> For(int weaponId, Cat cat)
         {
@@ -166,7 +166,8 @@ namespace FPCustom
         }
 
         // 「なし」にできるか。アイアンサイトの無い武器（ACE-31・Hunter-32）はサイトを外すと狙えないので外せない（別のサイトへの付け替えはできる）
-        public static bool CanRemove(int weaponId, Cat cat) => cat != Cat.Sight || Sights.HasIron(weaponId);
+        //   STN（90009）：ストックは「なし」にできない（最初から付いているのが銃の自前のストック。2026-12-31 ユーザー指定）
+        public static bool CanRemove(int weaponId, Cat cat) => cat == Cat.Stock ? weaponId != 90009 : cat != Cat.Sight || Sights.HasIron(weaponId);
 
         public static bool IsFactory(Att a, int weaponId) => a != null && a.Factory.Contains(weaponId);
 

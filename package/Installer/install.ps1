@@ -19,90 +19,90 @@ $Models    = 'FPRarity', 'FPCustom', 'FPExtraMaps'
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 
-Write-Host 'Fracture Point MODs 1.12.1 installer' -ForegroundColor White
+Write-Host 'Fracture Point MODs 1.13.0 installer' -ForegroundColor White
 
 # --- 1. game folder ---
 $GameDir = Resolve-GameDir $GameDir
 if ($DetectOnly) { return }
 
 if (Get-Process -Name 'Fracture Point Release' -ErrorAction SilentlyContinue) { throw 'The game is running. Please quit it from the menu and run the installer again.' }
-foreach ($m in $Mods) { if (-not (Test-Path (Join-Path $Pkg "Mods\$m.dll"))) { throw "Missing package file: Mods\$m.dll (extract the whole zip first)" } }
-foreach ($m in $Models) { if (-not (Test-Path (Join-Path $Pkg "UserData\$m\models"))) { throw "Missing package file: UserData\$m\models (extract the whole zip first)" } }
+foreach ($m in $Mods) { if (-not (Has (Join-Path $Pkg "Mods\$m.dll"))) { throw "Missing package file: Mods\$m.dll (extract the whole zip first)" } }
+foreach ($m in $Models) { if (-not (Has (Join-Path $Pkg "UserData\$m\models"))) { throw "Missing package file: UserData\$m\models (extract the whole zip first)" } }
 
 # --- 2. backup ---
 Step 'Backing up your game save'
-$bk = Join-Path ([Environment]::GetFolderPath('MyDocuments')) ("FPMods_backup\" + (Get-Date -Format 'yyyyMMdd_HHmmss'))
-New-Item -ItemType Directory -Force $bk | Out-Null
-if (Test-Path $SaveDir) { Copy-Item -Recurse $SaveDir (Join-Path $bk 'LocalLow') }
-cmd /c "reg export `"$RegKey`" `"$bk\PlayerPrefs.reg`" /y >nul 2>&1"
+$bk = New-BackupDir $GameDir
+if (Has $SaveDir) { Copy-Item -Recurse -LiteralPath $SaveDir (Join-Path $bk 'LocalLow') }
+$reg = Export-Key $RegKey "$bk\PlayerPrefs.reg"
 # mod data (everything except models and logs)
 foreach ($m in $Mods) {
     $d = Join-Path $GameDir "UserData\$m"
-    if (-not (Test-Path $d)) { continue }
-    $files = @(Get-ChildItem $d -File -Recurse | Where-Object { $_.FullName -notmatch '\\models\\' -and $_.Extension -ne '.log' })
+    if (-not (Has $d)) { continue }
+    $files = @(Get-ChildItem -LiteralPath $d -File -Recurse | Where-Object { $_.FullName -notmatch '\\models\\' -and $_.Extension -ne '.log' })
     foreach ($f in $files) {
         $rel = $f.FullName.Substring($d.Length + 1)
         $out = Join-Path $bk "UserData\$m\$rel"
-        New-Item -ItemType Directory -Force (Split-Path -Parent $out) | Out-Null
-        Copy-Item $f.FullName $out
+        New-Dir ([IO.Path]::GetDirectoryName($out))
+        Copy-Item -LiteralPath $f.FullName $out
     }
 }
 Ok "Backup: $bk"
+if ($reg -eq 'failed') { Warn 'The part of the save in the registry (game settings) could NOT be backed up. The mods do not change it; the rest was backed up.' }
 
 # --- 3. MelonLoader ---
 Step 'MelonLoader'
-$mlInstalled = (Test-Path (Join-Path $GameDir 'version.dll')) -and (Test-Path (Join-Path $GameDir 'MelonLoader\net6\MelonLoader.dll'))
+$mlInstalled = (Has (Join-Path $GameDir 'version.dll')) -and (Has (Join-Path $GameDir 'MelonLoader\net6\MelonLoader.dll'))
 $marker = Join-Path $GameDir 'UserData\FPModOption\melonloader_installed_by_fpmods.txt'
 if ($mlInstalled) {
-    $mlVer = (Get-Item (Join-Path $GameDir 'MelonLoader\net6\MelonLoader.dll')).VersionInfo.FileVersion
+    $mlVer = (Get-Item -LiteralPath (Join-Path $GameDir 'MelonLoader\net6\MelonLoader.dll')).VersionInfo.FileVersion
     Ok "Already installed (kept as is). Version: $mlVer"
     if ($mlVer -and ([version]($mlVer -replace '[^0-9.].*$', '')) -lt [version]'0.7.3') {
         Warn 'These mods are made for MelonLoader 0.7.3. If the game does not start, update MelonLoader to 0.7.3.'
     }
 }
 else {
-    $zip = Join-Path $env:TEMP 'MelonLoader.x64.v0.7.3.zip'
+    $zip = Join-Path (Get-TempDir $bk) 'MelonLoader.x64.v0.7.3.zip'
     Write-Host '   Downloading MelonLoader 0.7.3 from GitHub (about 20 MB)...'
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest -Uri $MlUrl -OutFile $zip -UseBasicParsing
-    $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
-    if ($hash -ne $MlSha256) { Remove-Item -Force $zip; throw "MelonLoader download check failed (SHA256 $hash). Please install it manually (see README)." }
-    Expand-Archive -Path $zip -DestinationPath $GameDir -Force
-    Remove-Item -Force $zip
+    $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
+    if ($hash -ne $MlSha256) { Remove-Item -Force -LiteralPath $zip; throw "MelonLoader download check failed (SHA256 $hash). Please install it manually (see README)." }
+    Expand-Zip $zip $GameDir
+    Remove-Item -Force -LiteralPath $zip
     # この installer が入れた印（Uninstall (also MelonLoader).bat は、印があるときだけ MelonLoader を消す）
-    New-Item -ItemType Directory -Force (Split-Path -Parent $marker) | Out-Null
-    Set-Content -Path $marker -Value 'MelonLoader 0.7.3 was installed by the Fracture Point MODs installer.' -Encoding ascii
+    New-Dir ([IO.Path]::GetDirectoryName($marker))
+    Set-Content -LiteralPath $marker -Value 'MelonLoader 0.7.3 was installed by the Fracture Point MODs installer.' -Encoding ascii
     Ok 'Installed MelonLoader 0.7.3.'
 }
 
 # --- 4. mod files ---
 Step 'Installing the mods'
-New-Item -ItemType Directory -Force (Join-Path $GameDir 'Mods') | Out-Null
+New-Dir (Join-Path $GameDir 'Mods')
 # renamed mod: the mall map mod was FPMall, now FPExtraMaps. Remove the old DLL (both would run) and move its folder (settings).
 $old = Join-Path $GameDir 'Mods\FPMall.dll'
-if (Test-Path $old) { Remove-Item -Force $old; Ok 'Removed the old Mods\FPMall.dll (renamed to FPExtraMaps)' }
+if (Has $old) { Remove-Item -Force -LiteralPath $old; Ok 'Removed the old Mods\FPMall.dll (renamed to FPExtraMaps)' }
 $oldData = Join-Path $GameDir 'UserData\FPMall'; $newData = Join-Path $GameDir 'UserData\FPExtraMaps'
-if (Test-Path $oldData) {
-    if (-not (Test-Path $newData)) { Move-Item $oldData $newData }
-    else { foreach ($e in Get-ChildItem -Force $oldData) { $to = Join-Path $newData $e.Name; if (-not (Test-Path $to)) { Move-Item $e.FullName $to } } ; if (-not (Get-ChildItem -Force $oldData)) { Remove-Item $oldData } }
+if (Has $oldData) {
+    if (-not (Has $newData)) { Move-Item -LiteralPath $oldData $newData }
+    else { foreach ($e in Get-ChildItem -Force -LiteralPath $oldData) { $to = Join-Path $newData $e.Name; if (-not (Has $to)) { Move-Item -LiteralPath $e.FullName $to } } ; if (-not (Get-ChildItem -Force -LiteralPath $oldData)) { Remove-Item -LiteralPath $oldData } }
     Ok 'Moved UserData\FPMall to UserData\FPExtraMaps'
 }
 foreach ($m in $Mods) {
-    Copy-Item -Force (Join-Path $Pkg "Mods\$m.dll") (Join-Path $GameDir "Mods\$m.dll")
+    Copy-Item -Force -LiteralPath (Join-Path $Pkg "Mods\$m.dll") (Join-Path $GameDir "Mods\$m.dll")
     Ok "Mods\$m.dll"
 }
 foreach ($m in $Models) {
     $dst = Join-Path $GameDir "UserData\$m\models"
-    New-Item -ItemType Directory -Force (Split-Path -Parent $dst) | Out-Null
-    if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
-    Copy-Item -Recurse (Join-Path $Pkg "UserData\$m\models") $dst
+    New-Dir ([IO.Path]::GetDirectoryName($dst))
+    if (Has $dst) { Remove-Item -Recurse -Force -LiteralPath $dst }
+    Copy-Item -Recurse -LiteralPath (Join-Path $Pkg "UserData\$m\models") $dst
     Ok "UserData\$m\models"
 }
 # zip から出したファイルの「インターネットから来た」印を外す（Windows の警告で読み込みが止まらないように）
-foreach ($m in $Mods) { Unblock-File -Path (Join-Path $GameDir "Mods\$m.dll") -ErrorAction SilentlyContinue }
-foreach ($m in $Models) { Get-ChildItem (Join-Path $GameDir "UserData\$m\models") -File -Recurse | Unblock-File -ErrorAction SilentlyContinue }
-$keptSwitches = Test-Path (Join-Path $GameDir 'UserData\FPModOption\settings.json')
+foreach ($m in $Mods) { Unblock-File -LiteralPath (Join-Path $GameDir "Mods\$m.dll") -ErrorAction SilentlyContinue }
+foreach ($m in $Models) { Get-ChildItem -LiteralPath (Join-Path $GameDir "UserData\$m\models") -File -Recurse | ForEach-Object { Unblock-File -LiteralPath $_.FullName -ErrorAction SilentlyContinue } }
+$keptSwitches = Has (Join-Path $GameDir 'UserData\FPModOption\settings.json')
 Ok 'Your mod data was kept.'
 
 Write-Host ''

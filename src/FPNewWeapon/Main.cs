@@ -40,11 +40,11 @@ namespace FPNewWeapon
                 foreach (var a in new[] { new[] { typeof(Il2CppSystem.Object), typeof(Il2CppNewtonsoft.Json.Formatting) }, new[] { typeof(Il2CppSystem.Object), typeof(Il2CppNewtonsoft.Json.Formatting), typeof(Il2CppNewtonsoft.Json.JsonSerializerSettings) } })
                 {
                     var m = typeof(Il2CppNewtonsoft.Json.JsonConvert).GetMethod("SerializeObject", a);
-                    if (m == null) { ok = false; Core.Log("[nw] SerializeObject not found"); } else HarmonyInstance.Patch(m, null, new HarmonyLib.HarmonyMethod(typeof(Main), nameof(Serialize_Post)));   // co-op の間も通す（新武器の番号を本編のデータに書かせない。別ファイルは触らない）
+                    if (m == null) { ok = false; Core.Log("[nw] SerializeObject not found"); } else ok &= SafePatcher.Raw(HarmonyInstance, m, null, new HarmonyLib.HarmonyMethod(typeof(Main), nameof(Serialize_Post)), "FPNewWeapon", "JsonConvert.SerializeObject");   // co-op の間も通す（新武器の番号を本編のデータに書かせない。別ファイルは触らない）
                 }
                 P(typeof(SavesManager), "ReadSaveJson", null, nameof(ReadSave_Post));
                 P(typeof(SaveBag), "ReadStash", null, nameof(ReadStash_Post));
-                if (!ok) { Core.Log("[nw] the game changed: new weapon OFF (saved weapons are kept in " + SideFile + ")"); return; }
+                if (!ok) { Core.Log("[nw] the game changed: new weapon OFF (saved weapons are kept in " + SideFile + ")"); GameVersion.ModOff("FPNewWeapon", "a save hook is missing"); return; }
                 // 手の補正と AR75 のリロード（入らなければ AR75 も元の武器のリロードのまま）
                 var fa = typeof(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator);
                 Hands.Hooked = SafePatcher.Patch(HarmonyInstance, fa, "LateUpdate", null, nameof(Rig_Pre), nameof(Rig_Post), typeof(Main)) && SafePatcher.Patch(HarmonyInstance, typeof(Il2CppDemo.Scripts.Runtime.Item.Weapon), "OnReload", null, null, nameof(Reload_Post), typeof(Main));
@@ -52,6 +52,7 @@ namespace FPNewWeapon
                 var fw = typeof(Il2CppDemo.Scripts.Runtime.Item.Weapon);
                 if (!SafePatcher.Patch(HarmonyInstance, fw, "OnFirePressed", null, nameof(Press_Pre), null, typeof(Main)) || !SafePatcher.Patch(HarmonyInstance, fw, "OnFireReleased", null, nameof(Release_Pre), nameof(Release_Post), typeof(Main))) { SideReturn.Off = true; Core.Log("[nw] recoil return hook missing: the game's own return"); }
                 Active = true;
+                ReloadSpeed.GunMult = w => CoopGuard.Off ? 1f : Guns.Of(Weapons.IdOf(w))?.ReloadMult ?? 1f;
                 // 武器の一覧を読む前に足す
                 P(typeof(SavesManager), "Load", nameof(Early), null);
                 P(typeof(Inventory), "Start", nameof(Early), null);
@@ -62,29 +63,30 @@ namespace FPNewWeapon
                 CoopGuard.Entered += RemoveAll;
                 Core.Log("[nw] ready");
             }
-            catch (Exception e) { Active = false; Core.Log("[nw] init failed: " + e); }
+            catch (Exception e) { Active = false; Core.Log("[nw] init failed: " + e); GameVersion.ModOff("FPNewWeapon", e.GetType().Name); }
         }
 
         public override void OnSceneWasLoaded(int i, string n) => Early();
         public override void OnLateUpdate()
         {
             if (!Active || CoopGuard.Off) return;
-            try { FireSound.Tick(); ModelLoader.LoadNext(); Guns.LateTick(); Pd90Reload.LateTick(); FamsReload.LateTick(); Pm40Reload.LateTick(); } catch (Exception e) { Core.LogOnce("nw-bolt", "[nw] bolt: " + e.Message); }
+            try { FireSound.Tick(); ModelLoader.LoadNext(); Guns.LateTick(); Pd90Reload.LateTick(); FamsReload.LateTick(); RfvReload.LateTick(); Pm40Reload.LateTick(); } catch (Exception e) { Core.LogOnce("nw-bolt", "[nw] bolt: " + e.Message); }
         }
 
         static void Rig_Pre(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator __instance) { try { Hands.Before(__instance); } catch (Exception e) { Core.LogOnce("nw-hand0", "[nw] hands: " + e); } }
-        static void Rig_Post(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator __instance) { try { Hands.After(__instance); } catch (Exception e) { Core.LogOnce("nw-hand", "[nw] hands: " + e); } }
+        public static Action<double, long> HandCost;   // テスト：手の処理にかかった時間（ミリ秒）と確保したメモリ
+        static void Rig_Post(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator __instance) { long t0 = TestMode.Active ? System.Diagnostics.Stopwatch.GetTimestamp() : 0, b0 = t0 != 0 ? GC.GetAllocatedBytesForCurrentThread() : 0; try { Hands.After(__instance); if (t0 != 0) HandCost?.Invoke((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency, GC.GetAllocatedBytesForCurrentThread() - b0); } catch (Exception e) { Core.LogOnce("nw-hand", "[nw] hands: " + e); } }
         static void Press_Pre(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance) { try { SideReturn.Pressed(__instance); } catch (Exception e) { Core.LogOnce("nw-ret", "[nw] recoil return: " + e.Message); } }
         static void Release_Pre(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance) { try { SideReturn.Before(__instance); } catch (Exception e) { Core.LogOnce("nw-ret", "[nw] recoil return: " + e.Message); } }
         static void Release_Post(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance) { try { SideReturn.After(__instance); } catch (Exception e) { Core.LogOnce("nw-ret", "[nw] recoil return: " + e.Message); } }
         static void Sound_Post(FireSoundController __instance) { if (__instance.Pointer == Guns.SoundPtr) Guns.Shots++; }
-        static void Reload_Post(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance, bool __result) { try { if (!__result) return; var g = Guns.Of(FPModOption.Weapons.IdOf(__instance)); if (g == null) return; if (g.Pd90Reload) Pd90Reload.Start(__instance); if (g.Bullpup) FamsReload.Start(__instance); if (g.MagHold) Pm40Reload.Start(__instance); } catch (Exception e) { Core.LogOnce("nw-rel", "[nw] reload: " + e); } }
+        static void Reload_Post(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance, bool __result) { try { if (!__result) return; var g = Guns.Of(FPModOption.Weapons.IdOf(__instance)); if (g == null) return; SafeWay.Start(__instance, g); if (g.Pd90Reload) Pd90Reload.Start(__instance); if (g.SideLever) RfvReload.Start(__instance); else if (g.Bullpup) FamsReload.Start(__instance); if (g.MagHold) Pm40Reload.Start(__instance); } catch (Exception e) { Core.LogOnce("nw-rel", "[nw] reload: " + e); } }
 
         // ---------- 武器の一覧・弾倉の一覧・床の抽選に足す ----------
         static void Early()
         {
             if (!Active || CoopGuard.Off) return;
-            try { Ensure(); } catch (Exception e) { Active = false; Core.Log("[nw] could not add the weapon: " + e); try { RemoveAll(); } catch { } }
+            try { Ensure(); } catch (Exception e) { Active = false; Core.Log("[nw] could not add the weapon: " + e); GameVersion.ModOff("FPNewWeapon", e.GetType().Name); try { RemoveAll(); } catch { } }
         }
         static IEnumerable<T> Assets<T>() where T : UnityEngine.Object { foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppInterop.Runtime.Il2CppType.Of<T>())) { var t = o.TryCast<T>(); if (t != null) yield return t; } }
         static WeaponItem Find(WeaponsData wd, int id) { for (int i = 0; i < wd.Weapons.Count; i++) if (wd.Weapons[i]?.Id == id) return wd.Weapons[i]; return null; }
@@ -111,7 +113,7 @@ namespace FPNewWeapon
                 }
                 finally { ModelLoader.Defer = false; }
             }
-            if (!_tested) { _tested = true; if (!SelfTest()) { Active = false; Core.Log("[nw] save check FAILED: new weapon OFF"); return; } }
+            if (!_tested) { _tested = true; if (!SelfTest()) { Active = false; Core.Log("[nw] save check FAILED: new weapon OFF"); GameVersion.ModOff("FPNewWeapon", "save check failed"); return; } }
             foreach (var g in Guns.All)
             {
                 foreach (var wd in datas) if (Find(wd, g.Id) == null && Find(wd, g.Donor) != null) { wd.Weapons.Add(g.Item); Core.Log($"[nw] {g.Name} added to {wd.name}: {wd.Weapons.Count} weapons"); }

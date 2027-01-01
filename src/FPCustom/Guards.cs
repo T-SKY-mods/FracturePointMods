@@ -67,8 +67,25 @@ namespace FPCustom
             [27] = new Donated { Weapon = 28, Skin = "mp5/Magazine_release_button_1", DonorSkin = "mp5 custom/Magazine_release_button_1", Parts = new[] { "mp5 custom/Armature/mp handguard" } },
         };
 
+        // グリップを付けると、レール付きの別のハンドガードに丸ごと替わる新武器（模型は銃と一緒に焼いてある部品。2026-12-31 ユーザー指定：G4・SR-3V）
+        //   Laser：そのハンドガードの右の横のレールの面（レーザーはここに直接付く）
+        public sealed class RailGuard { public string Normal, Rail; public Vector3 Laser; }
+        public static readonly Dictionary<int, RailGuard> Railed = new()
+        {
+            [90010] = new RailGuard { Normal = "G4_guard", Rail = "G4_rguard", Laser = new(0.0260f, -0.0320f, 0.4400f) },
+            [90011] = new RailGuard { Normal = "SR-3V_guard", Rail = "SR-3V_rguard", Laser = new(0.0300f, -0.0055f, 0.1150f) },
+        };
+        static void ShowRailed(Transform root, RailGuard g, bool on)
+        {
+            if (root.Find(g.Normal)?.GetComponent<Renderer>() is { } n) n.enabled = !on;
+            if (root.Find(g.Rail)?.GetComponent<Renderer>() is { } r) r.enabled = on;
+        }
+        // レーザーだけのとき（グリップなし）も、レール付きに替える（2026-12-31 ユーザー指示「サイドレール装着時もハンドガード装着して」）
+        public static void ApplyForLaser(Transform root, int id) { if (Railed.TryGetValue(id, out var g)) ShowRailed(root, g, true); }
+        public static bool RailedOn(Transform root, int id) => Railed.TryGetValue(id, out var g) && root.Find(g.Rail)?.GetComponent<Renderer>() is { enabled: true };
+
         // 足したレールの下にグリップが付く武器で、グリップが下がる量
-        public static float RailDrop(int id) => BoltOn.Contains(id) && File.Exists(Path.Combine(ModelDir, RailOf(id), "model.json"))
+        public static float RailDrop(int id) => !Railed.ContainsKey(id) && BoltOn.Contains(id) && File.Exists(Path.Combine(ModelDir, RailOf(id), "model.json"))
             ? ModelLoader.Load(Path.Combine(ModelDir, RailOf(id))).Bounds.size.y - RailHook : 0f;
         // 下面が傾いている武器の短いレール：レールを下面に沿わせ、グリップはレールに直角に（純正の前グリップと同じ傾き。MP-9C。2026-12-29 ユーザー指示「元々ついているグリップのように」）
         //   Z・Y＝レールの中央が付く下面の点（グリップを置く座標）、Slope＝前へ 1m で上へ、Body＝純正の前グリップを除いた本体（骨ごとの形）、Roll＝模型の左右の傾き
@@ -91,7 +108,7 @@ namespace FPCustom
             grip.transform.RotateAround(root.TransformPoint(new Vector3(0f, under, gb.center.z)), root.TransformDirection(Vector3.right), -Mathf.Atan(t.Slope) * Mathf.Rad2Deg);
             grip.transform.position += root.TransformVector(new Vector3(0f, 1f, -t.Slope).normalized * RailHook);
             // 純正の前グリップが付いた本体を、除いた形に（外すと StockCut.Undo が元の描画に戻す）
-            if (root.Find(t.Renderer)?.GetComponent<SkinnedMeshRenderer>() is { } sk) MuzzleCut.SplitSkinned(sk, t.Body);
+            if (t.Renderer != null && root.Find(t.Renderer)?.GetComponent<SkinnedMeshRenderer>() is { } sk) MuzzleCut.SplitSkinned(sk, t.Body);
             return true;
         }
         public const string RailModel = "hex_rail";
@@ -121,6 +138,7 @@ namespace FPCustom
         // ゲームのままに戻す（消した部品・差し替えた形）。サイトの差し替え（Optics.Restore）の後に呼ぶ
         public static void Restore(GameObject inst, GameObject prefab, int id)
         {
+            if (Railed.TryGetValue(id, out var rg)) ShowRailed(inst.transform, rg, false);
             if (FromWeapon.TryGetValue(id, out var dn))
             {
                 var sk = inst.transform.Find(dn.Skin)?.GetComponent<SkinnedMeshRenderer>(); var psk = prefab.transform.Find(dn.Skin)?.GetComponent<SkinnedMeshRenderer>();
@@ -153,7 +171,9 @@ namespace FPCustom
         // グリップ（FPC_vgrip）を付けたあと：レール／レール付きハンドガードを付けて、グリップをその下面に合わせる
         public static void Apply(GameObject inst, GameObject prefab, int id, GameObject grip)
         {
-            if (grip == null || !Needs(id)) return;
+            if (grip == null) return;
+            if (Railed.TryGetValue(id, out var rg)) { ShowRailed(inst.transform, rg, true); return; }   // グリップの高さは Grips.Manual（レールの下面＋かかり）
+            if (!Needs(id)) return;
             if (grip.name == Mount.Prefix + "bipod" && Grips.BipodOwnRail.Contains(id)) return;   // 元からあるレールに直接付ける
             if (!Available(id)) { Main.Log($"[guard] models missing for {Tracker.NameOf(id)}"); return; }
             var root = inst.transform;

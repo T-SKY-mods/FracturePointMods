@@ -245,7 +245,7 @@ namespace FPRarity
             try
             {
                 if (!File.Exists(PathOf)) { Main.Log("[mastery] no mastery.json (fresh)"); return; }
-                var s = JsonSerializer.Deserialize<SaveFile>(File.ReadAllText(PathOf), Opts);
+                var s = SafeFile.Load(PathOf, t => JsonSerializer.Deserialize<SaveFile>(t, Opts), m => Main.Log("[mastery] " + m));
                 _data = s?.Weapons ?? new();
                 foreach (var e in _data.Values)
                     if (e.Points == null || e.Points.Length != 4) e.Points = new int[4];
@@ -255,7 +255,7 @@ namespace FPRarity
             catch (Exception e)
             {
                 Main.Log("[mastery] load failed: " + e.Message);
-                try { File.Move(PathOf, PathOf + $".broken_{DateTime.Now:yyyyMMdd_HHmmss}"); } catch { }
+                try { File.Copy(PathOf, PathOf + $".broken_{DateTime.Now:yyyyMMdd_HHmmss}", true); } catch { }
             }
         }
 
@@ -273,10 +273,7 @@ namespace FPRarity
             _flushAt = Time.realtimeSinceStartup + 5f;
             try
             {
-                var tmp = PathOf + ".tmp";
-                File.WriteAllText(tmp, JsonSerializer.Serialize(new SaveFile { Weapons = _data }, Opts));
-                File.Copy(tmp, PathOf, true);
-                File.Delete(tmp);
+                SafeFile.Save(PathOf, JsonSerializer.Serialize(new SaveFile { Weapons = _data }, Opts));
             }
             catch (Exception e) { Main.Log("[mastery] save failed: " + e.Message); _dirty = true; }
         }

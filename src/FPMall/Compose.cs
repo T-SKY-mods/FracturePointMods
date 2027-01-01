@@ -43,6 +43,10 @@ namespace FPMall
 
         static string Clean(string n) => n.Replace("(Clone)", "").Trim();
 
+        // 2027-01-01：開始エレベーターの箱（本編の部品）のつなぎ目が、裏にある部屋の使っていない開口とたまたま重なると、つながったと間違えて塞ぎを外し、エレベーターの裏が開いていた。
+        //   つながる相手は、モールの部屋の開口か、出口の部屋だけ
+        static bool Opens(Transform m, Transform c) { string n = Clean(m.name); return (Floor.IsMall(n) || n.Contains("EndOfFloor")) && !c.name.StartsWith("FPMall elevator door"); }
+        public static bool OldLinkForTest; public static readonly List<Transform> Backs = new();
         public static bool ForceOpen;   // 一斉採点：店はすべて営業当時の姿で撮る（店ごとの違いを見る）
         public static Result Run(Transform lp, uint seed, bool record = true) { Result r = null; Slice.Drain(Steps(lp, seed, record, x => r = x)); return r; }
         public static System.Collections.IEnumerator Steps(Transform lp, uint seed, bool record, Action<Result> give)
@@ -54,12 +58,13 @@ namespace FPMall
             for (int i = 0; i < lp.childCount; i++) { var c = lp.GetChild(i); if (record && Floor.OldRooms.Contains(c.gameObject.Pointer)) continue; mods.Add(c); }
 
             // ---- つながったつなぎ目の塞ぎを外す ----
-            var cons = new List<(Transform m, Transform c)>();
+            Backs.Clear(); var cons = new List<(Transform m, Transform c)>();
             foreach (var m in mods) foreach (var c in m.GetComponentsInChildren<Il2CppDungeonArchitect.Frameworks.Snap.SnapConnection>(true)) cons.Add((m, c.transform));
             foreach (var (m, c) in cons)
             {
                 yield return null; var plug = c.Find("plug"); if (plug == null) continue;
-                var other = cons.FirstOrDefault(o => o.m != m && (o.c.position - c.position).sqrMagnitude < 0.36f);
+                var other = cons.FirstOrDefault(o => o.m != m && (OldLinkForTest || Opens(o.m, o.c)) && (o.c.position - c.position).sqrMagnitude < 0.36f);
+                if (other.c == null) { var near = cons.FirstOrDefault(o => o.m != m && (o.c.position - c.position).sqrMagnitude < 0.36f); if (near.c != null) { Backs.Add(c); Main.Log($"opening against the start elevator kept closed: {Clean(m.name)}/{c.name} at {c.position:F1}, next to {Clean(near.m.name)}/{near.c.name}"); } }
                 bool linked = other.c != null;
                 if (linked) Object.DestroyImmediate(plug.gameObject); else res.Plugs++;
                 // 扉：つながったつなぎ目にだけ、両側で 1 枚だけ残す

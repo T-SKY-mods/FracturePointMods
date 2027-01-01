@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using FPModOption;
 using HarmonyLib;
 using MelonLoader;
@@ -26,7 +26,7 @@ namespace FPRange
                 RangeTest.Register();
                 Core.Log($"[range] {(Active ? "ready" : "OFF (patch failed)")}");
             }
-            catch (Exception e) { Active = false; Core.Log("[range] init failed: " + e); }
+            catch (Exception e) { Active = false; Core.Log("[range] init failed: " + e); GameVersion.ModOff("FPRange", e.GetType().Name); }
         }
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)

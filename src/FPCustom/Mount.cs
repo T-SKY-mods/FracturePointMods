@@ -296,7 +296,7 @@ namespace FPCustom
             var st = Store.Equipped(id, Cat.Stock);
             RifleStocks.ShowVanilla(root, prefab.transform, id, true);
             GameObject stGo = null;
-            if (st != null && !st.Pistol && AssetParts.Supported(id, st) && (stGo = Reframe(RifleStocks.Attach(root, prefab.transform, id, st), id)) != null) added.Add(st.Id);
+            if (st != null && !st.Pistol && !Catalog.IsFactory(st, id) /* STN の GL-CORE：見た目は元のストックのまま */ && AssetParts.Supported(id, st) && (stGo = Reframe(RifleStocks.Attach(root, prefab.transform, id, st), id)) != null) added.Add(st.Id);
             else if (st != null && st.Pistol && AssetParts.Supported(id, st) && (stGo = AssetParts.AttachStock(root, id, st.Id)) != null) added.Add(st.Id);
             FitTable.Nudge(root, stGo, id, st?.Id);
             T("stock");
@@ -312,7 +312,7 @@ namespace FPCustom
                 {
                     var ls = LaserLab.DonorSize(LaserLab.Rifle);
                     float front = Fits.Muzzles.TryGetValue(id, out var mzf) ? mzf.Tip - mzf.Back - 0.02f : float.MaxValue;
-                    lp.z = Mathf.Min(Mathf.Max(lp.z, Fits.HandFrontZ(id) + ls.z / 2f), front - ls.z / 2f);
+                    if (!Fits.OnRail.Contains(id)) lp.z = Mathf.Min(Mathf.Max(lp.z, Fits.HandFrontZ(id) + ls.z / 2f), front - ls.z / 2f);
                 }
                 // レール付きハンドガードに替えたときは、その右側面に
                 if (!sr.Pistol && root.Find(Prefix + "guard") != null && Guards.Replace.TryGetValue(id, out var gd))
@@ -321,11 +321,14 @@ namespace FPCustom
                     lp.x = gd.Max.x + ls.x / 2f;
                     lp.z = Mathf.Min(lp.z, gd.Max.z - ls.z / 2f - 0.005f);   // 前にはみ出さない
                 }
+                if (!sr.Pistol) Guards.ApplyForLaser(root, id);
+                bool railed = !sr.Pistol && Guards.RailedOn(root, id);   // レール付きに丸ごと替わる武器（G4・SR-3V）：右の横のレールに直接
+                if (railed) { var ra = Guards.Railed[id].Laser; lp = new Vector3(ra.x + 0.0204f - 0.0045f, ra.y, ra.z); }
                 var lg = Reframe(LaserLab.Attach(root, sr.Pistol ? LaserLab.Pistol : LaserLab.Rifle, lp, true), id);
                 FitTable.Nudge(root, lg, id, sr.Id);
                 // 動く部分に付ける武器（Double-12 の折れる銃身）：その骨の子に（位置はそのまま）
                 if (lg != null && LaserBody.TryGetValue(id, out var lb) && root.Find(lb) is { } lbt) lg.transform.SetParent(lbt, true);
-                if (lg != null && !sr.Pistol && Fits.SideRails.TryGetValue(id, out var rail))
+                if (lg != null && !sr.Pistol && !railed && Fits.SideRails.TryGetValue(id, out var rail))
                 {
                     var rg = ModelLoader.Spawn("rail_riser", root, inst.layer); rg.name = Prefix + "siderail";
                     rg.transform.localPosition = rail.At; rg.transform.localRotation = Quaternion.Euler(0f, 0f, -90f); rg.transform.localScale = new Vector3(0.53f, 0.53f, rail.Length);

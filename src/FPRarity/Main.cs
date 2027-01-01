@@ -57,6 +57,7 @@ namespace FPRarity
                 Persistence.LoadFromDisk();
                 Mastery.Load();
                 UiPatches.Install(HarmonyInstance);
+                ShopStats.Install(HarmonyInstance);
                 if (Features.Mastery) MasteryUi.Install(HarmonyInstance);
                 if (Features.Boss) EndlessBoss.Install(HarmonyInstance);
                 if (Features.Rarity) LootPatch.Install(HarmonyInstance);
