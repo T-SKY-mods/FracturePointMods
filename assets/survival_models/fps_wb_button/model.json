@@ -1,0 +1,49 @@
+{
+ "source": "fps_wb_button.glb",
+ "materials": [
+  {
+   "name": "fps_wb_button",
+   "base": "tex2_base.png",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "ms": "tex1_ms.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "normal": "tex0_normal.png",
+   "occ": "tex1_occ.png",
+   "emis": null,
+   "emission": [
+    0,
+    0,
+    0
+   ],
+   "alpha": "OPAQUE"
+  }
+ ],
+ "min": [
+  -0.06599999964237213,
+  -0.010999999940395355,
+  -0.06599999964237213
+ ],
+ "max": [
+  0.06599999964237213,
+  0.05300000309944153,
+  0.06599999964237213
+ ],
+ "size": [
+  0.13199999928474426,
+  0.06400000303983688,
+  0.13199999928474426
+ ],
+ "scale": 1.0,
+ "rot": [
+  0,
+  0,
+  0
+ ],
+ "select": []
+}

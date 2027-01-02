@@ -209,7 +209,7 @@ namespace FPCustom
             [21] = (2, new(0.0000f, -0.0004f, -0.0057f)),   // ER-15S
             [27] = (2, new(0.0000f, -0.0468f, 0.0172f)),   // MPS-5
             [90001] = (2, new(-0.0055f, -0.0666f, 0.0764f)),   // UNP45：MPS-5 の値＋グリップの位置の差
-            [90002] = (2, new(0.0000f, -0.0211f, -0.0616f)), [90003] = (2, new(0.0000f, -0.0050f, -0.0316f)), [90004] = (2, new(0.0000f, -0.0134f, -0.0316f)), [90005] = (2, new(0.0000f, -0.0256f, -0.1356f)), [90007] = (2, new(0.0000f, -0.0215f, 0.0034f)), [90008] = (2, new(0.0000f, -0.0034f, 0.0384f)), [90009] = (2, new(0.0000f, -0.0021f, 0.0184f)), [90010] = (2, new(0.0140f, -0.0556f, 0.1134f)), [90011] = (2, new(0.0060f, -0.0377f, -0.0756f)), [90012] = (2, new(0.0000f, -0.0326f, -0.1356f)),   // Vityag・AR75・SG 552：同じ決まり（上面＋0.0094、中心−0.1816）
+            [90002] = (2, new(0.0000f, -0.0211f, -0.0616f)), [90003] = (2, new(0.0000f, -0.0050f, -0.0316f)), [90004] = (2, new(0.0000f, -0.0134f, -0.0316f)), [90005] = (2, new(0.0000f, -0.0256f, -0.1356f)), [90007] = (2, new(0.0000f, -0.0215f, 0.0034f)), [90008] = (2, new(0.0000f, -0.0034f, 0.0384f)), [90009] = (2, new(0.0000f, -0.0021f, 0.0184f)), [90010] = (2, new(0.0140f, -0.0556f, 0.1134f)), [90011] = (2, new(0.0060f, -0.0377f, -0.0756f)), [90012] = (2, new(0.0000f, -0.0326f, -0.1356f)), [90013] = (2, new(0.0000f, -0.0225f, -0.1356f)),   // Vityag・AR75・SG 552：同じ決まり（上面＋0.0094、中心−0.1816）
             [28] = (2, new(0.0000f, -0.0468f, 0.0172f)),   // Viper M5A3
             [30] = (2, new(0.0000f, 0.0050f, 0.3174f)),   // PK-Prime
             [36] = (2, new(0.0060f, -0.0239f, 0.0161f)),   // M16 Tactical
@@ -245,7 +245,7 @@ namespace FPCustom
         }
 
         // バーティカルグリップの枠が無い武器（Manual）：同じ形の持ち方の武器のバーティカルの枠から持ち方を借りて、グリップの位置の差だけ手をずらす
-        static readonly Dictionary<int, int> VDonor = new() { [0] = 2, [16] = 2, [17] = 2, [19] = 2, [14] = 2, [27] = 28, [30] = 2, [33] = 2, [90001] = 28, [90002] = 2, [90003] = 2, [90004] = 2, [90005] = 2, [90007] = 2, [90008] = 10, [90009] = 10, [90010] = 28, [90011] = 2, [90012] = 2 };   // AK 型 ← AK-12、MP5 型 ← Viper M5A3
+        static readonly Dictionary<int, int> VDonor = new() { [0] = 2, [16] = 2, [17] = 2, [19] = 2, [14] = 2, [27] = 28, [30] = 2, [33] = 2, [90001] = 28, [90002] = 2, [90003] = 2, [90004] = 2, [90005] = 2, [90007] = 2, [90008] = 10, [90009] = 10, [90010] = 28, [90011] = 2, [90012] = 2, [90013] = 2 };   // AK 型 ← AK-12、MP5 型 ← Viper M5A3
         static readonly Dictionary<int, (Vector3 shift, PoseList list)> _vPose = new();
 
         // AK-12 のグリップ（複製元）の上面・前後の中心の、枠からの差（武器の根元の座標）
@@ -362,7 +362,10 @@ namespace FPCustom
                 if (v == null) return null;
                 var gb = Lab.MeshBounds(v.transform, root);
                 UnityEngine.Object.DestroyImmediate(v);
-                return PlaceModel(root, gm, false, new Vector3(gb.center.x, gb.max.y, gb.center.z), "vgrip");
+                var made = PlaceModel(root, gm, false, new Vector3(gb.center.x, gb.max.y, gb.center.z), "vgrip");
+                // 目印（空の子）：手の形が同じグリップを、新武器側の手の通り道で見分けるため（SafeWay.KindOf）
+                if (made != null && (gm == "g_rk6" || gm == "g_bcm")) new GameObject("kind_" + gm).transform.SetParent(made.transform, false);
+                return made;
             }
             foreach (var r in slot.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
             var dp = Tracker.ItemById(DonorWeapon)?.Weapon?.gameObject;
@@ -430,6 +433,7 @@ namespace FPCustom
             [27] = new(-0.0562f, 0.1988f),           // MPS-5：Viper のレール付きハンドガードに替える（Guards.FromWeapon）。Viper の AFG と同じ位置
             [90001] = new(-0.0800f + Guards.RailHook, 0.258f),   // UNP45：ハンドガードの下のレール（模型に入っている。歯の下 -0.0800、z 0.203〜0.322）
             [90012] = new(-0.0420f + Guards.RailHook, 0.062f),   // RFV
+            [90013] = new(-0.0319f + Guards.RailHook, 0.062f),   // GROSA（レール付きのハンドガード）
             [90002] = new(-0.0345f + Guards.RailHook, 0.120f), [90003] = new(-0.0184f + Guards.RailHook, 0.150f), [90004] = new(-0.0268f + Guards.RailHook, 0.150f), [90005] = new(-0.0350f + Guards.RailHook, 0.066f), [90007] = new(-0.0349f + Guards.RailHook, 0.185f), [90008] = new(-0.0168f + Guards.RailHook, 0.220f), [90009] = new(-0.0155f + Guards.RailHook, 0.200f), [90010] = new(-0.0560f + Guards.RailHook, 0.250f) /* 前すぎて不自然（2026-12-31 ユーザー指摘）：手首が何も付けないときと同じ前後（0.197）に来る所 */, [90011] = new(-0.0410f + Guards.RailHook, 0.136f) /* グリップのときだけのレール付きハンドガード（Guards.Railed） */,   // Vityag・AR75・SG 552：模型の下のレール
             [30] = new(-0.0084f + Guards.RailHook, 0.340f),   // 2026-12-18 ユーザー指示「持ち方はバニラを基本に」：バニラの左手首 z 0.325 の真下（弾薬箱は z 0.27 まで）。   // PK-Prime：ハンドガードの下のレール（歯の下 -0.0084。レールは z 0.30〜0.55）。0.48 では腕が伸び切って手がグリップの上に乗った（2026-12-18 Unity の絵）ので 8cm 後ろへ
             [32] = new(-0.0544f - 0.0256f, 0.2850f),   // MP-9C（Canon。左右は Mount が銃身の真下へ）：純正の前グリップを切った跡。レールは下面に沿って斜め（Guards.Tilted）、グリップはレールに直角
@@ -537,7 +541,7 @@ namespace FPCustom
         static readonly Dictionary<int, Vector3> SlotHandFixKk = new() { [36] = new(0.0010f, -0.0394f, -0.0760f) };
         // 新武器：手を上げる量の上限（m）。ハンドガードは本編の銃より太い・低いので、短いグリップで上げきると人差し指と親指が中に 5〜8mm 入った（2026-12-31 ユーザー指摘「SKAR のグリップで手が銃に食い込む」）
         //   SKAR-H・STN は M16 の持ち方（もともと高い）を借りているので 0。値は research/n5/dy.py（重なり 3mm 未満になる高さ）
-        static readonly Dictionary<int, float> MaxRaise = new() { [90001] = 0.024f, [90002] = 0.029f, [90003] = 0.023f, [90004] = 0.023f, [90005] = 0.032f, [90007] = 0.036f, [90008] = 0f, [90009] = 0f, [90010] = 0.037f, [90011] = 0.035f, [90012] = 0.037f };
+        static readonly Dictionary<int, float> MaxRaise = new() { [90001] = 0.024f, [90002] = 0.029f, [90003] = 0.023f, [90004] = 0.023f, [90005] = 0.032f, [90007] = 0.036f, [90008] = 0f, [90009] = 0f, [90010] = 0.037f, [90011] = 0.035f, [90012] = 0.037f, [90013] = 0.037f };
         static PoseList RaisedPose(int id, string model, PoseList src, Vector3 fix = default)
         {
             if (src == null) return null;
@@ -585,6 +589,7 @@ namespace FPCustom
             [27] = new(-0.0545f, 0.2635f),   // MPS-5
             [90001] = new(-0.0800f + Guards.RailHook, 0.2930f),   // UNP45
             [90012] = new(-0.0420f + Guards.RailHook, 0.082f),   // RFV
+            [90013] = new(-0.0319f + Guards.RailHook, 0.150f),   // GROSA：レールを 3cm 伸ばして先端の近く（2027-01-02 ユーザー指定）
             [90002] = new(-0.0345f + Guards.RailHook, 0.163f), [90003] = new(-0.0184f + Guards.RailHook, 0.265f), [90004] = new(-0.0268f + Guards.RailHook, 0.196f), [90005] = new(-0.0350f + Guards.RailHook, 0.092f), [90007] = new(-0.0349f + Guards.RailHook, 0.320f), [90008] = new(-0.0168f + Guards.RailHook, 0.273f), [90009] = new(-0.0155f + Guards.RailHook, 0.262f), [90010] = new(-0.0560f + Guards.RailHook, 0.450f),   // Vityag・AR75・SG 552
             [28] = new(-0.0546f, 0.2635f),   // Viper M5A3
             [35] = new(-0.0838f, 0.4400f),   // SR-20S：先台の下面（-0.0838、前の端 0.485。Mount.YForward の座標）の前の方（スリングスイベルのスタッドに付ける）

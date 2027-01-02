@@ -34,7 +34,8 @@ Ten mods in one package. Install once, then turn each mod on or off in **Setting
 - You never lose what you brought in (if you go down, only that run's pickups and money are lost)
 - The lighter your loadout, the better the crate rewards tend to be
 - Hard mode: pick it on the terminal before you start. Enemies start at wave 40 strength and crate rewards get better sooner (separate best record)
-- Enemies keep coming until 10 are on the roof, about half of them fighting from mid range. Their bullets get stronger with every wave (up to 2x)
+- Breaks last 60 seconds. Press the red button next to the vending machine to start the next wave in 5 seconds
+- Enemies keep coming until 10 are on the roof, about a third of them fighting from mid range. Their bullets get stronger with every wave (up to 2x)
 - The security captain has 800 health and fires long bursts
 - **Bot match**: home screen → "BOT MATCH" for a CoD-style team deathmatch against bots on the rooftop
   - Choose enemy/ally strength (4 levels), 1-5 enemies, 0-4 allies, 50/75/100 points to win, 5-20 minutes. 1 kill = 1 point, instant respawn
@@ -58,7 +59,7 @@ Ten mods in one package. Install once, then turn each mod on or off in **Setting
 - Aiming right after a reload lines up with the sights at once
 
 ### New weapon mod (FPNewWeapon)
-Adds twelve main weapons, each with its own magazine and its own tuned gunshot.
+Adds thirteen main weapons, each with its own magazine and its own tuned gunshot.
 
 | Weapon | Type | Magazine | Fire rate | Character |
 |---|---|---|---|---|
@@ -71,13 +72,14 @@ Adds twelve main weapons, each with its own magazine and its own tuned gunshot.
 | **G63** | 5.56mm assault rifle | 30 | ~750 rpm | Fairly low recoil, easy to handle |
 | **SKAR-H** | 7.62mm assault rifle | 25 | ~500 rpm | Heavy hits, strong recoil |
 | **STN** | 9mm carbine | 30 | semi-auto | Almost no recoil, very quick to aim and reload. Full auto (500 rpm) with the Flash Cone muzzle |
-| **G4** | 7.62mm battle rifle | 20 | ~550 rpm | Very heavy hits, the strongest recoil of the twelve, kicking up and to the left |
+| **G4** | 7.62mm battle rifle | 20 | ~550 rpm | Very heavy hits, the strongest recoil of the thirteen, kicking up and to the left |
 | **SR-3V** | short 9x39mm assault rifle | 30 | ~900 rpm | Light, fast fire and quick to aim |
 | **RFV** | 7.62mm bullpup rifle | 20 | semi-auto | Very heavy hits, strong recoil. Full auto (500 rpm) with the Flash Cone muzzle |
+| **GROSA** | short 7.62x39mm bullpup rifle | 30 | ~750 rpm | Hard-hitting, the quickest to aim of the heavy hitters. Recoil kicks almost straight up |
 
 - Base rarity: Vityag, SKAR-H and STN are Rare, the others are Elite. Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
 - You can sell them at any rarity, and buying one back keeps its stats
-- They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS and RFV, no grip or stock on the PM40, no scope or bipod on the SR-3V)
+- They take muzzle, grip, sight, laser, magazine and stock attachments (no stock on the FAMS, RFV and GROSA, no grip or stock on the PM40, no scope or bipod on the SR-3V)
 - New weapons are kept in `UserData\FPNewWeapon`, not in the game's save. They disappear while the mod is off or removed and come back with it. **Deleting that folder deletes the new weapons you own**
 
 ### Endless tuning mod (FPEndless)
@@ -142,7 +144,8 @@ Details: `README.txt` in the zip.
 - 倒れても持ち込んだ物は失いません（その回に拾った物と稼いだお金はなくなります）
 - 持ち込む装備を絞るほど、武器箱から良い報酬が出やすくなります
 - ハードモード: 始める前に端末で選べます。ウェーブ 40 の強さの敵から始まり、武器箱の報酬も早く良くなります（記録はノーマルとは別）
-- 敵は屋上に 10 体そろうまで続けて出てきます。約半分は中距離から撃ってきます。敵の弾はウェーブごとに強くなります（最大 2 倍）
+- 休憩は 60 秒です。自販機の隣の赤いボタンを押すと、5 秒後に次のウェーブが始まります
+- 敵は屋上に 10 体そろうまで続けて出てきます。約 3 分の 1 は中距離から撃ってきます。敵の弾はウェーブごとに強くなります（最大 2 倍）
 - 警備隊長は体力 800 で、長く撃ち続けてきます
 - **ボット戦**: ホーム画面で「ボット戦」を選ぶと、屋上でボットとのチームデスマッチ（CoD 風）を遊べます
   - 敵・味方の強さ（4 段階）、敵 1〜5 人、味方 0〜4 人、勝利点 50／75／100、時間 5〜20 分を選べます。1 キル 1 点、倒れてもすぐ復活
@@ -166,7 +169,7 @@ Details: `README.txt` in the zip.
 - リロードが終わってすぐ構えても、すぐに照準が合います
 
 ### 新武器mod（FPNewWeapon）
-メイン武器を 12 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。
+メイン武器を 13 丁追加します。それぞれに専用のマガジンと、専用に調整した銃声があります。
 
 | 武器 | 種類 | 装弾数 | 連射速度 | 特徴 |
 |---|---|---|---|---|
@@ -179,13 +182,14 @@ Details: `README.txt` in the zip.
 | **G63** | 5.56mm アサルトライフル | 30 | 約 750rpm | 反動が小さめで扱いやすい |
 | **SKAR-H** | 7.62mm アサルトライフル | 25 | 約 500rpm | 1 発が重く、反動は大きい |
 | **STN** | 9mm カービン | 30 | セミオート | 反動がほとんどなく、構えるのもリロードも速い。フラッシュコーンを付けるとフルオート（500rpm） |
-| **G4** | 7.62mm バトルライフル | 20 | 約 550rpm | 1 発がとても重い。反動は 12 丁で一番大きく、左上へ跳ね上がる |
+| **G4** | 7.62mm バトルライフル | 20 | 約 550rpm | 1 発がとても重い。反動は 13 丁で一番大きく、左上へ跳ね上がる |
 | **SR-3V** | 9x39mm の短いアサルトライフル | 30 | 約 900rpm | 軽くて連射が速く、構えるのも速い |
 | **RFV** | 7.62mm ブルパップ型ライフル | 20 | セミオート | 1 発がとても重く、反動は大きめ。フラッシュコーンを付けるとフルオート（500rpm） |
+| **GROSA** | 7.62x39mm の短いブルパップ型ライフル | 30 | 約 750rpm | 1 発が重い銃の中で、構えるのが一番速い。反動はほぼ真上へ強く跳ねる |
 
 - 元のレアリティは Vityag・SKAR-H・STN がレア、ほかはエリートです。ショップで買えるほか、エンドレスの床や武器箱・ボス部屋・サバイバルの武器箱・モールの武器部屋から出ます
 - どのレアリティでもショップに売れます。買い戻しても性能は変わりません
-- マズル・グリップ・サイト・レーザー・マガジン・ストックを付けられます（FAMS・RFV はストックなし、PM40 はグリップとストックなし、SR-3V はスコープとバイポッドなし）
+- マズル・グリップ・サイト・レーザー・マガジン・ストックを付けられます（FAMS・RFV・GROSA はストックなし、PM40 はグリップとストックなし、SR-3V はスコープとバイポッドなし）
 - 新武器はゲームのセーブではなく `UserData\FPNewWeapon` に保存します。MOD をオフにしたり外したりしている間は消え、戻すと返ってきます。**このフォルダを消すと、持っている新武器はなくなります**
 
 ### エンドレス調節mod（FPEndless）

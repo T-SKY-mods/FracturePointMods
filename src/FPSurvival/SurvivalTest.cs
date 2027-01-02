@@ -29,6 +29,8 @@ namespace FPSurvival
         {
             TestMode.ExternalScenarios["survival"] = () => Steps(Ending.Escape);
             TestMode.ExternalScenarios["survstray"] = () => { var l = Steps(Ending.Escape); return l.Take(l.FindIndex(x => x.Item1 == "straggler moved closer") + 1).ToList(); };   // 前半だけ（近づいてこない敵を移す所まで）
+            TestMode.ExternalScenarios["survbtn"] = ButtonSteps;
+            TestMode.ExternalScenarios["survlook"] = LookSteps;
             TestMode.ExternalScenarios["survdeath"] = () => Steps(Ending.Death);
             TestMode.ExternalScenarios["survquit"] = () => Steps(Ending.Quit);
             TestMode.ExternalScenarios["survresume"] = ResumeSteps;
@@ -39,6 +41,79 @@ namespace FPSurvival
         }
 
         enum Ending { Escape, Death, Quit }
+
+        // 操作台の質感：近くの本編の物の画像（明るさ・彩度・粗さ）を測って比べ、銃を消して撮る。ウェーブは始めない
+        static List<(string, Action)> LookSteps()
+        {
+            var all = Steps(Ending.Escape); var s = all.Take(all.FindIndex(x => x.Item1 == "arena ready")).ToList();
+            void At(Vector3 from, Vector3 to) { from.y = Arena.RoofStartForTest.y; var f = to - from; f.y = 0f; Arena.Teleport(from, f.normalized); }
+            s.Add(("measure", () =>
+            {
+                WaveButton.LitForTest = true; var o = WaveButton.ForTest.transform.position; var seen = new HashSet<string>(); int n = 0;
+                float[] St(Texture t, Color tint, int mode)
+                {
+                    var rt = RenderTexture.GetTemporary(96, 96, 0, RenderTextureFormat.ARGB32, mode == 0 ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear); Graphics.Blit(t, rt); var old = RenderTexture.active; RenderTexture.active = rt;
+                    var x = new Texture2D(96, 96, TextureFormat.RGBA32, false, mode != 0); x.ReadPixels(new Rect(0, 0, 96, 96), 0, 0, false); x.Apply(); RenderTexture.active = old; RenderTexture.ReleaseTemporary(rt);
+                    var l = new List<float>(); float sat = 0f; var px = x.GetPixels32(); tint = tint.gamma;
+                    foreach (var q in px) { float r = q.r / 255f * tint.r, g = q.g / 255f * tint.g, b = q.b / 255f * tint.b, m = Mathf.Max(r, Mathf.Max(g, b)); if (mode == 0) { l.Add(.2126f * r + .7152f * g + .0722f * b); sat += m > .01f ? (m - Mathf.Min(r, Mathf.Min(g, b))) / m : 0f; } else l.Add(q.a / 255f); }
+                    Object.Destroy(x); l.Sort(); return new[] { l.Average(), l[l.Count / 10], l[l.Count * 9 / 10], sat / px.Length };
+                }
+                foreach (var r in Object.FindObjectsOfType<MeshRenderer>().Where(r => r.isVisible || (r.bounds.center - o).magnitude < 9f).OrderBy(r => (r.bounds.center - o).magnitude))
+                {
+                    var m = r.sharedMaterial; if (m == null || n >= 45 || (r.bounds.center - o).magnitude > 14f || !seen.Add(m.name)) continue;
+                    try
+                    {
+                        if (!m.HasProperty("_BaseMap")) continue; var b = m.GetTexture("_BaseMap"); if (b == null) continue; n++;
+                        var a = St(b, m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white, 0); string sm = "const " + (m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness").ToString("0.00") : "-");
+                        var mg = m.HasProperty("_MetallicGlossMap") ? m.GetTexture("_MetallicGlossMap") : null; if (mg != null) { var q = St(mg, Color.white, 1); float k = m.GetFloat("_Smoothness"); sm = $"{q[0] * k:0.00} ({q[1] * k:0.00}-{q[2] * k:0.00})"; }
+                        Core.Log($"[look] {(r.bounds.center - o).magnitude:0.0}m {m.name} | L {a[0]:0.00} ({a[1]:0.00}-{a[2]:0.00}) sat {a[3]:0.00} | smooth {sm} | {b.width}px {m.shader.name}");
+                    }
+                    catch (Exception e) { Core.Log("[look] " + m.name + ": " + e.Message); }
+                }
+                foreach (var r in Refs.Fps.GetComponentsInChildren<Renderer>()) r.enabled = false;
+                var g = WaveButton.ForTest.transform; At(g.position + g.forward * 2.2f - g.right * 0.9f, g.position);
+            }));
+            Wait(s, 2); s.Add(("shot", () => { Shot("look_a"); })); s.Add(("move", () => { var g = WaveButton.ForTest.transform; At(g.position + g.forward * 1.25f - g.right * 0.5f, g.position); }));
+            Wait(s, 2); s.Add(("shot", () => { Shot("look_b"); })); s.Add(("move", () => { var g = WaveButton.ForTest.transform; WaveButton.LitForTest = false; At(g.position + g.forward * 1.5f + g.right * 1.2f, g.position); }));
+            Wait(s, 2); s.Add(("shot", () => { Shot("look_c"); })); Wait(s, 1);
+            return s;
+        }
+
+        // 自販機の隣のボタン：合間まで進めて、自販機で買った後に押す → 残り 5 秒 → 次のウェーブ。非常口の表示も残ること
+        static List<(string, Action)> ButtonSteps()
+        {
+            var all = Steps(Ending.Escape); var s = all.Take(all.FindIndex(x => x.Item1 == "boss wave")).ToList();
+            string Hud() => string.Join(" | ", Object.FindObjectsOfType<Il2CppTMPro.TMP_Text>().Where(t => t.isActiveAndEnabled && t.text != null && (t.text.Contains("次のウェーブまで") || t.text.Contains("Next wave in"))).Select(t => t.text));
+            void Stand(float d) { var g = WaveButton.ForTest; if (g == null) return; var f = g.transform.forward; var at = g.transform.position + f * d; at.y = Arena.RoofStartForTest.y; Arena.Teleport(at, -f); }
+            int wave = 0; float t0 = 0f, off = 0f; string said = "";
+            s.Insert(s.FindIndex(x => x.Item1 == "vending refused in a wave"), ("button off in a wave", () => { Check("button placed beside the vending machine", WaveButton.ForTest != null); Check("button cannot be used in a wave", !WaveButton.UsableForTest); Stand(2.4f); }));
+            s.Insert(s.FindIndex(x => x.Item1 == "vending refused in a wave"), ("shot off", () => Shot("button_off")));
+            s.Add(("button: look at it", () =>
+            {
+                var vm = Arena.RoomForTest.GetComponentsInChildren<VendingMachine>().FirstOrDefault(v => v.gameObject.activeInHierarchy); var g = WaveButton.ForTest;
+                if (vm != null && g != null) { var d = vm.transform.position - g.transform.position; d.y = 0f; Core.Log($"[survtest] button is {d.magnitude:0.00} m from the vending machine"); Check("button is next to the vending machine", d.magnitude < 2.2f); }
+                Check($"button usable in the break ({Hud()})", WaveButton.UsableForTest); Stand(3.2f);
+            }));
+            Wait(s, 1);
+            s.Add(("shot far", () => { Shot("button_far"); }));
+            if (Environment.GetEnvironmentVariable("FP_WB_LOOK") == "1") { var look = LookSteps(); s.AddRange(look.Skip(look.FindIndex(x => x.Item1 == "measure"))); }   // 質感の撮影も同じ回で
+            s.Add(("near", () => Stand(1.15f)));
+            Wait(s, 2);
+            s.Add(("prompt", () =>
+            {
+                said = Refs.Interactions?.Description?.text; Check($"button prompt shown when looking at it ('{said}')", said != null && said.Contains(WaveButton.Text())); Shot("button_near");
+            }));
+            s.Add(("press", () =>
+            {
+                wave = Arena.Wave; WaveButton.UseForTest?.Interact(); t0 = Time.realtimeSinceStartup; off = Arena.LeftForTest;
+                Check($"timer set to 5 s ({off:0.00})", off > 4.9f && off <= 5.01f); Check($"HUD shows 5 ({Hud()})", Hud().Contains(" 5"));
+                WaveButton.UseForTest?.Interact(); Check($"second press changes nothing ({Arena.LeftForTest:0.00})", Arena.LeftForTest <= off); Shot("button_pressed");
+            }));
+            s.Add(("after the press", () => { Check("button goes off after the press", !WaveButton.UsableForTest); Check($"vanilla button sound played ({WaveButton.SoundForTest}, playing {WaveButton.PlayedForTest})", WaveButton.SoundForTest.StartsWith("ElevatorBtn") && WaveButton.PlayedForTest); Check($"still in the break, the exit still works (phase {Arena.Now})", Arena.Now == Arena.Phase.Break && Arena.ExitDoorForTest != null && Arena.ExitDoorForTest.gameObject.activeInHierarchy); }));
+            for (int i = 0; i < 12; i++) s.Add(("wait next wave", () => { if (Arena.Now == Arena.Phase.Wave && wave > 0) { Check($"wave {Arena.Wave} started {Time.realtimeSinceStartup - t0:0.0}s after the press", Arena.Wave == wave + 1 && Time.realtimeSinceStartup - t0 < 7.5f && Time.realtimeSinceStartup - t0 > 4.5f); wave = -1; } }));
+            s.Add(("button off again", () => { Check("next wave started", wave == -1); Check("button off in the next wave", !WaveButton.UsableForTest); }));
+            return s;
+        }
 
         static bool SameColor(Color a, Color b) => Mathf.Abs(a.r - b.r) < 0.01f && Mathf.Abs(a.g - b.g) < 0.01f && Mathf.Abs(a.b - b.b) < 0.01f;
         static void Check(string what, bool ok) => Core.Log($"[test] CHECK {what}: {(ok ? "PASS" : "FAIL")}");

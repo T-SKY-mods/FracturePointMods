@@ -62,7 +62,7 @@ namespace FPRarity
         // 15: G-18C のコントロールの上乗せを +25 から +10 に下げ、ダメージを 1.25 倍から 1.3 倍に上げる
         // 16: ゲームの Update 23（build 27479962）。元のダメージが変わった武器の換算と、新しい武器の個別調整
         // 17: 新武器mod の AR75・SG 552・FAMS のダメージを下げる。レジェンダリーの平均：AR75 215、SG 552 265・FAMS 147（反動が大きいので少し上）（2026-12-24 ユーザー指定）
-        public const int BalanceVersion = 17;
+        public const int BalanceVersion = 18;
         public const int RpgId = 26;       // ロケットランチャーは補正対象外
         const int ValId = 14;
         const float ValDamageBonus = 1.15f; const float ValDamageBonusV13 = 1.3f; // VAL は 20 発をすぐ撃ち切るので、コントロールの上乗せに加えてダメージも上げる
@@ -79,11 +79,14 @@ namespace FPRarity
         static readonly int[] Cv1Control       = {       9,    10,     13,   15,    20 };
         static readonly float[] EagleDamage    = {   1.25f, 1.25f,  1.25f, 1.25f,  1.2f };
         static readonly float[] Cv1Damage      = {    1.1f,  1.1f,   1.1f,  1.1f,  1.1f };
-        static readonly float[] Hunter32Damage = {      1f,    1f,     1f,  1.1f,  1.2f };
-        static readonly float[] Hunter12Damage = {      1f,    1f,     1f, 1.05f,  1.1f };
+        //   版18（2027-01-01 ユーザー指定）：Double-12（引き金 1 回で 2 発・レジェンダリー 496）を基準に、レジェンダリーの平均を Hunter-12 は 372（75%）・Hunter-32 は 320（65%）に。エリートは 300・280。
+        //     1 発の上限 250 に当たってエリートとレジェンダリーの差がほとんど無かった。この 2 丁だけ 300 を超えてよい
+        static readonly float[] Hunter32Damage = {      1f,    1f,     1f, 1.12f,  1.28f }, Hunter32DamageV17 = { 1f, 1f, 1f, 1.1f, 1.2f };
+        static readonly float[] Hunter12Damage = {      1f,    1f,     1f,  1.2f, 1.488f }, Hunter12DamageV17 = { 1f, 1f, 1f, 1.05f, 1.1f };
+        const int Hunter12Control = 20;          // Hunter-12 のコントロール（実際の反動）。全レアリティ同じ
         static readonly float[] TtReload       = {    1.2f,  1.2f,  1.25f, 1.4f,  1.5f };
-        static readonly float[] Hunter32Reload = {    1.3f,  1.4f,   1.7f, 2.0f,  2.0f };
-        static readonly float[] Hunter12Reload = {    2.0f,  2.0f,   2.2f, 2.5f,  2.5f };
+        static readonly float[] Hunter32Reload = {   1.15f,  1.2f,  1.35f, 1.5f,  1.5f };   // 前は 1.3・1.4・1.7・2.0・2.0。速くする分を半分に（2027-01-01 ユーザー指定）
+        static readonly float[] Hunter12Reload = {    1.5f,  1.5f,   1.6f, 1.75f, 1.75f };   // 同 2.0・2.0・2.2・2.5・2.5
         const int TtErgo = 12, G18Control = 10, G18ControlV14 = 25;
         const float G18Damage = 1.3f, G18DamageV14 = 1.25f;
         // Update 23 の新しい武器
@@ -152,6 +155,7 @@ namespace FPRarity
             var wi = Tracker.ItemById(r.WeaponId);
             if (wi == null) return;
             var old = r.ToString();
+            if (r.Bal == 17) { if (ChangeV18(r)) Main.Log($"[balance] {Tracker.NameOf(r.WeaponId)}: {old} -> {r}"); r.Bal = BalanceVersion; return; }
             if (r.Bal == 16)
             {
                 // 版16 → 17：下げた 3 丁だけ、元のダメージの変化と個別調整の変化ぶんを掛ける（個体の当たり外れ・コントロール・エルゴはそのまま）。ほかの武器は何も変えない
@@ -163,6 +167,7 @@ namespace FPRarity
                     if (r.WeaponId == FamsId) r.ControlDelta += (int)r.Tier == 2 ? 0 : 1;   // 元のコントロール 62 → 56 で、レアリティの上乗せの平均もこの分だけ変わる
                     Main.Log($"[balance] {Tracker.NameOf(r.WeaponId)}: {old} -> {r}");
                 }
+                else if (ChangeV18(r)) Main.Log($"[balance] {Tracker.NameOf(r.WeaponId)}: {old} -> {r}");
                 r.Bal = BalanceVersion; return;
             }
             if (r.Bal >= 9 && r.Bal <= 15 && ShotTable(r.WeaponId) == null && r.WeaponId <= 29)   // 新しい武器（30〜）は今の計算で作り直す
@@ -189,6 +194,7 @@ namespace FPRarity
                     r.ControlDelta += G18Control - G18ControlV14;
                     r.DamageMult = Round2(r.DamageMult * G18Damage / G18DamageV14);
                 }
+                if (r.Bal >= 13) ChangeV18(r);   // 12 までは上の ApplySpecial で今の値が入る
                 float ch = VanillaChangeV16(r.WeaponId);
                 if (ch != 1f && Average(wi, r.Tier) is { } avg)
                 {
@@ -204,6 +210,16 @@ namespace FPRarity
             else r.Bal = BalanceVersion;
         }
 
+        // 版17 → 18：Hunter 2 丁だけ、個別調整の変化ぶんを掛ける・足す（個体の当たり外れはそのまま）
+        static bool ChangeV18(WeaponRoll r)
+        {
+            int t = (int)r.Tier; var old = r.WeaponId == Hunter32Id ? Hunter32DamageV17 : r.WeaponId == Hunter12Id ? Hunter12DamageV17 : null;
+            if (old == null) return false;
+            r.DamageMult = Round2(r.DamageMult * SpecialDamage(r.WeaponId, r.Tier) / old[t]);
+            if (r.WeaponId == Hunter12Id) r.ControlDelta += Hunter12Control;
+            return true;
+        }
+
         // 実際に出せる連射（セミオート・バーストは連打の速さが上限）
         public static float EffectiveRpm(Il2CppDemo.Scripts.Runtime.Item.Weapon dw, float rpm) =>
             dw.supportsAuto ? rpm : dw.supportsBurst ? Math.Min(rpm, BurstRpmCap) : Math.Min(rpm, SemiAutoRpmCap);
@@ -214,6 +230,7 @@ namespace FPRarity
             int t = (int)r.Tier;
             if (r.WeaponId == EagleId) r.ControlDelta += EagleControl[t];
             if (r.WeaponId == Cv1Id) r.ControlDelta += Cv1Control[t];
+            if (r.WeaponId == Hunter12Id) r.ControlDelta += Hunter12Control;
             if (r.WeaponId == TtId) r.ErgoDelta += TtErgo;
             if (r.WeaponId == G18Id) r.ControlDelta += G18Control;
             r.DamageMult = Round2(r.DamageMult * SpecialDamage(r.WeaponId, r.Tier));
@@ -225,6 +242,7 @@ namespace FPRarity
         const int FamsId = 90005; const float FamsDamage = 1.256f;   // 新武器mod の FAMS：反動が大きい分を見てレジェンダリーの平均 147（2026-12-24 ユーザー指定。前は 1.555 = 181。コントロールを 69 → 64 に下げた分のダメージの上乗せ 2% は引いてある）
         const int Pm40Id = 90006; static readonly float[] Pm40Damage = { 1.02f, 1.02f, 1.02f, 1.02f, 1.205f };   // 新武器mod の PM40：平均 エリート 250・レジェンダリー 300（2026-12-25 ユーザー指定。レジェンダリーだけ 1 発の上限に当たるので、同じ倍率だとエリートと差が付かない）
         const int G63Id = 90007, SkarId = 90008; const float G63Damage = 1.034f; static readonly float[] SkarDamage = { 0.935f, 0.935f, 0.947f, 0.896f, 1.059f } /* コントロールを 48 → 39 に下げた分のダメージの上乗せを引いて、平均は前と同じ（158・212・264）。2027-01-01 */;   // 新武器mod の G63（平均 エリート 142・レジェンダリー 185、コントロール 72。ER-15S と分けて扱いやすさ重視に、2026-12-30 ユーザー OK）・SKAR-H（平均 レア 158・エリート 212・レジェンダリー 263）。2026-12-30 ユーザー指摘「少し強すぎる。SKAR-H のレジェンダリーは高すぎ」（前は 165・215、170・238・299）
+        const int GrosaId = 90013; static readonly float[] GrosaDamage = { 1.19f, 1.19f, 1.19f, 1.19f, 1.19f };   // 新武器mod の GROSA：反動が大きい分を見て、平均 エリート 187・レジェンダリー 243（SG 552・SR-3V と同じ強さ。2027-01-01）
         const int StnId = 90009, G4Id = 90010, Sr3vId = 90011, RfvId = 90012; static readonly float[] RfvDamage = { 0.815f, 0.818f, 0.792f, 0.965f, 1.199f } /* RFV：セミオートだけ。平均 レア 171・エリート 240・レジェンダリー 300。2026-12-31 ユーザー指定で 320 から（レジェンダリーは 1 発の上限に当たるので段ごと） */; static readonly float[] StnDamage = { 0.702f, 0.702f, 0.702f, 0.687f, 0.80f }, G4Damage = { 1.02f, 1.02f, 1.02f, 1.02f, 1.16f }, Sr3vDamage = { 1.112f, 1.112f, 1.112f, 1.112f, 1.112f };   // 新武器mod の STN・G4・SR-3V（2026-12-31）
         static (float oldBase, float newBase, float oldSpecial)? ChangeV17(int id) => id switch { Ar75Id => (173f, 167f, 1.18f), Sg552Id => (280f, 206f, 1.305f), FamsId => (140f, 114f, 1.523f), _ => null };   // newBase は FPNewWeapon の Guns.cs の Damage と同じ値
         public static float SpecialDamage(int weaponId, Tier tier) => weaponId switch
@@ -244,6 +262,7 @@ namespace FPRarity
             G4Id => G4Damage[(int)tier],
             Sr3vId => Sr3vDamage[(int)tier],
             RfvId => RfvDamage[(int)tier],
+            GrosaId => GrosaDamage[(int)tier],
             Hunter32Id => Hunter32Damage[(int)tier],
             Hunter12Id => Hunter12Damage[(int)tier],
             _ => 1f,

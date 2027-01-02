@@ -70,7 +70,7 @@ namespace FPNewWeapon
         public override void OnLateUpdate()
         {
             if (!Active || CoopGuard.Off) return;
-            try { FireSound.Tick(); ModelLoader.LoadNext(); Guns.LateTick(); Pd90Reload.LateTick(); FamsReload.LateTick(); RfvReload.LateTick(); Pm40Reload.LateTick(); } catch (Exception e) { Core.LogOnce("nw-bolt", "[nw] bolt: " + e.Message); }
+            try { FireSound.Tick(); ModelLoader.LoadNext(); Guns.LateTick(); Pd90Reload.LateTick(); FamsReload.LateTick(); RfvReload.LateTick(); GrosaReload.LateTick(); Pm40Reload.LateTick(); } catch (Exception e) { Core.LogOnce("nw-bolt", "[nw] bolt: " + e.Message); }
         }
 
         static void Rig_Pre(Il2CppKINEMATION.FPSAnimationFramework.Runtime.Core.FPSAnimator __instance) { try { Hands.Before(__instance); } catch (Exception e) { Core.LogOnce("nw-hand0", "[nw] hands: " + e); } }
@@ -80,7 +80,7 @@ namespace FPNewWeapon
         static void Release_Pre(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance) { try { SideReturn.Before(__instance); } catch (Exception e) { Core.LogOnce("nw-ret", "[nw] recoil return: " + e.Message); } }
         static void Release_Post(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance) { try { SideReturn.After(__instance); } catch (Exception e) { Core.LogOnce("nw-ret", "[nw] recoil return: " + e.Message); } }
         static void Sound_Post(FireSoundController __instance) { if (__instance.Pointer == Guns.SoundPtr) Guns.Shots++; }
-        static void Reload_Post(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance, bool __result) { try { if (!__result) return; var g = Guns.Of(FPModOption.Weapons.IdOf(__instance)); if (g == null) return; SafeWay.Start(__instance, g); if (g.Pd90Reload) Pd90Reload.Start(__instance); if (g.SideLever) RfvReload.Start(__instance); else if (g.Bullpup) FamsReload.Start(__instance); if (g.MagHold) Pm40Reload.Start(__instance); } catch (Exception e) { Core.LogOnce("nw-rel", "[nw] reload: " + e); } }
+        static void Reload_Post(Il2CppDemo.Scripts.Runtime.Item.Weapon __instance, bool __result) { try { if (!__result) return; var g = Guns.Of(FPModOption.Weapons.IdOf(__instance)); if (g == null) return; SafeWay.Start(__instance, g); if (g.Pd90Reload) Pd90Reload.Start(__instance); if (g.SideLever) RfvReload.Start(__instance); else if (g.RightHandle) GrosaReload.Start(__instance); else if (g.Bullpup) FamsReload.Start(__instance); if (g.MagHold) Pm40Reload.Start(__instance); } catch (Exception e) { Core.LogOnce("nw-rel", "[nw] reload: " + e); } }
 
         // ---------- 武器の一覧・弾倉の一覧・床の抽選に足す ----------
         static void Early()

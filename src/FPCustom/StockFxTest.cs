@@ -14,8 +14,8 @@ namespace FPCustom
     // autotest -Dev -Scenario custrstockfx：メイン武器のストックの効果（拠点で AK-12 を持って）。
     //   PRS：止まっている間コントロール +10、移動速度 -10%
     //   SBA3：移動中エルゴ +15、コントロール -5
-    //   MCX：ダッシュ中にリロードできて走り続ける（実際の W・Shift キー）、リロード速度 +15%、弾込め速度 -80%
-    //   MOE：リロードの後 10 秒コントロール +5・エルゴ +7、リロード速度 -10%、弾込め速度 -80%
+    //   MCX：ダッシュ中にリロードできて走り続ける（実際の W・Shift キー）、リロード速度 +15%、弾込め速度 -20%
+    //   MOE：リロードの後 10 秒コントロール +5・エルゴ +7、リロード速度 -10%、弾込め速度 -20%
     public static class StockFxTest
     {
         const int Ak12 = 2;
@@ -126,7 +126,7 @@ namespace FPCustom
                 try { Refs.Fps.OnAmmoQuickLoad(); } catch (Exception e) { Main.Log("[test] quick load: " + e.Message); }
                 Main.Log($"[test] MCX: quick load started, loading {Refs.Fps.AmmoButtonLoader?.IsLoading}");
                 Check("MCX: quick load key works (no mod blocks it)", QuickLoadFree());
-                Check($"MCX: key loading -80% (time x{Effects.ButtonLoadScaleForTest(Tracker.ItemById(Ak12).GetName()):0.0})", Near(Effects.ButtonLoadScaleForTest(Tracker.ItemById(Ak12).GetName()), 5f));
+                Check($"MCX: key loading -20% (time x{Effects.ButtonLoadScaleForTest(Tracker.ItemById(Ak12).GetName()):0.0})", Near(Effects.ButtonLoadScaleForTest(Tracker.ItemById(Ak12).GetName()), 1.25f));
                 try { Refs.Fps.AmmoButtonLoader?.CancelLoading(); } catch { }
                 Check("MCX: inventory loading left to the game", InvLoadFree());
                 PrepareReload(dw);
@@ -183,7 +183,7 @@ namespace FPCustom
                 try { Refs.Fps.OnAmmoQuickLoad(); } catch (Exception e) { Main.Log("[test] quick load: " + e.Message); }
                 Main.Log($"[test] MOE: quick load started, loading {Refs.Fps.AmmoButtonLoader?.IsLoading}");
                 Check("MOE: quick load key works (no mod blocks it)", QuickLoadFree());
-                Check($"MOE: key loading -80% (time x{Effects.ButtonLoadScaleForTest(Tracker.ItemById(Ak12).GetName()):0.0})", Near(Effects.ButtonLoadScaleForTest(Tracker.ItemById(Ak12).GetName()), 5f));
+                Check($"MOE: key loading -20% (time x{Effects.ButtonLoadScaleForTest(Tracker.ItemById(Ak12).GetName()):0.0})", Near(Effects.ButtonLoadScaleForTest(Tracker.ItemById(Ak12).GetName()), 1.25f));
                 try { Refs.Fps.AmmoButtonLoader?.CancelLoading(); } catch { }
                 Check("MOE: inventory loading left to the game", InvLoadFree());
                 Check($"MOE: no bonus before reloading ({Effects.MoeLeftForTest:0.0})", Effects.MoeLeftForTest <= 0f);
@@ -201,7 +201,7 @@ namespace FPCustom
                 Check($"MOE: bonus running after the reload ({left:0.0}s left)", left > 0f && left <= 10f);
                 Check($"MOE: control +5 ({sc:0.000} = {Effects.ScaleForTest(pts + 5f):0.000})", Near(sc, Effects.ScaleForTest(pts + 5f)));
                 Effects.MovingOverrideForTest = false;
-                Check($"MOE: ergonomics +7 ({AdsSpeed.ExtraErgo(Ak12)})", Near(AdsSpeed.ExtraErgo(Ak12), 7f));
+                Check($"MOE: ergonomics +7 over the no-sight +6 ({AdsSpeed.ExtraErgo(Ak12)})", Near(AdsSpeed.ExtraErgo(Ak12), 13f));
                 Effects.MovingOverrideForTest = null;
             }));
             for (int i = 0; i < 6; i++) s.Add(("wait", () => { }));
@@ -210,7 +210,7 @@ namespace FPCustom
                 var dw = Active();
                 Effects.Tick();
                 Effects.MovingOverrideForTest = false;
-                Check($"MOE: bonus over after 10s ({Effects.MoeLeftForTest:0.0}, ergo {AdsSpeed.ExtraErgo(Ak12)})", Effects.MoeLeftForTest <= 0f && Near(AdsSpeed.ExtraErgo(Ak12), 0f) && Near(LiveScale(dw), Effects.ScaleForTest(LivePts(dw))));
+                Check($"MOE: bonus over after 10s ({Effects.MoeLeftForTest:0.0}, ergo {AdsSpeed.ExtraErgo(Ak12)})", Effects.MoeLeftForTest <= 0f && Near(AdsSpeed.ExtraErgo(Ak12), 6f) && Near(LiveScale(dw), Effects.ScaleForTest(LivePts(dw))));
                 Effects.MovingOverrideForTest = null;
                 Set(null);
             }));

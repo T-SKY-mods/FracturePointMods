@@ -8,11 +8,11 @@ namespace FPSurvival
     public enum Kind { Office, Gallery, Special, Boss }
 
     // ウェーブの中身。ウェーブに終わりは無く、ずっとゆっくり難しくなる。中身は「段階」（2 ウェーブで 1 段階）で決める
-    //   ウェーブ 1〜20   オフィス警備 4 → 9 体。11 から美術館警備が少しずつ混ざる
-    //   ウェーブ 21〜40  9〜11 体。オフィス → 美術館 → 特殊部隊へ少しずつ置き換え
-    //   ウェーブ 41〜60  特殊部隊が中心（12 体）。50 からは毎ウェーブ ボス 1 体
-    //   ウェーブ 61〜80  特殊部隊 12 体 ＋ ボス 1 体（10 の倍数は 2 体）
-    //   ウェーブ 81〜100 特殊部隊 12 体 ＋ ボス 2 体（10 の倍数は 3 体）
+    //   ウェーブ 1〜20   オフィス警備 9 → 14 体。11 から美術館警備が少しずつ混ざる
+    //   ウェーブ 21〜40  14〜16 体。オフィス → 美術館 → 特殊部隊へ少しずつ置き換え
+    //   ウェーブ 41〜80  特殊部隊が中心（17 体。美術館警備が 4 → 1 体混ざり、81 から特殊部隊だけ）。50 からは毎ウェーブ ボス 1 体
+    //   ウェーブ 61〜80  ボス 1 体（10 の倍数は 2 体）
+    //   ウェーブ 81〜100 特殊部隊 17 体 ＋ ボス 2 体（10 の倍数は 3 体）
     //   ウェーブ 101〜   20 ウェーブごとにボスが 1 体ずつ増える（6 体まで）
     //   敵（ボスも。2026-12-29 から）の与ダメージは 100 ウェーブで 1.5 倍、200 ウェーブで 2 倍（そこで頭打ち）
     // 同時に出ている敵は 10 体まで。ウェーブの初めに 1 体ずつ続けて出し（間隔は Arena.SpawnInterval）、倒した分をすぐ足す。いつも視界の外
@@ -31,6 +31,7 @@ namespace FPSurvival
         // ハード：ウェーブの数え方は 1 からのまま、中身はノーマルの 40 ウェーブから。武器箱はレアリティが 5 ウェーブごとに上がり、20 でレジェンダリー確定
         public const int HardOffset = 39;
         public const int HardLegendaryWave = 20;
+        public const int Extra = 5;              // どのウェーブにも足す数（2027-01-02）
         public const int MaxAlive = 10;          // 同時に出ている敵の上限
         public const float BossHp = 800f;   // 2026-12-29 ユーザー指示で 600 → 800
         public const float BossDamage = 11f / 7f;   // ボスの弾の強さ（ゲームの駐車場のボスの 7 に対して 11。止まらずに撃つので特殊部隊の 13〜15.5 より少し弱く）。これにウェーブの倍率（WaveSpec.Damage）も掛ける（2026-12-29 ユーザー指示）
@@ -51,24 +52,27 @@ namespace FPSurvival
             int w = (wave + 1) / 2;                               // 段階：2 ウェーブで 1 段階
             var s = new WaveSpec { Damage = Math.Min(2f, 1f + 0.005f * (wave - 1)) };
             bool fifth = wave % 10 == 0;
+            // 2027-01-02 ユーザー：全ウェーブで +5 体（Extra）。ボスの数はそのまま。種類の割合は前と同じで、終盤だけ美術館警備を混ぜて少しずつ特殊部隊へ替える
             if (w <= 10)
             {
-                int total = 4 + w / 2;                            // 4, 5, 5, 6, 6, 7, 7, 8, 8, 9
-                s.Gallery = Math.Max(0, w - 5);
+                int old = 4 + w / 2, total = old + Extra;         // 9, 10, 10, 11, 11, 12, 12, 13, 13, 14
+                s.Gallery = (int)Math.Round(total * Math.Max(0, w - 5) / (double)old);
                 s.Office = total - s.Gallery;
             }
             else if (w <= 20)
             {
-                int total = 9 + (w - 11) / 4;                     // 9〜11
+                int total = 9 + (w - 11) / 4 + Extra;             // 14〜16
                 float t = (w - 10) / 10f;                         // 0.1〜1.0：オフィス → 美術館 → 特殊部隊
                 s.Special = (int)Math.Round(total * Math.Max(0f, t * 1.2f - 0.4f));
                 s.Office = (int)Math.Round(total * Math.Max(0f, 0.5f - t));
                 s.Gallery = Math.Max(0, total - s.Special - s.Office);
             }
-            else if (w <= 30) { s.Special = 12; s.Boss = wave >= 50 ? 1 : 0; }
-            else if (w <= 40) { s.Special = 12; s.Boss = fifth ? 2 : 1; }
-            else if (w <= 50) { s.Special = 12; s.Boss = fifth ? 3 : 2; }
-            else { s.Special = 12; s.Boss = Math.Min(6, (fifth ? 3 : 2) + (w - 41) / 10); }
+            else
+            {
+                int total = 12 + Extra;                           // 17。41 で特殊部隊 13＋美術館 4 → 10 ウェーブごとに 1 体ずつ替わり、81 から全員特殊部隊
+                s.Special = Math.Min(total, 13 + (w - 21) / 5); s.Gallery = total - s.Special;
+                s.Boss = w <= 30 ? (wave >= 50 ? 1 : 0) : w <= 40 ? (fifth ? 2 : 1) : w <= 50 ? (fifth ? 3 : 2) : Math.Min(6, (fifth ? 3 : 2) + (w - 41) / 10);
+            }
             s.MaxAlive = MaxAlive;
             return s;
         }

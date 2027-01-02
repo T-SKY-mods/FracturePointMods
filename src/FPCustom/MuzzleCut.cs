@@ -91,7 +91,7 @@ namespace FPCustom
 
         // PK-Prime：ハンドガードの下のレールの後ろにある小さな板（バイポッドと一緒の物。ユーザー指摘 2026-12-18）。バイポッドを外したら、
         //   骨 0 の形から板の三角形（材質 5、骨の座標の箱の中）を除いた複製に替える
-        static readonly Dictionary<System.IntPtr, Mesh> _noBlock = new();
+        static readonly Dictionary<int, Mesh> _noBlock = new();
         static readonly Vector3 BlockMin = new(-0.0030f, 0.0428f, -0.0095f), BlockMax = new(-0.0008f, 0.0494f, -0.0060f);
         const int BlockSub = 5;
         static void DropBipodBlock(GameObject inst, GameObject prefab, int id)
@@ -102,7 +102,7 @@ namespace FPCustom
             var mf = bones[0].Find(Mount.Prefix + PartName + 0)?.GetComponent<MeshFilter>();
             var src = mf?.sharedMesh;
             if (src == null || src.subMeshCount <= BlockSub || src.name.EndsWith("_nb")) return;
-            if (!_noBlock.TryGetValue(src.Pointer, out var nb) || nb == null)
+            if (!_noBlock.TryGetValue(src.GetInstanceID(), out var nb) || nb == null)
             {
                 nb = UnityEngine.Object.Instantiate(src);
                 nb.name = src.name + "_nb"; nb.hideFlags = HideFlags.DontUnloadUnusedAsset;
@@ -112,7 +112,7 @@ namespace FPCustom
                     if (!(In(v[t[k]]) && In(v[t[k + 1]]) && In(v[t[k + 2]]))) { keep.Add(t[k]); keep.Add(t[k + 1]); keep.Add(t[k + 2]); }
                 nb.SetTriangles(keep.ToArray(), BlockSub);
                 Main.Log($"[muzcut] [{id}] rail plate removed: {(t.Length - keep.Count) / 3} triangles");
-                _noBlock[src.Pointer] = nb;
+                _noBlock[src.GetInstanceID()] = nb;
             }
             mf.sharedMesh = nb; BlockDroppedForTest = true;
         }

@@ -54,7 +54,7 @@ namespace FPNewWeapon
             a.Hand.rotation = rot;
         }
 
-        public static void Before(Component animator) { SafeWay.Restore(); Pd90Reload.Restore(); FamsReload.Restore(); RfvReload.Restore(); Pm40Reload.Restore(); G4Pull.Restore(); Grips.Undo(); }
+        public static void Before(Component animator) { SafeWay.Restore(); Pd90Reload.Restore(); FamsReload.Restore(); RfvReload.Restore(); GrosaReload.Restore(); Pm40Reload.Restore(); G4Pull.Restore(); Grips.Undo(); }
 
         public static void After(Component animator)
         {
@@ -73,6 +73,7 @@ namespace FPNewWeapon
         static void Fix(DemoWeapon w, Gun g, Component animator)
         {
             if (g.SideLever) { FamsReload.HoldRight(w); Grips.Hold(w, g.Id); if (RfvReload.Running) RfvReload.Apply(w); return; }
+            if (g.RightHandle) { FamsReload.HoldRight(w); Grips.Hold(w, g.Id); if (GrosaReload.Running) GrosaReload.Apply(w); return; }
             if (g.Bullpup) { FamsReload.Hold(w); Grips.Hold(w, g.Id); if (FamsReload.Running) FamsReload.Apply(w, animator.transform); return; }
             Grips.Hold(w, g.Id);
             if (g.MagHold) { Pm40Reload.Hold(w); if (Pm40Reload.Running) Pm40Reload.Apply(w); return; }

@@ -26,9 +26,9 @@ namespace FPNewWeapon
         public (string part, string bone, string key)[] Parts;
         public FireSound.Tone Tone;
         // 遊底：Ride＝骨に付けて動かす量の割合、Cycle＝撃ったときに自分で往復させる距離
-        public bool SemiOnly, NoHoldOpen /* 撃ち切っても遊底が後ろで止まらない */; public float ReloadMult = 1f; public Vector3? FrontGrip /* 最初から付いている前のグリップの上面の中心：左手は AK-12 のバーティカルグリップの握り */;   // フルオート無し（STN）・リロードの速さの倍率
+        public bool SemiOnly, NoHoldOpen /* 撃ち切っても遊底が後ろで止まらない */; public float ReloadMult = 1f, KickScale = 1f /* 撃ったときの銃の見た目の跳ね（上下・左右の傾きと持ち上がり）の倍率。コントロール（視点の反動）には関係しない */, KickBack = 1f /* 撃ったとき銃が手前へ下がる量・左右に倒れる量の倍率（見た目だけ） */; public Vector3? FrontGrip /* 最初から付いている前のグリップの上面の中心：左手は AK-12 のバーティカルグリップの握り */;   // フルオート無し（STN）・リロードの速さの倍率
         public float Ride = 1f, Cycle; public Vector3 PullShift; public bool SlapCatch /* M16 の動き：ボルトの留め具を叩く左手を直す */;   // リロードの最後にハンドルを引く右手をずらす量
-        public bool Pd90Reload, Bullpup, SideLever /* 弾倉が後ろ・レバーが左横（RFV）。Bullpup と一緒に使う */, MagHold /* 構えで左手が弾倉を握る（PM40） */; public Vector3 View;   // View：構えたときの銃の位置（本編の武器ごとの設定に足す。x 右・y 上・z 前）
+        public bool Pd90Reload, Bullpup, SideLever /* 弾倉が後ろ・レバーが左横（RFV）。Bullpup と一緒に使う */, RightHandle /* 弾倉が後ろ・ハンドルが右横（GROSA）。Bullpup と一緒に使う */, MagHold /* 構えで左手が弾倉を握る（PM40） */; public Vector3 View;   // View：構えたときの銃の位置（本編の武器ごとの設定に足す。x 右・y 上・z 前）
 
         public string Prefix => Name.Replace(" ", "");
         public string PrefabName => Prefix + "_" + Id;
@@ -53,7 +53,7 @@ namespace FPNewWeapon
         {
             Id = 90002, Donor = 11, LootLike = 27, AmmoLike = 27 /* 9x19 */, FeelLike = 28, Name = "Vityag", Key = "vityag", Rarity = RarityData.LootRarity.Rare,
             Damage = 84f, FireRate = 720f, BulletSpeed = 600f, AimSpeed = 3.3f, Weight = 2.9f, Caliber = 9f, Rounds = 30, Price = 5400, MagPrice = 45, Ergo = 82, Control = 94,
-            KickPivot = new(-0.0061f, -0.0930f, 0.1610f), RecoilH = new(-0.15f, 0.55f) /* 軽く右上へ流れる */, RecoilV = new(-0.28f, -0.42f), RecoilFeel = new(6f, 14f, 22f), Muzzle = new(0f, 0f, 0.256f), Port = new(0.0190f, 0.012f, -0.060f), Aim = new(-0.0009f, 0.0500f, -0.2350f) /* カメラが平均 0.9mm 右に来る（実測、2026-12-23） */, Sight = new(0f, 0.0502f), HandShift = new(0f, -0.006f, -0.028f), Ride = 0.62f, PullShift = new(0f, -0.010f, -0.058f),
+            KickPivot = new(-0.0061f, -0.0930f, 0.0610f) /* 前は z 0.161：連射中サイトが中心より 1.4〜4.4 度上に浮いたままだった（本編の SMG の約 2 倍）。2027-01-01 ユーザー指摘、実測で決めた */, KickScale = 0.6f, RecoilH = new(-0.15f, 0.55f) /* 軽く右上へ流れる */, RecoilV = new(-0.28f, -0.42f), RecoilFeel = new(6f, 14f, 22f), Muzzle = new(0f, 0f, 0.256f), Port = new(0.0190f, 0.012f, -0.060f), Aim = new(-0.0009f, 0.0500f, -0.2350f) /* カメラが平均 0.9mm 右に来る（実測、2026-12-23） */, Sight = new(0f, 0.0502f), HandShift = new(0f, -0.006f, -0.028f), Ride = 0.62f, PullShift = new(0f, -0.010f, -0.058f),
             Parts = AkParts("bolt"),
             Tone = new() { From = 33, With = 27, Len = 0.9f, Mix = new FireSound.Layer[] { new() { Src = 0, Gain = 0.95f, Pitch = 0.976f, Lo = 0f, Hi = 12501f, Hold = 0.07f, Tau = 0.064f, Floor = 0.455f }, new() { Src = 1, Gain = 0.758f, Pitch = 1.099f, Lo = 868f, Hi = 13000f, Hold = 0.054f, Tau = 0.02f, Floor = 0.089f }, new() { Src = 0, Gain = 0.616f, Pitch = 1.005f, Lo = 180f, Hi = 1100f, Hold = 0.04f, Tau = 0.05f, Floor = 0.12f } } }, // 他の新武器と似ていたので、本編の 2 丁の録音を重ねて作り直した（2027-01-01。research/n5/sndfind.py）
         };
@@ -103,7 +103,7 @@ namespace FPNewWeapon
         {
             Id = 90007, Donor = 11, LootLike = 16, AmmoLike = 10 /* 5.56x45 */, Name = "G63", Key = "g63", Rarity = RarityData.LootRarity.Elite,
             Damage = 142f /* エリートの平均 */, FireRate = 750f, BulletSpeed = 920f, AimSpeed = 2.4f, Weight = 3.6f, Caliber = 5.56f, Rounds = 30, Price = 7300, MagPrice = 150, Ergo = 56, Control = 73,
-            KickPivot = new(0.0007f, -0.0744f, 0.0152f), RecoilH = new(-1.2f, 0.4f) /* 小さく左上へ。ゆるやか */, RecoilV = new(-1f, -1.275f), RecoilFeel = new(5.5f, 14f, 20f), Muzzle = new(0f, 0f, 0.554f), Port = new(0.0230f, 0.014f, -0.045f), Aim = new(-0.0003f, 0.0802f, -0.2350f), Sight = new(0f, 0.0805f), HandShift = new(0f, -0.002f, 0.030f), Ride = 0.80f, PullShift = new(-0.012f, 0.020f, 0.100f),
+            KickPivot = new(0.0007f, -0.0744f, 0.0752f), KickScale = 0.5f, KickBack = 0.45f /* 前は z 0.0152・1 倍：部品を付けて連射すると銃が 4cm 下がり、サイトが平均 3.4 度浮いた。2027-01-01 ユーザー指示、実測で決めた */, RecoilH = new(-1.2f, 0.4f) /* 小さく左上へ。ゆるやか */, RecoilV = new(-1f, -1.275f), RecoilFeel = new(5.5f, 14f, 20f), Muzzle = new(0f, 0f, 0.554f), Port = new(0.0230f, 0.014f, -0.045f), Aim = new(-0.0003f, 0.0802f, -0.2350f), Sight = new(0f, 0.0805f), HandShift = new(0f, -0.002f, 0.030f), Ride = 0.80f, PullShift = new(-0.012f, 0.020f, 0.100f),
             Parts = new[] { ("body", "", ""), ("muz", "", ""), ("stock", "", ""), ("front", "", ""), ("rear", "", ""), ("trigger", "", ""), ("bolt", Ak + "Charge", "Charge"), ("mag", Ak + "Mag", "Mag") },
             Tone = new() { From = 30, With = 10, Len = 1.3f, Mix = new FireSound.Layer[] { new() { Src = 0, Gain = 0.95f, Pitch = 0.988f, Lo = 0f, Hi = 9738f, Hold = 0.038f, Tau = 0.051f, Floor = 0.445f }, new() { Src = 1, Gain = 0.739f, Pitch = 1.015f, Lo = 639f, Hi = 12542f, Hold = 0.054f, Tau = 0.073f, Floor = 0.3f }, new() { Src = 0, Gain = 0.29f, Pitch = 1.059f, Lo = 180f, Hi = 1100f, Hold = 0.04f, Tau = 0.05f, Floor = 0.12f } } }, // 他の新武器と似ていたので、本編の 2 丁の録音を重ねて作り直した（2027-01-01。research/n5/sndfind.py）
         };
@@ -152,9 +152,18 @@ namespace FPNewWeapon
             Parts = new[] { ("body", "", ""), ("muz", "", ""), ("front", "", ""), ("rear", "", ""), ("trigger", "", ""), ("handle", "", ""), ("mag", "", "") },
             Tone = new() { From = 35, With = 17, Len = 1.6f, Mix = new FireSound.Layer[] { new() { Src = 0, Gain = 0.95f, Pitch = 0.873f, Lo = 0f, Hi = 12095f, Hold = 0.04f, Tau = 0.12f, Floor = 0.341f }, new() { Src = 1, Gain = 0.844f, Pitch = 0.92f, Lo = 1315f, Hi = 8628f, Hold = 0.022f, Tau = 0.044f, Floor = 0.057f }, new() { Src = 0, Gain = 0.158f, Pitch = 0.915f, Lo = 180f, Hi = 1100f, Hold = 0.04f, Tau = 0.05f, Floor = 0.12f } } }, // 他の新武器と似ていたので、本編の 2 丁の録音を重ねて作り直した（2027-01-01。research/n5/sndfind.py）
         };
+        // GROSA（2027-01-01 ユーザー指定）：OTs-14 グローザの形の 7.62x39 ブルパップ。実銃と同じ 750rpm・初速 720m/s・30 発で、軽くて短い分、強く上へ跳ねる。いつもレール付きのハンドガード（2027-01-01 ユーザー指定で、木のカバーの姿から変更）。サイトを付けると、キャリングハンドルが上のレールに替わる。ストックは替えられない（ユーザー指定）
+        static readonly Gun Grosa = new()
+        {
+            Id = 90013, Donor = 11, LootLike = 16, AmmoLike = 12 /* 7.62x39 */, Name = "GROSA", Key = "grosa", Rarity = RarityData.LootRarity.Elite,
+            Damage = 187f /* エリートの平均 */, FireRate = 750f, BulletSpeed = 800f /* 実銃は 720。遅い弾ほど体に入る割合が増えるので、実際のダメージを SG 552 と同じくらいにする */, AimSpeed = 2.95f /* 威力の高い銃の中でいちばん速い */, Weight = 2.9f, Caliber = 7.62f, Rounds = 30, Price = 7500, MagPrice = 150, Ergo = 75, Control = 33, Bullpup = true, RightHandle = true,
+            KickPivot = new(0.0003f, -0.0713f, 0.0267f), RecoilH = new(-0.5f, 0.5f) /* ほぼ真上へ強く跳ねる。横へは流れない（SG 552 の横ぶれ・RFV の右寄りと違う個性） */, RecoilV = new(-4.4f, -5.5f), RecoilFeel = new(7.5f, 9f, 24f), Muzzle = new(0f, 0.0150f, 0.2360f), Port = new(0.0190f, 0.0330f, -0.2450f), Aim = new(-0.0003f, 0.1030f, -0.3000f), Sight = new(0f, 0.1035f), HandShift = new(0f, -0.0130f, -0.1150f), View = new(0.022f, -0.030f, 0.085f),
+            Parts = new[] { ("body", "", ""), ("muz", "", ""), ("front", "", ""), ("rear", "", ""), ("trigger", "", ""), ("handle", "", ""), ("rguard", "", ""), ("toprail", "", ""), ("mag", "", "") },
+            Tone = new() { From = 4, With = 23, Len = 1.4f, Mix = new FireSound.Layer[] { new() { Src = 0, Gain = 0.95f, Pitch = 0.954f, Lo = 0f, Hi = 11776f, Hold = 0.054f, Tau = 0.048f, Floor = 0.186f }, new() { Src = 1, Gain = 0.427f, Pitch = 0.957f, Lo = 220f, Hi = 1729f, Hold = 0.052f, Tau = 0.026f, Floor = 0.152f }, new() { Src = 0, Gain = 0.391f, Pitch = 0.924f, Lo = 180f, Hi = 1100f, Hold = 0.04f, Tau = 0.05f, Floor = 0.12f } } },
+        };
         static (string, string, string)[] AkParts(string bolt) => new[] { ("body", "", ""), ("muz", "", ""), ("stock", "", ""), ("front", "", ""), ("rear", "", ""), (bolt, Ak + "Charge", "Charge"), ("mag", Ak + "Mag", "Mag") };
 
-        public static readonly Gun[] All = { Unp45, Vityag, Ar75, Sg552, Fams, Pm40, G63, SkarH, Stn, G4, Sr3v, Rfv };
+        public static readonly Gun[] All = { Unp45, Vityag, Ar75, Sg552, Fams, Pm40, G63, SkarH, Stn, G4, Sr3v, Rfv, Grosa };
         public static Gun Of(int id) { foreach (var g in All) if (g.Id == id) return g; return null; }
         public static bool Is(int id) => Of(id) != null;
         public static bool In(string text) { foreach (var g in All) if (text.Contains(g.Id.ToString())) return true; return false; }
@@ -183,7 +192,7 @@ namespace FPNewWeapon
             Dress(g, w.transform); Values(g, w, dw, item(g.FeelLike)?.Weapon, item(g.Tone.From >= 0 ? g.Tone.From : g.AmmoLike)?.Weapon, item(g.ShakeLike)?.Weapon, item(g.Tone.With)?.Weapon, item(g.BulletLike >= 0 ? g.BulletLike : g.AmmoLike)?.Weapon); Points(g, w.transform, dw, g.FrontGrip == null ? null : item(2)?.Weapon);
             ReloadShape.Donor[g.Id] = g.Pd90Reload ? 34 : g.Bullpup || g.MagHold ? ReloadShape.Own : g.Donor;
             if (TestMode.Active && Environment.GetEnvironmentVariable("FP_SIM_RELOADLEN") is { Length: > 0 } other && (g.Bullpup || g.MagHold)) { var swap = UnityEngine.Object.Instantiate(dw.reloadClip); swap.hideFlags = HideFlags.DontUnloadUnusedAsset; swap.clip = item(int.Parse(other)).Weapon.reloadClip.clip; dw.reloadClip = swap; }   // テスト：元のリロードの長さが変わったふり
-            if (g.Pd90Reload) Pd90Reload.Setup(dw, item(34)?.Weapon); if (g.SideLever) RfvReload.Setup(dw); else if (g.Bullpup) FamsReload.Setup(dw); if (g.MagHold) Pm40Reload.Setup(dw);
+            if (g.Pd90Reload) Pd90Reload.Setup(dw, item(34)?.Weapon); if (g.SideLever) RfvReload.Setup(dw); else if (g.RightHandle) GrosaReload.Setup(dw); else if (g.Bullpup) FamsReload.Setup(dw); if (g.MagHold) Pm40Reload.Setup(dw);
             var pickup = Clone(g, src.Prefab, "Pickup"); Dress(g, pickup.transform);
             g.Item = new WeaponItem
             {
@@ -225,7 +234,7 @@ namespace FPNewWeapon
                 var go = ModelLoader.Spawn(g.Key + "_" + part, b, layer); go.name = g.Prefix + "_" + part;
                 if (k != "") { var m = M(Hold[k]).inverse; go.transform.localPosition = m.GetColumn(3); go.transform.localRotation = m.rotation; go.transform.localScale = m.lossyScale; }
                 if (shadow) go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                if (part is "adapt" or "rguard") go.GetComponent<MeshRenderer>().enabled = false;   // 替えのストックの受け：替えのストックを付けたときだけ見せる（FPCustom の RifleStocks）
+                if (part is "adapt" or "toprail" || part == "rguard" && !g.RightHandle) go.GetComponent<MeshRenderer>().enabled = false;   // 替えのストックの受け：替えのストックを付けたときだけ見せる（FPCustom の RifleStocks）
             }
         }
 
@@ -237,7 +246,7 @@ namespace FPNewWeapon
             if (voice != null) FireSound.Add(g, dw, voice, voice2);   // 同じ種類の弾の銃声を加工して独自の音に
             if (feel != null) { dw.recoilData = feel.recoilData; dw.cameraShake = shake?.cameraShake ?? feel.cameraShake; }
             // 反動の回転の中心は武器の根元から見た位置なので、元の武器と目の高さ・前後が違う分だけ動かす。借りたままだと、撃っている間サイトが着弾点から 1.3〜5 度外れた（既存の武器は 0.3〜0.6 度。ユーザー指摘 2026-12-23）
-            if (g.KickPivot is { } kp && dw.recoilData != null) { var rd = Own(dw.recoilData, "Recoil_" + g.Prefix); rd.aimPivotOffset = kp; dw.recoilData = rd; }
+            if (g.KickPivot is { } kp && dw.recoilData != null) { var rd = Own(dw.recoilData, "Recoil_" + g.Prefix); rd.aimPivotOffset = kp; if (g.KickScale != 1f) { rd.pitch *= g.KickScale; rd.yaw *= g.KickScale; rd.kickUp *= g.KickScale; rd.kickRight *= g.KickScale; } if (g.KickBack != 1f) { rd.kickback *= g.KickBack; rd.roll *= g.KickBack; } dw.recoilData = rd; }
             var b = w.GetComponentInChildren<Il2CppBallistics.Weapon>(true); var lb = bullet?.GetComponentInChildren<Il2CppBallistics.Weapon>(true);
             b.MuzzleDamage = g.Damage; b.MaxBulletSpeed = g.BulletSpeed;
             if (lb != null) { b.BulletMass = lb.BulletMass; b.Diameter = lb.Diameter; b.DragCoefficient = lb.DragCoefficient; }

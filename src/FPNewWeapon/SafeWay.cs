@@ -25,6 +25,12 @@ namespace FPNewWeapon
         // グリップの種類：0 なし・1 縦・2 短い縦・3 アングル。縦と短い縦は、構えの手の高さが近い方
         static int KindOf(Transform root, int id, HandPath.Pose hand)
         {
+            // 4・5（BCM・RK-6）：専用の道がある銃だけ。手の形は短い縦グリップと同じなので、付いている物の目印で見分ける
+            int e = root.Find("FPC_vgrip/kind_g_bcm") != null ? 4 : root.Find("FPC_vgrip/kind_g_rk6") != null ? 5 : 0;
+            return e != 0 && IdleOf(id, e) != null ? e : BaseKind(root, id, hand);
+        }
+        static int BaseKind(Transform root, int id, HandPath.Pose hand)
+        {
             if (root.Find("FPC_agrip") != null) return 3; if (root.Find("FPC_vgrip") == null) return 0; if (hand == null) return 1;
             var a = IdleOf(id, 1); var b = IdleOf(id, 2); if (a == null || b == null) return 1; float d = Far(a, hand) - Far(b, hand); if (Mathf.Abs(d) > 3f) return d < 0f ? 1 : 2;
             // SKAR-H・STN は 2 つのグリップで手の形も長さも同じ → 両方に当たらない道を 1 つ使う
@@ -101,7 +107,7 @@ namespace FPNewWeapon
         static void Remember(DemoWeapon w, Transform root)
         {
             var p = root.InverseTransformPoint(Hands.Left.Hand.position); bool same = (p - _at).sqrMagnitude < 9e-8f; _at = p; if (!same) { _still = 0f; return; }
-            if (_still < 0f) { if (Time.frameCount % 20 != 0 || _seenKind == Raw(root) && _seenW == w.Pointer) return; _still = 0f; } _still += Time.deltaTime; if (_still < 0.2f) return; _still = -1f; int id = Weapons.IdOf(w); if (Of(id) == null && id != 90012 || !UnpHand.Bones(Hands.Left.Hand)) return;
+            if (_still < 0f) { if (Time.frameCount % 20 != 0 || _seenKind == Raw(root) && _seenW == w.Pointer) return; _still = 0f; } _still += Time.deltaTime; if (_still < 0.2f) return; _still = -1f; int id = Weapons.IdOf(w); if (Of(id) == null && id != 90012 && id != 90013 || !UnpHand.Bones(Hands.Left.Hand)) return;
             var now = HandPath.Get(root); int kind = KindOf(root, id, now); if (IdleOf(id, kind) is { } i && (i.P - p).magnitude < 0.045f) { _seen = now; _seenW = w.Pointer; _seenKind = Raw(root); }
         }
     }

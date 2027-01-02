@@ -45,6 +45,7 @@ namespace FPCustom
         {
             public float Z, BaseY, X;          // サイトの底面の中心
             public string[] Hide = Array.Empty<string>();
+            public string[] Show = Array.Empty<string>();   // サイトを付けたときだけ見せる部品（GROSA：キャリングハンドルの代わりの上のレール）
             public Swap[] Swaps = Array.Empty<Swap>();
             public Part[] Parts = Array.Empty<Part>();
             public string Body;                // 本体が骨で動く武器は、一式をこの部品に付ける
@@ -142,6 +143,7 @@ namespace FPCustom
             // Vityag・AR75・SG 552：上のレールの歯の上
             [90002] = new Spot { Z = -0.098f, BaseY = 0.0450f }, [90003] = new Spot { Z = -0.093f, BaseY = 0.0529f, Hide = new[] { "AR75_rear", "AR75_front" } }, [90004] = new Spot { Z = -0.018f, BaseY = 0.0508f }, [90005] = new Spot { X = 0.0016f, Z = -0.045f, BaseY = 0.1168f, Hide = new[] { "FAMS_rear", "FAMS_front" } }, [90007] = new Spot { Z = -0.040f, BaseY = 0.0681f, Hide = new[] { "G63_rear", "G63_front" } }, [90008] = new Spot { Z = -0.045f, BaseY = 0.0620f, Hide = new[] { "SKAR-H_rear", "SKAR-H_front" } }, [90009] = new Spot { Z = -0.010f, BaseY = 0.0445f, Hide = new[] { "STN_rear", "STN_front" } },
             [90010] = new Spot { Z = 0.040f, BaseY = 0.0025f, Hide = new[] { "G4_rear", "G4_front" }, Parts = new[] { new Part { Model = "rail_riser", Pos = new Vector3(0f, -0.0030f, 0.040f), Scale = new Vector3(0.53f, 0.53f, 0.94f) } } },
+            [90013] = new Spot { Z = -0.105f, BaseY = 0.0669f, Hide = new[] { "GROSA_rear", "GROSA_front" }, Show = new[] { "GROSA_toprail" } },
             [90012] = new Spot { Z = -0.030f, BaseY = 0.0583f, Hide = new[] { "RFV_rear", "RFV_front" } },
             [90011] = new Spot { Z = -0.060f, BaseY = 0.0245f, Parts = new[] { new Part { Model = "rail_riser", Pos = new Vector3(0f, 0.0190f, -0.060f), Scale = new Vector3(0.53f, 0.53f, 0.70f) } } },
             // PM40：機関部の筒の上、照門の後ろに短いレール（サイトを付けたときだけ出る）
@@ -284,7 +286,7 @@ namespace FPCustom
         public static readonly Dictionary<int, float> GunRoll = new();
         // 爪の埋め込み（m）。かさ上げの台に載せたときだけ
         //   2026-12-19 断面の絵で測った値（爪がライザーの上面から Burris 1.3〜1.5mm・ACE 1.1mm 上）。docs/attach_fix.md
-        static readonly Dictionary<(int, string), float> SightDrop = new() { [(90001, "holo")] = 0.0048f, [(90002, "holo")] = 0.0048f, [(90003, "holo")] = 0.0048f, [(90004, "holo")] = 0.0048f, [(90005, "holo")] = 0.0048f, [(90006, "holo")] = 0.0017f, [(90007, "holo")] = 0.0048f, [(90008, "holo")] = 0.0048f, [(90007, "ace_sight")] = 0.0067f, [(90008, "ace_sight")] = 0.0067f, [(90009, "holo")] = 0.0048f, [(90009, "ace_sight")] = 0.0067f, [(90012, "holo")] = 0.0048f, [(90012, "ace_sight")] = 0.0067f, [(90010, "holo")] = 0.0017f, [(90010, "ace_sight")] = 0.0055f, [(90010, "sr20_scope")] = -0.0012f, [(90011, "holo")] = 0.0017f, [(90011, "ace_sight")] = 0.0055f, [(90011, "sr20_scope")] = -0.0012f, [(90001, "ace_sight")] = 0.0067f, [(90002, "ace_sight")] = 0.0067f, [(90003, "ace_sight")] = 0.0067f, [(90004, "ace_sight")] = 0.0067f, [(90005, "ace_sight")] = 0.0067f, [(90006, "ace_sight")] = 0.0055f, [(90006, "sr20_scope")] = -0.0012f,   // 新武器：足の先だけ乗って浮いて見えた（ユーザー指摘 2026-12-23）。本体の底がレールの歯に付くまで下げる
+        static readonly Dictionary<(int, string), float> SightDrop = new() { [(90001, "holo")] = 0.0048f, [(90002, "holo")] = 0.0048f, [(90003, "holo")] = 0.0048f, [(90004, "holo")] = 0.0048f, [(90005, "holo")] = 0.0048f, [(90006, "holo")] = 0.0017f, [(90007, "holo")] = 0.0048f, [(90008, "holo")] = 0.0048f, [(90007, "ace_sight")] = 0.0067f, [(90008, "ace_sight")] = 0.0067f, [(90009, "holo")] = 0.0048f, [(90009, "ace_sight")] = 0.0067f, [(90013, "holo")] = 0.0048f, [(90012, "holo")] = 0.0048f, [(90013, "ace_sight")] = 0.0067f, [(90012, "ace_sight")] = 0.0067f, [(90010, "holo")] = 0.0017f, [(90010, "ace_sight")] = 0.0055f, [(90010, "sr20_scope")] = -0.0012f, [(90011, "holo")] = 0.0017f, [(90011, "ace_sight")] = 0.0055f, [(90011, "sr20_scope")] = -0.0012f, [(90001, "ace_sight")] = 0.0067f, [(90002, "ace_sight")] = 0.0067f, [(90003, "ace_sight")] = 0.0067f, [(90004, "ace_sight")] = 0.0067f, [(90005, "ace_sight")] = 0.0067f, [(90006, "ace_sight")] = 0.0055f, [(90006, "sr20_scope")] = -0.0012f,   // 新武器：足の先だけ乗って浮いて見えた（ユーザー指摘 2026-12-23）。本体の底がレールの歯に付くまで下げる
             [(33, "holo")] = 0.0017f, [(33, "ace_sight")] = 0.0055f, [(32, "ace_sight")] = 0.0029f,   // ACE：中央のすき間（2.4・3.0mm）＋0.5mm（2026-12-19 ユーザー OK）
              [(33, "sr20_scope")] = -0.0012f };
         static readonly Dictionary<string, float> ClawEmbed = new() { ["sr20_scope"] = 0.0018f, ["ace_sight"] = 0.0014f };
@@ -686,6 +688,7 @@ namespace FPCustom
             {
                 var path = SightLab.RelPath(r.transform, root);
                 foreach (var h in spot.Hide) if (path.EndsWith(h, StringComparison.Ordinal)) r.enabled = !hide;
+                foreach (var h in spot.Show) if (path.EndsWith(h, StringComparison.Ordinal)) r.enabled = hide;
             }
         }
     }

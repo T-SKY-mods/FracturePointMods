@@ -34,7 +34,7 @@ namespace FPCustom
         }
 
         const string Prefix = "FPC_nostock_";
-        static readonly Dictionary<IntPtr, Mesh> _orig = new();       // 削った形 → 元の形
+        static readonly Dictionary<int, Mesh> _orig = new();       // 削った形 → 元の形
         static readonly Dictionary<string, Mesh> _cut = new();        // 元の形＋箱 → 削った形
 
         // 削った形を元の形に戻す（動くメッシュの骨ごとの形は Mount が FPC_ の物と一緒に消す）
@@ -44,7 +44,7 @@ namespace FPCustom
             // 動くメッシュ：骨ごとの形は Mount が消したので、元の描画を戻す（MPS-5・Viper は銃口の差し替えが無く、ここで戻さないと銃が消えたままになる）
             if (c.Skinned) { var sk = root.Find(c.Renderer)?.GetComponent<SkinnedMeshRenderer>(); if (sk != null) sk.enabled = true; return; }
             var mf = root.Find(c.Renderer)?.GetComponent<MeshFilter>();
-            if (mf?.sharedMesh != null && _orig.TryGetValue(mf.sharedMesh.Pointer, out var o) && o != null) mf.sharedMesh = o;
+            if (mf?.sharedMesh != null && _orig.TryGetValue(mf.sharedMesh.GetInstanceID(), out var o) && o != null) mf.sharedMesh = o;
         }
 
         public static void Apply(Transform root, int id)
@@ -56,12 +56,12 @@ namespace FPCustom
                 var mf = root.Find(c.Renderer)?.GetComponent<MeshFilter>();
                 if (mf?.sharedMesh == null) { Main.Log($"[stockcut] [{id}] renderer not found: {c.Renderer}"); return; }
                 var cur = mf.sharedMesh;
-                if (_orig.ContainsKey(cur.Pointer)) return;   // もう削ってある
+                if (_orig.ContainsKey(cur.GetInstanceID())) return;   // もう削ってある
                 var src = cur.isReadable && !c.SrcAlways ? cur : ModelLoader.LoadMesh(Path.Combine(Guards.ModelDir, c.Src + ".fpm"));
                 var tex = mf.GetComponent<Renderer>()?.sharedMaterial?.GetTexture("_BaseMap");
                 var win = c.RecolorMax != null && tex != null ? Skin.Window(tex) : Vector4.zero;
                 var cut = Cut(src, root.worldToLocalMatrix * mf.transform.localToWorldMatrix, c, cur.name, win);
-                _orig[cut.Pointer] = cur;
+                _orig[cut.GetInstanceID()] = cur;
                 mf.sharedMesh = cut;
             }
             catch (Exception e) { Core.LogOnce("stockcut" + id, $"[stockcut] [{id}] failed: {e.Message}"); }
@@ -82,10 +82,10 @@ namespace FPCustom
                     if (!t.name.StartsWith(Mount.Prefix + MuzzleCut.PartName)) continue;
                     if (c.Bone >= 0 && t.name != Mount.Prefix + MuzzleCut.PartName + c.Bone) continue;
                     var mf = t.GetComponent<MeshFilter>();
-                    if (mf?.sharedMesh == null || _orig.ContainsKey(mf.sharedMesh.Pointer)) continue;
+                    if (mf?.sharedMesh == null || _orig.ContainsKey(mf.sharedMesh.GetInstanceID())) continue;
                     var cur = mf.sharedMesh;
                     var cut = Cut(cur, ToBox(c, id) * root.worldToLocalMatrix * t.localToWorldMatrix, c, cur.name + "_" + i, Vector4.zero);
-                    _orig[cut.Pointer] = cur;
+                    _orig[cut.GetInstanceID()] = cur;
                     mf.sharedMesh = cut;
                 }
             }

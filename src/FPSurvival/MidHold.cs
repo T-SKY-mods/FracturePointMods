@@ -12,7 +12,7 @@ namespace FPSurvival
     //   それでも見通せない・近い・残りが少ないときは本編どおり詰めてくるので、探し回らなくて済む。撃ち方・隠れ方は本編のまま
     internal static class MidHold
     {
-        public const float Start = 45f, Stop = 32f, KeepSeconds = 4f, WalkSeconds = 10f, WalkMin = 16f;
+        public const float Start = 30f, Stop = 23f, KeepSeconds = 4f, WalkSeconds = 10f, WalkMin = 15f;   // 2027-01-02：45/32 は遠い、18/14 は近い → その間
         public const int WalkTries = 3;
         internal static bool Off;   // テスト用
         static readonly HashSet<IntPtr> _hold = new();

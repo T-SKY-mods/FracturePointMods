@@ -1,0 +1,49 @@
+{
+ "source": "fps_wb_lamp.glb",
+ "materials": [
+  {
+   "name": "fps_wb_lamp",
+   "base": "tex2_base.png",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "ms": "tex1_ms.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "normal": "tex0_normal.png",
+   "occ": "tex1_occ.png",
+   "emis": null,
+   "emission": [
+    0,
+    0,
+    0
+   ],
+   "alpha": "OPAQUE"
+  }
+ ],
+ "min": [
+  -0.09289998561143875,
+  0.9695606827735901,
+  -0.10650000721216202
+ ],
+ "max": [
+  0.09790000319480896,
+  1.3948999643325806,
+  0.12458165735006332
+ ],
+ "size": [
+  0.1907999888062477,
+  0.4253392815589905,
+  0.23108166456222534
+ ],
+ "scale": 1.0,
+ "rot": [
+  0,
+  0,
+  0
+ ],
+ "select": []
+}

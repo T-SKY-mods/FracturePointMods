@@ -23,6 +23,7 @@
   </ItemDefinitionGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../assets/survival_models/**/*.*" Exclude="../../assets/survival_models/**/preview.obj" LogicalName="wb/%(RecursiveDir)%(Filename)%(Extension)" />
     <Reference Include="$(GameDir)\MelonLoader\net6\MelonLoader.dll" />
     <Reference Include="$(MSBuildProjectDirectory)\..\..\devmods\FPModOption.dll" />
     <Reference Include="$(GameDir)\MelonLoader\net6\0Harmony.dll" />

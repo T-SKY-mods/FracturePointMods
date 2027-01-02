@@ -59,8 +59,8 @@ namespace FPCustom
         public const float McxReload = 1.15f;        // MCX：リロード速度
         public const float MoeReload = 0.9f;         // MOE：リロード速度
         public const float MoeTime = 10f, MoeControl = 5f, MoeErgo = 7f;   // MOE：リロードを終えてから MoeTime 秒のコントロール・エルゴ
-        static readonly string[] SlowLoadStocks = { "stock_mcx", "stock_moe" };   // 弾込めのキーの弾込め速度 -80%（インベントリはゲームのまま。2026-11-23 ユーザー指定）
-        public const float StockLoadSpeed = 0.2f;   // MCX・MOE：弾込め速度 -80%
+        static readonly string[] SlowLoadStocks = { "stock_mcx", "stock_moe" };   // 弾込めのキーの弾込め速度 -20%（インベントリはゲームのまま。2027-01-01 ユーザー指定。前は -80%）
+        public const float StockLoadSpeed = 0.8f;   // MCX・MOE：弾込め速度 -20%
         // 2026-12-26 ユーザー指定：Fortis SHIFT（移動中のコントロール）、RK-6（縦の反動 -27%・横 +7%）、BCM（横 -38%・縦 +7%）。その向きだけコントロール +10・+15 相当（2026-12-29 ユーザー指定。前は両方 -15%）
         public const float ShiftMoveControl = 10f, AxisCutV = 0.73f, AxisCutH = 0.62f, AxisRise = 1.07f;   // AxisRise：マイナス側はどちらも +7%（2026-12-29 ユーザー指定。+10% を試して戻した）
         // VR-05T：ダメージ +10%（メイン武器は連射速度 -10%）。チョーク：散弾を 1 発にまとめる
@@ -132,7 +132,7 @@ namespace FPCustom
             D("bcm_grip", new[] { (Stat.Ergo, -3f) }, ($"横反動{AxisText(AxisCutH)}", $"Horizontal recoil {AxisText(AxisCutH)}", true), ($"縦反動{AxisText(AxisRise)}", $"Vertical recoil {AxisText(AxisRise)}", false));
             D("vr05t", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true), ("連射速度-10%", "Fire rate -10%", false));
             D("p_tjs", new[] { (Stat.Control, -10f) }, ("ダメージ+10%", "Damage +10%", true));
-            D("choke", new[] { (Stat.Control, -20f) }, ("拡散なし（散弾を1発にまとめる）", "No spread (all pellets in one shot)", true));
+            D("choke", new[] { (Stat.Control, -10f) }, ("拡散なし（散弾を1発にまとめる）", "No spread (all pellets in one shot)", true));
             D("flash_cone", new[] { (Stat.Control, -7f) }, ($"連射速度+{(BoosterRate - 1f) * 100f:0}%", $"Fire rate +{(BoosterRate - 1f) * 100f:0}%", true));
             D("p_linear_comp", new[] { (Stat.Damage, LinCompDamage), (Stat.Control, -10f) });
             foreach (var id in new[] { "laser", "p_laser" }) D(id, new[] { (Stat.Control, 2f), (Stat.Ergo, -4f) });

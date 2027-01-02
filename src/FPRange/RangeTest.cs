@@ -208,7 +208,7 @@ namespace FPRange
         {
             var all = EagleSteps(); var s = all.Take(all.FindIndex(x => x.Item1 == "give 5")).ToList(); s.RemoveRange(4 + 1, s.Count - 5);
             foreach (var n in new[] { "give 0", "equip 0" }) s.Add(all.First(x => x.Item1 == n)); s.Add(("wait", () => { })); s.Add(("wait", () => { }));
-            var ids = new[] { 25, 27, 29, 0, 10, 15, 34, 90001, 90002, 90003, 90004, 90005, 90006, 90007, 90008, 90009, 90010, 90011, 90012 };
+            var ids = new[] { 25, 27, 29, 0, 10, 15, 34, 90001, 90002, 90003, 90004, 90005, 90006, 90007, 90008, 90009, 90010, 90011, 90012, 90013 };
             if (Environment.GetEnvironmentVariable("FP_RB_IDS") is { Length: > 0 } rb) ids = rb.Split(',').Select(int.Parse).ToArray();
             foreach (var id0 in ids)
             {

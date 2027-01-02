@@ -683,7 +683,7 @@ namespace FPRarity
                                 int ctlForDps = RarityTable.DpsControl(wi, (Tier)t);   // 実際の反動で決まるコントロール（中心値）
                                 sum += eff; ctlSum += ctl; dmgSum += bw.MuzzleDamage * r.DamageMult;
                                 bool shotGun = RarityTable.ShotTable(wi.Id) != null;
-                                if (!shotGun) maxShot = Math.Max(maxShot, bw.MuzzleDamage * r.DamageMult);
+                                if (!shotGun && wi.Id is not (18 or 19)) maxShot = Math.Max(maxShot, bw.MuzzleDamage * r.DamageMult);
                                 // 1発のダメージの上限に当たった個体は、上限で出せる DPS を目標にする
                                 double cap = RarityTable.MaxShotDamage * RarityTable.EffectiveRpm(dw, dw.fireRate * r.FireRateMult) / 60.0;
                                 if (shotGun) { ratio += r.DamageMult / RarityTable.ShotTable(wi.Id)[t]; continue; }   // 1 発のダメージで決める武器
@@ -700,7 +700,7 @@ namespace FPRarity
                     // 古い版の武器の移行：ダメージの中心値の変化だけが入り、個体の他の値は変わらない
                     foreach (var (id, tier, bal, lo, hi) in new[]
                     {
-                        (14, Tier.Rare, 11, 1.05f, 1.45f), (14, Tier.Legendary, 12, 0.88f, 0.89f), (14, Tier.Legendary, 13, 0.88f, 0.89f), (5, Tier.Elite, 13, 0.99f, 1.01f), (14, Tier.Legendary, 14, 0.99f, 1.01f), (29, Tier.Rare, 11, 0.8f, 0.95f), (0, Tier.Rare, 12, 0.99f, 1.01f), (18, Tier.Legendary, 12, 1.19f, 1.21f),
+                        (14, Tier.Rare, 11, 1.05f, 1.45f), (14, Tier.Legendary, 12, 0.88f, 0.89f), (14, Tier.Legendary, 13, 0.88f, 0.89f), (5, Tier.Elite, 13, 0.99f, 1.01f), (14, Tier.Legendary, 14, 0.99f, 1.01f), (29, Tier.Rare, 11, 0.8f, 0.95f), (0, Tier.Rare, 12, 0.99f, 1.01f), (18, Tier.Legendary, 12, 1.27f, 1.29f), (18, Tier.Legendary, 17, 1.06f, 1.075f),
                     })
                     {
                         var wi = Tracker.ItemById(id);

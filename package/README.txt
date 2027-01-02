@@ -1,4 +1,4 @@
-﻿Fracture Point fan MOD set 1.13.0
+﻿Fracture Point fan MOD set 1.14.0
 =====================================
 
 Game : Steam build 27559293 (Update 27) / Mod loader: MelonLoader 0.7.3
@@ -50,7 +50,8 @@ Japanese: README_JA.txt
     - The lighter your loadout, the better the crate rewards tend to be
     - Hard mode: pick it on the terminal before you start. Enemies start at wave 40 strength and the crate
       rewards get better sooner. Hard mode keeps its own best record
-    - Enemies keep coming until 10 are on the roof, about half of them fighting from mid range. Their bullets get stronger with every wave (up to 2x)
+    - Breaks last 60 seconds. Press the red button next to the vending machine to start the next wave in 5 seconds
+    - Enemies keep coming until 10 are on the roof, about a third of them fighting from mid range. Their bullets get stronger with every wave (up to 2x)
     - The security captain has 800 health and fires long bursts
     - Bot match: pick "BOT MATCH" on the terminal home screen for a team deathmatch (CoD style) against bots
       on the rooftop. Choose enemy and ally strength (easy / normal / hard / expert), 1-5 enemies, 0-4 allies,
@@ -87,7 +88,7 @@ Japanese: README_JA.txt
     - With the rarity mod ON, you can switch between the mastery page and the customize page
 
   [New weapon mod] (FPNewWeapon)
-    - Adds twelve main weapons, each with its own magazine and its own tuned gunshot
+    - Adds thirteen main weapons, each with its own magazine and its own tuned gunshot
         UNP45  : .45 ACP submachine gun (25 rounds). Slow at about 600 rpm, but each shot hits hard with very little recoil. Slow to aim
         Vityag : 9mm submachine gun (30 rounds). Very low recoil and quick to aim: easy to use. Lighter hits
         AR75   : 5.7mm with a big 50-round magazine lying on top of the gun. About 800 rpm, rifle-like bullet speed, strong recoil
@@ -99,15 +100,17 @@ Japanese: README_JA.txt
         SKAR-H : 7.62mm assault rifle (25 rounds). Slow at about 500 rpm, with heavy hits and strong recoil
         STN    : 9mm carbine (30 rounds), semi-auto only. Almost no recoil, very quick to aim and to reload.
                  With the Flash Cone muzzle it fires full auto at 500 rpm
-        G4     : 7.62mm battle rifle (20 rounds). About 550 rpm with very heavy hits. The strongest recoil of the twelve, kicking up and to the left
+        G4     : 7.62mm battle rifle (20 rounds). About 550 rpm with very heavy hits. The strongest recoil of the thirteen, kicking up and to the left
         SR-3V  : short and light 9x39mm assault rifle (30 rounds). Fast at about 900 rpm and quick to aim
         RFV    : 7.62mm bullpup rifle (20 rounds), semi-auto only. Very heavy hits and strong recoil.
                  With the Flash Cone muzzle it fires full auto at 500 rpm
+        GROSA  : short 7.62x39mm bullpup rifle (30 rounds). About 750 rpm, hard-hitting and the quickest to aim of the heavy hitters.
+                 The recoil kicks almost straight up
     - Base rarity: Vityag, SKAR-H and STN are Rare, the others are Elite (with the rarity mod ON, other rarities drop too)
     - Buy them in the shop, or find them on endless floors, in weapon crates, boss rooms, survival crates and the mall armory
     - You can sell them at any rarity, and buying one back keeps its stats
     - They take muzzle, grip, sight, laser, magazine and stock attachments (customization mod)
-      Exceptions: no stock on the FAMS and RFV, no grip or stock on the PM40, no scope or bipod on the SR-3V
+      Exceptions: no stock on the FAMS, RFV and GROSA, no grip or stock on the PM40, no scope or bipod on the SR-3V
     - New weapons are not written into the game's save but into UserData\FPNewWeapon. While the mod is off or removed they
       disappear from your hands and stash, your save stays fine, and they come back when the mod is back
     - NOTE: deleting UserData\FPNewWeapon deletes the new weapons you own. Move this folder too when you change PCs

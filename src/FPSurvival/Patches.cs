@@ -184,13 +184,14 @@ namespace FPSurvival
 
         static bool Exit_Pre(DoorInteraction __instance)
         {
-            try { if (!Arena.IsExit(__instance)) return true; Arena.OnExit(); }
+            try { if (WaveButton.Is(__instance)) { WaveButton.Press(); return false; } if (!Arena.IsExit(__instance)) return true; Arena.OnExit(); }
             catch (Exception e) { Main.Log("[exit] failed: " + e); }
             return false;
         }
 
         static bool ExitText_Pre(DoorInteraction __instance, ref string __result)
         {
+            if (WaveButton.Is(__instance)) { __result = WaveButton.Text(); return false; }
             if (!Arena.IsExit(__instance)) return true;
             __result = Arena.ExitText();
             return false;

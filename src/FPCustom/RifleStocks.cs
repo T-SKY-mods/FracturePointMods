@@ -219,7 +219,10 @@ namespace FPCustom
                         if (n > best) { best = n; src = oms[i]; }
                     }
                 }
-                if (src == null) { Main.Log($"[rstock] [{id}] no gun material to match"); return; }
+                // 合わせる相手の材質が見つからなくても、色合わせは必ずする（下の Own が銃身の材質か部品の材質を使う）。
+                //   前はここで終わっていて、模型の元の白い材質のまま出た（STN の MOE がクリーム色。2027-01-01 ユーザー指摘）
+                if (src == null) Main.Log($"[rstock] [{id}] no gun material to match");
+                if (src == null && SkipForTest) return;
                 // 樹脂の色は全武器で統一：ACE-31 のストックの材質（ユーザーの指定 2026-11-23）。取れない時だけ、その銃の樹脂
                 var furn = UnifiedPolymer();
                 if (furn == null)
@@ -230,7 +233,8 @@ namespace FPCustom
                 }
                 var polyRole = furn != null ? Skin.Role.Body : Skin.Role.Grip;
                 var polySrc = furn ?? src;
-                LastFurnitureForTest = polySrc.name + (furn != null ? "" : " (body as polymer)");
+                LastFurnitureForTest = polySrc?.name + (furn != null ? "" : " (body as polymer)");
+                if (src == null) { Skin.Own(go, root, furn); return; }
                 if (Skin.Own(go, root, furn, src)) { LastTiledSubsForTest = go.GetComponentsInChildren<MeshRenderer>(true).Length; return; }   // 絵を焼き込んだ模型（tools/make_parts2.py）
                 // 全体でいちばん面積の大きい灰色の樹脂（明暗の比の基準）
                 Color main = default; int mainN = -1;
@@ -261,7 +265,7 @@ namespace FPCustom
                 LastTiledSubsForTest = tiled;
                 Main.Log($"[rstock] [{id}] finish: metal '{src.name}', polymer '{LastFurnitureForTest}', {tiled} subs (main poly {(mainN >= 0 ? main.ToString() : "none")})");
             }
-            catch (Exception e) { Main.Log($"[rstock] [{id}] finish failed: {e.Message}"); }
+            catch (Exception e) { Main.Log($"[rstock] [{id}] finish failed: {e.Message}"); try { Skin.Own(go, root); } catch (Exception e2) { Main.Log($"[rstock] [{id}] plain finish failed: {e2.Message}"); } }
         }
 
         // 樹脂の色の倍率（リニア）：灰色は主な樹脂との明るさの比（0.4〜1.3）。色付きは色合い × 銃の樹脂との明るさの間
@@ -283,6 +287,7 @@ namespace FPCustom
         // 全武器のストックの樹脂の元：ACE-31（16）のプレハブのストックの材質
         public const int PolymerDonor = 16;
         static Material _unified;
+        public static bool SkipForTest;
         static Material UnifiedPolymer()
         {
             if (_unified != null) return _unified;

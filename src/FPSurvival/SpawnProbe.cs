@@ -68,6 +68,8 @@ namespace FPSurvival
             L($"{_tag}: frames {o.Count} median {o[o.Count / 2]:0.0}ms p99 {o[(int)(o.Count * 0.99f)]:0.0} max {o[^1]:0.0} over33 {o.Count(x => x > 33)} over50 {o.Count(x => x > 50)} | spawned {sp.Count}/{_total} all out {_full:0.0}s peak alive {_peak} first within 15m {_near:0.0}s");
             L($"{_tag}: CLEARED in {_clear:0.0}s, nobody met for {_idle:0.0}s, met {Met.Count} at {string.Join(" ", Met.Values.OrderBy(x => x).Select(x => x.ToString("0")))}, moved {Arena.RelocatedForTest}");
             string B(List<float> l) => $"<15m {l.Count(x => x < 15f)}, 15-22m {l.Count(x => x >= 15f && x < 22f)}, 22m+ {l.Count(x => x >= 22f)} [{string.Join(" ", l.Select(x => x.ToString("0")))}]"; L($"{_tag}: DISTANCE met {B(Dist)} | 1.5s later {B(Look)}");
+            string F(float a, float b) { var l = Rec.Where(r => r.T >= a && r.T < b).Select(r => r.Ms).OrderBy(x => x).ToList(); return l.Count < 10 ? "-" : $"avg {l.Average():0.0} median {l[l.Count / 2]:0.0} p99 {l[(int)(l.Count * 0.99f)]:0.0} max {l[^1]:0.0}"; }
+            L($"{_tag}: LOAD spawning (0-6s) {F(0f, 6f)} | fight (6s-clear) {F(6f, _clear > 0f ? _clear : 99f)} | corpses only {F((_clear > 0f ? _clear : 99f) + 3f, 99f)} corpses {Arena.CorpsesForTest.Count()} managed {GC.GetTotalMemory(false) / 1048576}MB");
             L($"{_tag}: each " + string.Join(" ", sp.Select(x => $"{x.T:0.0}s:{x.Ms:0}ms/frame{Near(x.T):0}"))); L($"{_tag}: slow " + string.Join(" ", Rec.Where(r => r.Ms > 30f).Select(r => $"{r.T:0.00}s={r.Ms:0}")));
             Rec.Clear(); Spawns.Clear();
         }
@@ -91,7 +93,7 @@ namespace FPSurvival
             {
                 string m = m0; int k = m.StartsWith("old") ? 28 : m == "prev" ? 40 : 24;
                 s.Add(("calm", Safe)); s.Add(("calm", Safe));
-                s.Add(("wave " + m, () => { Safe(); Mode(m); Arena.SpecForTest = new WaveSpec { Special = 12, MaxAlive = Waves.MaxAlive, Damage = 1f }; _total = 12; _peak = 0; _near = _full = -1f; _idle = 0f; _poll = 0f; Rec.Clear(); _t0 = Time.realtimeSinceStartup; _on = true; L($"{m}: phase {Arena.Now}"); Arena.SkipTimerForTest(); }));
+                s.Add(("wave " + m, () => { Safe(); Mode(m); _total = m == "n12" ? 12 : 17; Arena.SpecForTest = new WaveSpec { Special = _total, MaxAlive = Waves.MaxAlive, Damage = 1f }; _peak = 0; _near = _full = -1f; _idle = 0f; _poll = 0f; Rec.Clear(); _t0 = Time.realtimeSinceStartup; _on = true; L($"{m}: phase {Arena.Now}"); Arena.SkipTimerForTest(); }));
                 for (int i = 0; i < k; i++) s.Add(("watch", Safe));
                 s.Add(("end", End)); for (int i = 0; i < 6; i++) s.Add(("kill", () => { if (Arena.Now == Arena.Phase.Wave) SurvivalTest.KillAll(99); })); s.Add(("cleared", () => L($"after: {Arena.Now}, cleared {Arena.Cleared}")));
             }

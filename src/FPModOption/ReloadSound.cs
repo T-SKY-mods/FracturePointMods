@@ -13,7 +13,7 @@ namespace FPModOption
     //   音声を読めないときは元の音のまま（高さも速さも変えない）。速さの係数を読めたビルドでだけ動く
     public static class ReloadSound
     {
-        static readonly Dictionary<(IntPtr, int, int, int), AudioClip> _cache = new();
+        static readonly Dictionary<(int, int, int, int), AudioClip> _cache = new();
         static float _volume = -1f;
 
         public static (string clip, float origLen, float newLen, int sounds) LastForTest;
@@ -98,7 +98,7 @@ namespace FPModOption
 
         static AudioClip Get(AudioClip clip, float m, float from, float to)
         {
-            var key = (clip.Pointer, (int)MathF.Round(m * 20f), (int)MathF.Round(from * 100f), (int)MathF.Round(to * 100f));   // 音は 0.05 刻みで十分（作り直しを減らす）
+            var key = (clip.GetInstanceID(), (int)MathF.Round(m * 20f), (int)MathF.Round(from * 100f), (int)MathF.Round(to * 100f));   // 音は 0.05 刻みで十分（作り直しを減らす）
             m = key.Item2 / 20f;
             if (_cache.TryGetValue(key, out var c) && c != null) { _lastSounds = -1; LastBuildMs = 0; return c; }
             c = Build(clip, m, from, to);

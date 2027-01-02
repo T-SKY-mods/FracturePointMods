@@ -95,7 +95,7 @@ namespace FPSurvival
             if (Now == Phase.WaitArena && Bots) BotVeil.Show(); else BotVeil.Hide();
             if (Now == Phase.WaitArena)
             {
-                Main.Log("[arena] survival run scene: going up to the rooftop");
+                Main.Log("[arena] survival run scene: going up to the rooftop"); if (!Bots) WaveButton.Preload();
                 // 初めて倒れた後の 1 回きりの贈り物（武器）は、サバイバルでは渡さない（通常のランで受け取れるよう残す）
                 foreach (var g in Object.FindObjectsOfType<GiftAfterDeath>())
                 {
@@ -164,6 +164,7 @@ namespace FPSurvival
                     if (now >= _phaseUntil) StartWave(Wave + 1);
                     break;
             }
+            WaveButton.Tick(CanHurry(now));
             UpdateHud(now);
         }
 
@@ -522,6 +523,7 @@ namespace FPSurvival
                     Main.Log($"[arena] vending '{m.name}' moved outside to {m.position} (wall {walls[i]})");
                 }
                 Physics.SyncTransforms();
+                if (!Bots) WaveButton.Place(_room, walls[0], normals[0], Flat(along * sign));
                 return;
             }
             Main.Log("[arena] no room for the vending machines outside");
@@ -529,6 +531,7 @@ namespace FPSurvival
 
         // 壁に張り付いた薄い物（壁と直角の向きの厚みが薄い）
         //   建物の壁そのもの（横に長い）は含めない
+        internal static bool Thin(Collider c) => FlatOnWall(c);
         static bool FlatOnWall(Collider c)
         {
             var z = c.bounds.size;
@@ -538,7 +541,7 @@ namespace FPSurvival
         }
 
         // 片付けてよい小物（椅子・ゴミなど）：背が低く小さい物
-        static bool IsSmall(Collider c) => c.bounds.size.y <= 1.3f && c.bounds.size.x <= 1.5f && c.bounds.size.z <= 1.5f;
+        internal static bool IsSmall(Collider c) => c.bounds.size.y <= 1.3f && c.bounds.size.x <= 1.5f && c.bounds.size.z <= 1.5f;
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 0.001f ? v.normalized : Vector3.forward; }
 
@@ -714,6 +717,15 @@ namespace FPSurvival
             if (Now == Phase.Break && Cleared >= 1) End();
         }
 
+        // 自販機の隣のボタン：合間の残りを短くする（残りがそれより長いときだけ）
+        static bool CanHurry(float now) => Now == Phase.Break && !Bots && _phaseUntil - now > WaveButton.Left;
+        public static bool Hurry(float left)
+        {
+            float now = Time.realtimeSinceStartup;
+            if (!CanHurry(now)) return false;
+            Main.Log($"[button] pressed with {_phaseUntil - now:0.0}s left"); _phaseUntil = now + left; UpdateHud(now); return true;
+        }
+
         // ---------- ウェーブ ----------
 
         static void StartWave(int n)
@@ -764,8 +776,8 @@ namespace FPSurvival
         {
             var fps = Refs.Fps;
             if (fps == null) return false;
-            // 半分は中距離から出す（歩くのが遅いボスは近めから）。合う場所が無ければ近めから
-            bool mid = !FarForTest && !NearForTest && k != Kind.Boss && _spawnCount % 2 == 0;
+            // MidEvery 体に 1 体は中距離から出す（歩くのが遅いボスは近めから）。合う場所が無ければ近めから
+            bool mid = !FarForTest && !NearForTest && k != Kind.Boss && _spawnCount % MidEvery == 1;
             Vector3 pos = default;
             if (mid) mid = PickMidPoint(fps.transform.position, out pos);
             if (!mid && !PickPoint(fps.transform.position, out pos)) { Main.Log("[arena] no spawn point"); return false; }
@@ -871,10 +883,11 @@ namespace FPSurvival
         }
 
         // ---------- 中距離から出す場所 ----------
-        //   半分は、MidMin〜MidMax の物陰のうち、すぐ近くにプレイヤーを見通せる所がある場所から出す。少し歩けば中距離で撃ち合いになる。
+        //   MidEvery 体に 1 体は、MidMin〜MidMax の物陰のうち、すぐ近くにプレイヤーを見通せる所がある場所から出す。少し歩けば中距離で撃ち合いになる。
         //   この敵（中距離役）は、巡回先が「プレイヤーを見通せる HoldMin〜HoldMax の場所」で、気づく距離も MidSight に延ばす（本編は 16m なので、
         //   そのままだと詰めてくるまで撃ってこない）。気づいた後の戦い方は本編の AI のまま（2026-12-29 ユーザー：挙動も変えて良い）
-        public const float MidMin = 28f, MidMax = 42f, OpenNear = 7f, HoldMin = 22f, HoldMax = 36f, MidSight = 40f;
+        public const float MidMin = 22f, MidMax = 34f, OpenNear = 7f, HoldMin = 19f, HoldMax = 28f, MidSight = 32f;   // 2027-01-02 ユーザー：28〜42・22〜36・40 は遠い、18〜28・12〜20・26 は近い → その間
+        const int MidEvery = 3;   // 何体に 1 体を中距離役にするか（2027-01-02 ユーザー：近距離役をもっと増やす。2 → 4 は近距離戦ばかりになったので 3）
         const int MidPoints = 4;
         static readonly List<GameObject> _midObjs = new();
         static bool _midOpen;
@@ -1657,6 +1670,7 @@ namespace FPSurvival
         }
         public static WaveSpec SpecNowForTest => _spec;
         public static void SetNextWaveForTest(int n) { Wave = n - 1; Cleared = Math.Max(Cleared, n - 1); }
+        public static float LeftForTest => _phaseUntil - Time.realtimeSinceStartup;
         public static void SkipTimerForTest() => _phaseUntil = 0f;
         public static bool BossTemplateFound => _bossTemplate != null;
         // ボスの写真用：ボスが見える所に立つ

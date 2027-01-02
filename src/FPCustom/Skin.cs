@@ -24,6 +24,12 @@ namespace FPCustom
         const int Probe = 128, Win = 14;   // 縮小したテクスチャの大きさ・窓の大きさ（画素）
 
         static readonly Dictionary<(IntPtr, int), Vector4> _window = new();   // （テクスチャ, 窓の大きさ）→ 窓 (x0, y0, w, h)（UV）
+        // 覚えておく目印は Unity の固有番号（起動中ずっと同じで、使い回されない）。
+        //   前はメモリの番地：ゲームは使っていない入れ物を片付けて番地を使い回すので、長く遊ぶと別の絵の色を取り違えた（MOE ストックがクリーム色に光った。2027-01-01 ユーザー指摘）
+        public static bool OldKeysForTest;
+        static IntPtr K(UnityEngine.Object o) => OldKeysForTest ? o.Pointer : (IntPtr)o.GetInstanceID();
+        public static void PoisonForTest(Transform gun) { foreach (var q in gun.GetComponentsInChildren<Renderer>(true)) if (q.sharedMaterial is { } m && m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") is Texture x) { Window(x); _greyFrac[K(x)] = 0f; } }
+        public static void ForgetForTest() { _window.Clear(); _greyFrac.Clear(); _domColor.Clear(); _patches.Clear(); _patchMean.Clear(); _stripe.Clear(); _woodWindow.Clear(); _matched.Clear(); _finish.Clear(); _owned.Clear(); _gunGloss.Clear(); _mats.Clear(); _tinted.Clear(); }
         static readonly Dictionary<IntPtr, float> _greyFrac = new();
         static readonly Dictionary<IntPtr, Color> _domColor = new();      // テクスチャ → 主な色（sRGB。木・色付きの所を除いた灰色・黒の中央）      // テクスチャ → 色の付いていない（金属・黒の樹脂の）画素の割合
         static readonly Dictionary<string, Material> _mats = new();        // 材質の複製（元の材質＋窓＋大きさ）
@@ -132,7 +138,7 @@ namespace FPCustom
         static Material Tiled(Material src, float scale, Role role)
         {
             float uvPerUnit = scale / TileMeters;   // メッシュの 1 単位 = 実物の scale m
-            string key = $"{src.Pointer}_{uvPerUnit:F2}_{role}";
+            string key = $"{K(src)}_{uvPerUnit:F2}_{role}";
             if (_tiled.TryGetValue(key, out var m) && m != null) return m;
             var baseTex = src.GetTexture("_BaseMap") ?? src.GetTexture("_MainTex");
             if (baseTex == null) return src;
@@ -174,8 +180,8 @@ namespace FPCustom
                     for (int i = 0; i < mats.Length; i++)
                     {
                         var m = mats[i];
-                        if (m == null || !m.HasProperty("_BaseMap") || m.GetTexture("_BaseMap") is not Texture tex || !_patchMean.TryGetValue(tex.Pointer, out var mean)) continue;
-                        string key = $"tint_{m.Pointer}_{target}";
+                        if (m == null || !m.HasProperty("_BaseMap") || m.GetTexture("_BaseMap") is not Texture tex || !_patchMean.TryGetValue(K(tex), out var mean)) continue;
+                        string key = $"tint_{K(m)}_{target}";
                         if (!_mats.TryGetValue(key, out var tm) || tm == null)
                         {
                             tm = new Material(m) { name = m.name + "_tint", hideFlags = HideFlags.DontUnloadUnusedAsset };
@@ -201,26 +207,26 @@ namespace FPCustom
         }
         static Texture2D PatchInner(Texture src, Vector4 w, bool linear)
         {
-            if (_patches.TryGetValue((src.Pointer, PatchWin), out var t) && t != null) return t;
+            if (_patches.TryGetValue((K(src), PatchWin), out var t) && t != null) return t;
             var rt = RenderTexture.GetTemporary(PatchPx, PatchPx, 0, RenderTextureFormat.ARGB32, linear ? RenderTextureReadWrite.Linear : RenderTextureReadWrite.sRGB);
             Graphics.Blit(src, rt, new Vector2(w.z, w.w), new Vector2(w.x, w.y));
             var prev = RenderTexture.active; RenderTexture.active = rt;
             t = new Texture2D(PatchPx, PatchPx, TextureFormat.RGBA32, true, linear) { name = Mount.Prefix + "patch_" + src.name };
             t.ReadPixels(new Rect(0, 0, PatchPx, PatchPx), 0, 0);
             Despeckle(t);
-            _stripe[src.Pointer] = Anisotropy(t);
+            _stripe[K(src)] = Anisotropy(t);
             if (!linear)
             {
                 // 色の平均（sRGB）。色合いを合わせる部品（ワイヤーストック）用
                 var px = Px32(t); double r = 0, g = 0, b = 0;
                 foreach (var c in px) { r += c.r; g += c.g; b += c.b; }
-                _patchMean[t.Pointer] = new Color((float)(r / px.Length / 255.0), (float)(g / px.Length / 255.0), (float)(b / px.Length / 255.0));
+                _patchMean[K(t)] = new Color((float)(r / px.Length / 255.0), (float)(g / px.Length / 255.0), (float)(b / px.Length / 255.0));
             }
             t.Apply(true, true);
             RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
             t.wrapMode = TextureWrapMode.Mirror; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 4;
             t.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            return _patches[(src.Pointer, PatchWin)] = t;
+            return _patches[(K(src), PatchWin)] = t;
         }
 
         // 筋の強さ：横向きと縦向きの隣の画素との差の比（1 = 向きなし。リブ・溝の筋の模様は大きい）
@@ -242,7 +248,7 @@ namespace FPCustom
         public static float Stripiness(Material m)
         {
             var tex = m?.GetTexture("_BaseMap"); if (tex == null) return 1f;
-            if (!_stripe.TryGetValue(tex.Pointer, out var a)) { Patch(tex, Window(tex, PatchWin), false); a = _stripe.TryGetValue(tex.Pointer, out var b) ? b : 1f; }
+            if (!_stripe.TryGetValue(K(tex), out var a)) { Patch(tex, Window(tex, PatchWin), false); a = _stripe.TryGetValue(K(tex), out var b) ? b : 1f; }
             return a;
         }
 
@@ -329,7 +335,7 @@ namespace FPCustom
             var tex = src.GetTexture("_BaseMap");
             var w = WoodWindow(tex);
             float uvPerUnit = w.z / Mathf.Max(0.05f, sizeMeters) * scale;
-            string key = $"wood_{src.Pointer}_{uvPerUnit:F3}";
+            string key = $"wood_{K(src)}_{uvPerUnit:F3}";
             if (_mats.TryGetValue(key, out var m) && m != null) return m;
             m = new Material(src) { name = Mount.Prefix + "wood_" + src.name, hideFlags = HideFlags.DontUnloadUnusedAsset };
             var st = new Vector4(uvPerUnit, uvPerUnit * w.w / w.z, w.x, w.y);
@@ -348,7 +354,7 @@ namespace FPCustom
         static readonly Dictionary<IntPtr, Vector4> _woodWindow = new();
         static Vector4 WoodWindow(Texture tex)
         {
-            if (_woodWindow.TryGetValue(tex.Pointer, out var v)) return v;
+            if (_woodWindow.TryGetValue(K(tex), out var v)) return v;
             v = new Vector4(0.3f, 0.3f, WoodWin / (float)Probe, WoodWin / (float)Probe);
             Texture2D t = null;
             try
@@ -383,7 +389,7 @@ namespace FPCustom
             }
             catch (Exception e) { Main.Log($"[skin] wood window {tex?.name} failed: {e.Message}"); }
             if (t != null) UnityEngine.Object.Destroy(t);
-            return _woodWindow[tex.Pointer] = v;
+            return _woodWindow[K(tex)] = v;
         }
 
         // 銃の描画物の中から材質の元を選ぶ：部品のすぐ近くにある、ある程度大きな描画物（銃口の部品は銃身・スライドを優先）
@@ -406,7 +412,7 @@ namespace FPCustom
                 if (size < 0.06f) continue;   // ねじ・小さな部品は除く
                 var tex = m.GetTexture("_BaseMap");
                 Window(tex);
-                if (_greyFrac.TryGetValue(tex.Pointer, out var gf) && gf < 0.5f) continue;   // 木・色付きの樹脂が主のテクスチャは除く
+                if (_greyFrac.TryGetValue(K(tex), out var gf) && gf < 0.5f) continue;   // 木・色付きの樹脂が主のテクスチャは除く
                 // 部品の範囲との距離（重なっていれば 0）
                 var d = Vector3.Max(Vector3.zero, Vector3.Max(b.min - part.max, part.min - b.max)).magnitude;
                 float score = d - Mathf.Min(size, 0.6f) * 0.05f;
@@ -448,14 +454,14 @@ namespace FPCustom
             try
             {
                 var src = Source(gun, Role.Barrel, Lab.MeshBounds(part.transform, gun)) ?? PartMaterial(); if (src == null) return;
-                if (!_finish.TryGetValue(src.Pointer, out var f)) _finish[src.Pointer] = f = Finish(src);
+                if (!_finish.TryGetValue(K(src), out var f)) _finish[K(src)] = f = Finish(src);
                 foreach (var mr in part.GetComponentsInChildren<MeshRenderer>(true))
                 {
                     var mats = mr.sharedMaterials;
                     for (int i = 0; i < mats.Length; i++)
                     {
                         if (mats[i] == null) continue;
-                        if (!_matched.TryGetValue((mats[i].Pointer, src.Pointer, grip, Worn), out var m) || m == null)
+                        if (!_matched.TryGetValue((K(mats[i]), K(src), grip, Worn), out var m) || m == null)
                         {
                             m = new Material(mats[i]) { name = Mount.Prefix + "match_" + src.name, hideFlags = HideFlags.DontUnloadUnusedAsset };
                             static float G(float v) => Mathf.LinearToGammaSpace(v / MatchBase);
@@ -464,7 +470,7 @@ namespace FPCustom
                             float s = grip ? 0.95f : Mathf.Clamp(f.Smooth / MatchSmooth, 0.85f, 1.35f);
                             foreach (var p in new[] { "_Smoothness", "_GlossMapScale" }) if (m.HasProperty(p)) m.SetFloat(p, s);
                             if (Worn && mats[i].name.StartsWith("FPR_")) UseWorn(m, mats[i].name.Substring(4));
-                            _matched[(mats[i].Pointer, src.Pointer, grip, Worn)] = m;
+                            _matched[(K(mats[i]), K(src), grip, Worn)] = m;
                         }
                         mats[i] = m;
                     }
@@ -491,16 +497,16 @@ namespace FPCustom
                     any = true; char t = o.name[OwnTag.Length]; string model = o.name.Substring(OwnTag.Length + 2);
                     if (t == 'c')   // 木：絵の色のまま。傷んだ銃では使い込んだ版
                     {
-                        if (!Worn) continue; var ck = (o.Pointer, IntPtr.Zero, IntPtr.Zero, default(Color), true);
+                        if (!Worn) continue; var ck = (K(o), IntPtr.Zero, IntPtr.Zero, default(Color), true);
                         if (!_owned.TryGetValue(ck, out var wm) || wm == null) { wm = new Material(o) { name = Mount.Prefix + "own_" + model, hideFlags = HideFlags.DontUnloadUnusedAsset }; UseWorn(wm, model); _owned[ck] = wm; }
                         mats[i] = wm; hit = true; continue;
                     }
                     if (src == null) src = Source(gun, Role.Barrel, Lab.MeshBounds(part.transform, gun)) ?? PartMaterial();
                     if (src == null) continue;
-                    var key = (o.Pointer, src.Pointer, poly != null ? poly.Pointer : IntPtr.Zero, tint, Worn);
+                    var key = (K(o), K(src), poly != null ? K(poly) : IntPtr.Zero, tint, Worn);
                     if (!_owned.TryGetValue(key, out var m) || m == null)
                     {
-                        if (!_finish.TryGetValue(src.Pointer, out var f)) _finish[src.Pointer] = f = Finish(src);
+                        if (!_finish.TryGetValue(K(src), out var f)) _finish[K(src)] = f = Finish(src);
                         var c = f.F0; float s = Mathf.Clamp(f.Smooth / MatchSmooth, 0.85f, 1.3f), b = MatchBase;
                         if (t == 'p')
                         {
@@ -560,7 +566,7 @@ namespace FPCustom
             var tex = m?.GetTexture("_BaseMap");
             if (tex == null) return new Color(0.2f, 0.2f, 0.2f);
             Window(tex);
-            var d = _domColor.TryGetValue(tex.Pointer, out var c) ? c : new Color(0.2f, 0.2f, 0.2f);
+            var d = _domColor.TryGetValue(K(tex), out var c) ? c : new Color(0.2f, 0.2f, 0.2f);
             var bc = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : Color.white;
             return new Color(d.r * bc.r, d.g * bc.g, d.b * bc.b);
         }
@@ -583,12 +589,12 @@ namespace FPCustom
         {
             var m = Source(gun, Role.Body, new Bounds(Vector3.zero, Vector3.one * 0.3f));
             if (m == null) return 0.5f;
-            if (_gunGloss.TryGetValue(m.Pointer, out var g)) return g;
+            if (_gunGloss.TryGetValue(K(m), out var g)) return g;
             g = m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : 0.5f;
             var map = m.HasProperty("_MetallicGlossMap") ? m.GetTexture("_MetallicGlossMap") : null;
             if (map != null && m.IsKeywordEnabled("_METALLICSPECGLOSSMAP")) g *= MeanAlpha(map);
             Main.Log($"[skin] gun gloss {gun.name}: {g:F2} (mat '{m.name}')");
-            return _gunGloss[m.Pointer] = g;
+            return _gunGloss[K(m)] = g;
         }
 
         public static float MeanAlpha(Texture tex)
@@ -621,7 +627,7 @@ namespace FPCustom
             // 部品のメッシュの UV（メッシュの単位）→ 窓：1 辺 WindowMeters（実際の大きさ）を窓の 1 辺に。大きすぎる部品は窓に収める
             float span = Mathf.Max(WindowMeters, sizeMeters);
             float uvPerUnit = w.z / span * scale;   // メッシュの 1 単位 = 実物の scale m
-            string key = $"{src.Pointer}_{uvPerUnit:F3}_{role}";
+            string key = $"{K(src)}_{uvPerUnit:F3}_{role}";
             if (_mats.TryGetValue(key, out var m) && m != null) return m;
             m = new Material(src) { name = Mount.Prefix + "skin_" + src.name, hideFlags = HideFlags.DontUnloadUnusedAsset };
             // UV は 0 から始まる（BoxMesh で最小の角を 0 に）
@@ -647,7 +653,7 @@ namespace FPCustom
         }
         public static Vector4 WindowInner(Texture tex, int win)
         {
-            if (_window.TryGetValue((tex.Pointer, win), out var v)) return v;
+            if (_window.TryGetValue((K(tex), win), out var v)) return v;
             v = new Vector4(0.4f, 0.4f, win / (float)Probe, win / (float)Probe);
             Texture2D t = null;
             try
@@ -667,14 +673,14 @@ namespace FPCustom
                     sat[i] = mx > 0.02f ? (mx - mn) / mx : 0f;
                     if (sat[i] < 0.35f && lum[i] > 0.03f) { grey.Add(lum[i]); cols.Add(i); }
                 }
-                _greyFrac[tex.Pointer] = grey.Count / (float)N;
+                _greyFrac[K(tex)] = grey.Count / (float)N;
                 var sorted = new List<float>(grey); sorted.Sort();
                 float dom = sorted.Count > 0 ? sorted[sorted.Count / 2] : 0.3f;
                 // 主な色：明るさが中央値の近くの画素の平均（色味も合わせる）
                 Color domC = new(dom, dom, dom); int dn = 0; float sr = 0, sg = 0, sb = 0;
                 for (int i = 0; i < cols.Count; i++) if (Math.Abs(grey[i] - dom) < 0.06f) { int k = cols[i]; sr += pr[k]; sg += pg[k]; sb += pb[k]; dn++; }
                 if (dn > 0) domC = new Color(sr / dn, sg / dn, sb / dn);
-                _domColor[tex.Pointer] = domC;
+                _domColor[K(tex)] = domC;
                 int wh = win, ww = Math.Max(4, win * W / Probe);
                 // 窓の中の合計を、累積の表（summed-area table）で一度に求める
                 double[] Table(Func<int, int, float> f)
@@ -704,7 +710,7 @@ namespace FPCustom
             }
             catch (Exception e) { Main.Log($"[skin] window {tex?.name} failed: {e.Message}"); }
             if (t != null) UnityEngine.Object.Destroy(t);
-            return _window[(tex.Pointer, win)] = v;
+            return _window[(K(tex), win)] = v;
         }
 
         // 銃の樹脂（ストック・グリップ・ハンドガード）の材質：まず元のストック（hidePaths。隠してあっても材質は使える）、
@@ -716,7 +722,7 @@ namespace FPCustom
                 if (m == null || !m.HasProperty("_BaseMap") || m.GetTexture("_BaseMap") is not Texture tex || m.shader == null || !m.shader.name.Contains("Lit")) return false;
                 if (m.HasProperty("_Surface") && m.GetFloat("_Surface") > 0.5f) return false;
                 Window(tex);
-                return !_greyFrac.TryGetValue(tex.Pointer, out var gf) || gf >= 0.5f;
+                return !_greyFrac.TryGetValue(K(tex), out var gf) || gf >= 0.5f;
             }
             var cands = new List<(int rank, float size, Renderer r)>();
             if (hidePaths != null)
@@ -764,7 +770,7 @@ namespace FPCustom
                 var m = Tiled(src, scale, role);
                 if (mult != Color.white && m.HasProperty("_BaseColor"))
                 {
-                    string key = $"{m.Pointer}_{mult.r:F3}_{mult.g:F3}_{mult.b:F3}";
+                    string key = $"{K(m)}_{mult.r:F3}_{mult.g:F3}_{mult.b:F3}";
                     if (!_tinted.TryGetValue(key, out var tm) || tm == null)
                     {
                         tm = new Material(m) { name = m.name, hideFlags = HideFlags.DontUnloadUnusedAsset };
@@ -787,7 +793,7 @@ namespace FPCustom
         }
         static Mesh BoxMeshInner(Mesh src)
         {
-            if (_boxMeshes.TryGetValue(src.Pointer, out var m) && m != null) return m;
+            if (_boxMeshes.TryGetValue(K(src), out var m) && m != null) return m;
             m = UnityEngine.Object.Instantiate(src);
             m.name = src.name + "_box";
             var vs = m.vertices; var ns = m.normals;
@@ -802,7 +808,7 @@ namespace FPCustom
             m.uv = uv;
             m.RecalculateTangents();
             m.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            return _boxMeshes[src.Pointer] = m;
+            return _boxMeshes[K(src)] = m;
         }
     }
 }

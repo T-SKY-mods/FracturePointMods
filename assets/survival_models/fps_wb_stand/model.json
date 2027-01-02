@@ -1,0 +1,49 @@
+{
+ "source": "fps_wb_stand.glb",
+ "materials": [
+  {
+   "name": "fps_wb_stand",
+   "base": "tex2_base.png",
+   "baseColor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "ms": "tex1_ms.png",
+   "metallic": 1.0,
+   "smoothness": 0.0,
+   "normal": "tex0_normal.png",
+   "occ": "tex1_occ.png",
+   "emis": null,
+   "emission": [
+    0,
+    0,
+    0
+   ],
+   "alpha": "OPAQUE"
+  }
+ ],
+ "min": [
+  -0.20000000298023224,
+  0.0,
+  -0.20000000298023224
+ ],
+ "max": [
+  0.20000000298023224,
+  1.4500000476837158,
+  0.16739468276500702
+ ],
+ "size": [
+  0.4000000059604645,
+  1.4500000476837158,
+  0.36739468574523926
+ ],
+ "scale": 1.0,
+ "rot": [
+  0,
+  0,
+  0
+ ],
+ "select": []
+}

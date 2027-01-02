@@ -15,7 +15,7 @@ namespace FPCustom
     {
         static readonly List<(float at, Action act)> _timed = new();
         static string _cfg; static bool _rec; static float _t0; static int _shots;
-        public static void Register() { TestMode.ExternalScenarios["sightline"] = Steps; TestMode.ExternalScenarios["reloadaim"] = ReloadAim; TestMode.ExternalScenarios["viewbob"] = ViewBob; TestMode.ExternalScenarios["reloadcam"] = ReloadCam; }
+        public static void Register() { TestMode.ExternalScenarios["sightline"] = Steps; TestMode.ExternalScenarios["moelook"] = MoeLook; TestMode.ExternalScenarios["reloadaim"] = ReloadAim; TestMode.ExternalScenarios["viewbob"] = ViewBob; TestMode.ExternalScenarios["reloadcam"] = ReloadCam; }
         // リロードのカメラの揺れが、リロードの終わりからどれだけ後まで残るか（構えない）。old＝直す前。FP_RC_IDS
         static bool _rc; static Vector3 _rc0; static float _rcNext; static float _rcEnd, _rcLast, _rcMax; static readonly Dictionary<string, float> _rcTail = new();
         static List<(string, Action)> ReloadCam()
@@ -128,6 +128,70 @@ namespace FPCustom
                 Main.Log($"[sight] {id} not in hands");
             })); W(2);
         }
+        static int _ammo = -1;
+        // moelook：カスタマイズ画面と同じ絵を撮り、付けた部品の材質の色を書き出す（FP_ML_IDS・FP_ML_ATT）。終わったら sightline へ
+        static List<(string, Action)> MoeLook()
+        {
+            var s = new List<(string, Action)>(); string att = Env("FP_ML_ATT", "stock_moe"), dir = Env("FP_ML_OUT", Path.Combine(Main.Dir, "shots"));
+            s.Add(("dir", () => Directory.CreateDirectory(dir)));
+            // old＝前の目印（番地）。どちらも、明るい絵をたくさん作って色を調べては捨て、番地の使い回しを起こしてから撮る
+            foreach (bool old in Env("FP_ML_AB", "") == "1" ? new[] { true, false } : new[] { false })
+            {
+            string tag = old ? "old_" : "";
+            if (Env("FP_ML_AB", "") == "1") s.Add(("reuse " + old, () =>
+            {
+                Skin.OldKeysForTest = old; Skin.ForgetForTest(); var furn = typeof(RifleStocks).GetMethod("UnifiedPolymer", (System.Reflection.BindingFlags)60); IntPtr Now() => ((Material)furn.Invoke(null, null)).GetTexture("_BaseMap").Pointer;
+                var p0 = Now(); Skin.ForgetForTest(); var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")); var cream = Enumerable.Repeat(new Color(0.95f, 0.9f, 0.8f), 64).ToArray(); var made = new HashSet<IntPtr>();
+                for (int k = 0; k < 6; k++)
+                {
+                    for (int i = 0; i < 250; i++) { var tx = new Texture2D(8, 8, TextureFormat.RGBA32, false); tx.SetPixels(cream); tx.Apply(); made.Add(tx.Pointer); mat.SetTexture("_BaseMap", tx); Skin.DomColor(mat); mat.SetTexture("_BaseMap", null); UnityEngine.Object.DestroyImmediate(tx); }
+                    GC.Collect(); GC.WaitForPendingFinalizers(); Il2CppSystem.GC.Collect(); Il2CppSystem.GC.WaitForPendingFinalizers();
+                }
+                var p1 = Now(); Main.Log($"[ml] keys {(old ? "old" : "new")}: polymer texture address {p0:x} -> {p1:x}, taken from a thrown-away picture {made.Contains(p1)}, {made.Count} addresses for 1500 pictures; colour {Skin.DomColor((Material)furn.Invoke(null, null)).ToString("F3")}");
+            }));
+            foreach (var id in Env("FP_ML_IDS", "90009").Split(',').Select(int.Parse)) s.Add(($"look {tag}{id}", () =>
+            {
+                var a = Catalog.Get(att); if (!Catalog.For(id, a.Cat).Any(x => x.Id == att)) { Main.Log($"[ml] {id} no {att}"); return; }
+                foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null); Store.SetForTest(id, a.Cat, att); Preview.Render(id); Preview.Save(Path.Combine(dir, $"ml_{tag}{id}.png"));
+                var h = new GameObject("ml"); h.SetActive(false); var pf = Tracker.ItemById(id).Weapon.gameObject; var go = UnityEngine.Object.Instantiate(pf, h.transform, false); Mount.Apply(go, pf, id);
+                foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true)) foreach (var m in r.sharedMaterials)
+                    if (m != null && r.name.Contains("moe") || m != null && m.name.Contains("own_")) Main.Log($"[ml] {tag}{id} {Path.GetFileName(r.name)} '{m.name}' base {m.GetColor("_BaseColor").ToString("F3")} metal {(m.HasProperty("_Metallic") ? m.GetFloat("_Metallic") : -1f):F2} smooth {(m.HasProperty("_Smoothness") ? m.GetFloat("_Smoothness") : -1f):F2} tex '{m.GetTexture("_BaseMap")?.name}' ms '{(m.HasProperty("_MetallicGlossMap") ? m.GetTexture("_MetallicGlossMap")?.name : "-")}' shader '{m.shader?.name}' kw {string.Join(" ", m.shaderKeywords)}");
+                UnityEngine.Object.DestroyImmediate(h); foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null);
+            }));
+            }
+            // ユーザーの装着設定の写しを読み込み、付けているままの絵を全部の銃で撮る（付けた部品の材質の色も）
+            if (Env("FP_ML_USER", "") is { Length: > 0 } uf)
+            {
+                string path = Path.Combine(Main.Dir, "custom.json"), keep = null;
+                s.Add(("user set", () => { keep = File.Exists(path) ? File.ReadAllText(path) : null; File.WriteAllText(path, File.ReadAllText(uf)); foreach (var wi in Weapons.All()) foreach (var c in Catalog.CatsFor(wi.Id)) Store.SetForTest(wi.Id, c, null); Store.Load(); }));
+                foreach (var id in Env("FP_ML_UIDS", "90009").Split(',').Select(int.Parse)) s.Add(($"user look {id}", () =>
+                {
+                    Preview.Render(id); Preview.Save(Path.Combine(dir, $"ml_user_{id}.png"));
+                    var h = new GameObject("ml"); h.SetActive(false); var pf = Tracker.ItemById(id).Weapon.gameObject; var go = UnityEngine.Object.Instantiate(pf, h.transform, false); Mount.Apply(go, pf, id);
+                    foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true)) if (r.GetComponentsInParent<Transform>(true).Any(x => x.name.StartsWith(Mount.Prefix))) foreach (var m in r.sharedMaterials)
+                        if (m != null && m.HasProperty("_BaseColor")) Main.Log($"[ml] user_{id} {Path.GetFileName(r.name)} '{m.name}' base {m.GetColor("_BaseColor").ToString("F3")} tex '{m.GetTexture("_BaseMap")?.name}' layer {r.gameObject.layer} probes {r.reflectionProbeUsage}/{r.lightProbeUsage} emis {(m.IsKeywordEnabled("_EMISSION") ? m.GetColor("_EmissionColor").ToString("F2") : "-")} ren {r.GetComponentsInParent<Transform>(true).First(x => x.name.StartsWith(Mount.Prefix)).name}");
+                    UnityEngine.Object.DestroyImmediate(h);
+                }));
+                s.Add(("user unset", () => { if (keep != null) File.WriteAllText(path, keep); else File.Delete(path); Store.Load(); }));
+            }
+            // 本体の色の記録を取り違えた状態をわざと作る：skip＝前の作り（色合わせを飛ばす）、fix＝今の作り
+            if (Env("FP_ML_POISON", "") is { Length: > 0 } ps) foreach (var id in ps.Split(',').Select(int.Parse)) foreach (bool skip in new[] { true, false }) s.Add(($"poison {id} {skip}", () =>
+            {
+                Skin.ForgetForTest(); var pf = Tracker.ItemById(id).Weapon.gameObject; Skin.PoisonForTest(pf.transform); RifleStocks.SkipForTest = skip;
+                Store.SetForTest(id, Cat.Stock, "stock_moe"); string cols = "";
+                try
+                {
+                    Preview.Render(id); Preview.Save(Path.Combine(dir, $"ml_{(skip ? "skip" : "fix")}_{id}.png"));
+                    var h = new GameObject("ml"); h.SetActive(false); var go = UnityEngine.Object.Instantiate(pf, h.transform, false); Mount.Apply(go, pf, id); bool dark = true;
+                    foreach (var q in go.GetComponentsInChildren<MeshRenderer>(true)) if (q.name.Contains("rstock_moe")) foreach (var m in q.sharedMaterials) { var c = m.GetColor("_BaseColor"); cols += $" {Path.GetFileName(q.name)} {c.r:F2}"; if (c.r > 0.6f) dark = false; }
+                    UnityEngine.Object.DestroyImmediate(h); TestMode.Check($"{id} {(skip ? "old way is white" : "new way is coloured")}:{cols}", cols != "" && dark != skip);
+                }
+                finally { RifleStocks.SkipForTest = false; Skin.ForgetForTest(); Store.SetForTest(id, Cat.Stock, null); }
+            }));
+            s.Add(("report", () => TestMode.Check("previews written", Directory.GetFiles(dir, "ml_*.png").Length > 0)));
+            if (Env("FP_SG_IDS", "") != "") s.AddRange(Steps());
+            return s;
+        }
         static string Env(string k, string d) => Environment.GetEnvironmentVariable(k) ?? d;
         static string V(Vector3 v) => FormattableString.Invariant($"{v.x:F5} {v.y:F5} {v.z:F5}");
 
@@ -142,7 +206,7 @@ namespace FPCustom
         {
             if (!_rec) return;
             var dw = Weapons.Active(); var cam = Camera.main; if (dw == null || cam == null) return;
-            var r = dw.transform; var ra = dw._recoilAnimation;
+            var r = dw.transform; var ra = dw._recoilAnimation; if (_ammo >= 0 && dw.SelectedMag != null) _shots = Mathf.Max(0, _ammo - dw.SelectedMag.AmmoCount);
             Main.Log($"[sight] {_cfg} t {FormattableString.Invariant($"{Time.unscaledTime - _t0:F3}")} n {_shots} eye {V(r.InverseTransformPoint(cam.transform.position))} fwd {V(r.InverseTransformDirection(cam.transform.forward))} up {V(r.InverseTransformDirection(cam.transform.up))} pitch {FormattableString.Invariant($"{Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x):F3}")} yaw {FormattableString.Invariant($"{cam.transform.eulerAngles.y:F3}")} rot {(ra != null ? V(ra.OutRot) : "-")} loc {(ra != null ? V(ra.OutLoc) : "-")} shake {(dw._fpsCameraController != null ? V(dw._fpsCameraController._cameraShake) : "-")} {Stance.HoldForTest} look {FormattableString.Invariant($"{Refs.Fps._playerInput.y:F3}")}");
         }
 
@@ -153,7 +217,7 @@ namespace FPCustom
             s.Add(("setup", () => { Directory.CreateDirectory(dir); foreach (var f in Directory.GetFiles(dir, "sg_*.png")) File.Delete(f); }));
             foreach (var id in Env("FP_SG_IDS", "1,5,6,7,8,9,13,22,23,24,25,37").Split(',').Select(int.Parse))
             {
-                var atts = Catalog.IsPistol(id) ? Env("FP_SG_ATTS", "none,p_flux_stock").Split(',') : new[] { "none" };
+                var atts = Catalog.IsPistol(id) ? Env("FP_SG_ATTS", "none,p_flux_stock").Split(',') : Env("FP_SG_MAIN", "none").Split(',');   // 主武器：+ でつなぐ（none = 最初の状態）
                 s.Add(($"add {id}", () =>
                 {
                     foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null);
@@ -171,10 +235,12 @@ namespace FPCustom
                 }));
                 W(2);
                 foreach (var att0 in atts)
-                { bool old = att0.StartsWith("old:"); var att = old ? att0.Substring(4) : att0;   // old: = SightReturn を切って同じ銃で比べる
-                    s.Add(($"set {id} {att}", () => { foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null); if (Catalog.IsPistol(id)) Store.SetForTest(id, Cat.Sight, ""); if (att != "none") Store.SetForTest(id, Cat.Stock, att); SightReturn.On = !old; Tracker.ApplyAll(); }));
+                { bool old = att0.StartsWith("old:"); var att = old ? att0.Substring(4) : att0; float kz = 0f, ks = 1f, kb = 1f; string kt = ""; if (att.StartsWith("kp:")) { var q = att.Split(':'); kz = float.Parse(q[1]) / 1000f; var ss = q[2].Split('/'); ks = float.Parse(ss[0], System.Globalization.CultureInfo.InvariantCulture); if (ss.Length > 1) kb = float.Parse(ss[1], System.Globalization.CultureInfo.InvariantCulture); att = q[3]; kt = $"kp{q[1]}x{q[2]}_"; }   // old: = SightReturn を切って同じ銃で比べる
+                    s.Add(($"set {id} {att}", () => { foreach (var c in Catalog.CatsFor(id)) Store.SetForTest(id, c, null); if (Catalog.IsPistol(id)) Store.SetForTest(id, Cat.Sight, ""); if (att != "none") foreach (var a1 in att.Split('+')) if (Catalog.Get(a1) is { } ca && Catalog.For(id, ca.Cat).Any(x => x.Id == a1)) Store.SetForTest(id, ca.Cat, a1); SightReturn.On = !old; Tracker.ApplyAll();
+                        if (kt != "" && Weapons.Active() is { } kw) { var rd = UnityEngine.Object.Instantiate(kw.recoilData); rd.hideFlags = HideFlags.DontUnloadUnusedAsset; rd.aimPivotOffset += new Vector3(0f, 0f, kz); rd.pitch *= ks; rd.kickUp *= ks; rd.yaw *= ks; rd.kickRight *= ks; rd.kickback *= kb; rd.roll *= kb; kw.recoilData = rd; kw._recoilAnimation.Init(rd, kw.fireRate, kw._fireMode); }
+                        if (Weapons.Active() is { } kx) { var d = kx.recoilData; Main.Log($"[kick] {id} {kt}{att} pitch {d.pitch.ToString("F3")} up {d.kickUp.ToString("F4")} back {d.kickback.ToString("F4")} aimRot {d.aimRot.ToString("F2")} aimLoc {d.aimLoc.ToString("F2")} pivot {d.aimPivotOffset.ToString("F4")} v {kx.recoilPatternSettings.verticalRecoil.ToString("F2")}"); } }));
                     W(1);
-                    s.Add(($"run {id} {att}", () => Run(id, (old ? "old_" : "") + att, shots, dir)));
+                    s.Add(($"run {id} {att}", () => Run(id, (old ? "old_" : "") + kt + att, shots, dir)));
                     W(2);
                 }
             }
@@ -196,7 +262,9 @@ namespace FPCustom
             if (shots > 0)
             {
                 At(t0, () => { _rec = true; var m = dw.SelectedMag; if (m != null) m.AmmoCount = m.MaxAmmoCount; fps.inSafeZone = false; fps.consumeAmmo = true; });
-                for (int i = 0; i < shots; i++) { At(t0 + 0.02f + step * i, () => { _shots++; dw.OnFirePressed(); }); At(t0 + 0.02f + step * i + 0.05f, () => dw.OnFireReleased()); }
+                bool auto = dw.supportsAuto && Env("FP_SG_AUTO", "") == "1"; if (auto) step = 60f / Mathf.Max(60f, dw.fireRate);   // 引き金を引いたまま（ふだんの連射の速さ）
+                if (auto) { At(t0 + 0.02f, () => { _ammo = dw.SelectedMag.AmmoCount; dw.OnFirePressed(); }); At(t0 + 0.02f + step * (shots - 0.5f), () => { dw.OnFireReleased(); _ammo = -1; }); }
+                else for (int i = 0; i < shots; i++) { At(t0 + 0.02f + step * i, () => { _shots++; dw.OnFirePressed(); }); At(t0 + 0.02f + step * i + 0.05f, () => dw.OnFireReleased()); }
                 At(t0 + step * (shots - 1) + 0.01f, () => Cap("fire"));
                 t0 += step * shots;
                 At(t0 + 0.5f, () => { _rec = false; fps.inSafeZone = safe; fps.consumeAmmo = consume; });

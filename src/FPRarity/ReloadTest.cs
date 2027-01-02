@@ -97,7 +97,7 @@ namespace FPRarity
             s.Add(("reload hunter", () =>
             {
                 var roll = Tracker.RollFor(Active());
-                Check($"hunter reload x{Mastery.ReloadMult(roll):0.00} is the {roll?.Tier} value", roll != null && roll.WeaponId == hunter && Mastery.ReloadMult(roll) >= 2f);
+                Check($"hunter reload x{Mastery.ReloadMult(roll):0.00} is the {roll?.Tier} value", roll != null && roll.WeaponId == hunter && Mastery.ReloadMult(roll) >= 1.5f);
                 var a = Active()?.ReloadAudio;
                 float p0 = a?.pitch ?? -1f;
                 Reload(expectSpeed: Mastery.ReloadMult(roll));
